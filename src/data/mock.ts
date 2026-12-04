@@ -84,9 +84,11 @@ export const TODAY = "2026-12-04";
 
 export interface WeeklyRow {
   member: Member;
-  approvedEstimate: number; // minutes
-  billable: number;
-  /** Time logged beyond the approved estimate. */
+  /** Hours set by the manager (formerly "approved estimate"). */
+  billable: number; // minutes
+  /** Client time logged up to the billable hours. */
+  billed: number;
+  /** Time logged beyond the billable hours. */
   overrun: number;
   internalBillable: number;
 }
@@ -109,13 +111,13 @@ const r5 = (n: number) => Math.round(n / 5) * 5;
 export function getWeeklyReport(weekOffset: number): WeeklyRow[] {
   return members.map((member, i) => {
     const rand = seeded((weekOffset + 100) * 97 + i * 31 + 7);
-    const approvedEstimate = r5((24 + rand() * 14) * 60);
+    const billable = r5((24 + rand() * 14) * 60);
     const internalShare = member.role.includes("DevOps") ? 0.55 : rand() * 0.3;
-    const withinEstimate = approvedEstimate * (0.82 + rand() * 0.18);
-    const internalBillable = r5(withinEstimate * internalShare);
-    const billable = r5(withinEstimate - internalBillable);
+    const withinBillable = billable * (0.82 + rand() * 0.18);
+    const internalBillable = r5(withinBillable * internalShare);
+    const billed = r5(withinBillable - internalBillable);
     const overrun = rand() < 0.25 ? 0 : r5(rand() * 6 * 60);
-    return { member, approvedEstimate, billable, overrun, internalBillable };
+    return { member, billable, billed, overrun, internalBillable };
   });
 }
 
