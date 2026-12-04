@@ -7,10 +7,7 @@ import {
   ChevronRight,
   CircleCheck,
   Clock,
-  FlaskConical,
-  Info,
   Lock,
-  Timer,
   TrendingDown,
   TrendingUp,
   UserRound,
@@ -31,14 +28,11 @@ export default function TaskDetailsPage() {
   const [internalProjectId, setInternalProjectId] = React.useState(sampleTask.internalProjectId);
   const [assigneeId, setAssigneeId] = React.useState(sampleTask.assigneeId);
   const [dueDate, setDueDate] = React.useState(sampleTask.dueDate);
-  const [needsTesting, setNeedsTesting] = React.useState<"yes" | "no">(sampleTask.needsTesting ? "yes" : "no");
-  const [testingDate, setTestingDate] = React.useState(sampleTask.testingDate);
   const [days, setDays] = React.useState<DayEntry[]>(sampleTask.days);
   const [toast, setToast] = React.useState<string | null>(null);
 
   const estimate = sampleTask.approvedEstimateMinutes;
   const assignee = members.find((m) => m.id === assigneeId)!;
-  const qa = members.find((m) => m.role.includes("QA"))!;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -67,10 +61,14 @@ export default function TaskDetailsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* ---------------- Left: estimate summary + time log ---------------- */}
+        {/* ---------------- Left: time log with billable summary ---------------- */}
         <div className="space-y-5">
-          <SummaryCard estimate={estimate} days={days} projectType={projectType} />
-          <TimeLogCard days={days} setDays={setDays} assigneeId={assigneeId} onPlanned={(d) => showToast(`Day plan saved for ${d}`)} />
+          <TimeLogCard
+            estimate={estimate}
+            projectType={projectType}
+            days={days}
+            setDays={setDays}
+            assigneeId={assigneeId} onPlanned={(d) => showToast(`Day plan saved for ${d}`)} />
         </div>
 
         {/* ---------------- Right: task information ---------------- */}
@@ -157,45 +155,6 @@ export default function TaskDetailsPage() {
               </div>
             </div>
           </Card>
-
-          <Card>
-            <div className="space-y-4 p-5">
-              <div className="flex items-center justify-between gap-3">
-                <Label className="mb-0 flex items-center gap-1.5">
-                  <FlaskConical className="h-3.5 w-3.5 text-ink-500" />
-                  Needs testing
-                </Label>
-                <Segmented
-                  value={needsTesting}
-                  onChange={setNeedsTesting}
-                  className="w-32"
-                  options={[
-                    { value: "yes", label: "Yes" },
-                    { value: "no", label: "No" },
-                  ]}
-                />
-              </div>
-              {needsTesting === "yes" && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="testing-date">Testing on</Label>
-                    <DateInput id="testing-date" value={testingDate} onChange={setTestingDate} />
-                  </div>
-                  <div>
-                    <Label>Tested by</Label>
-                    <div className="flex h-9 items-center gap-2 rounded-lg border border-ink-200 bg-ink-50/60 px-2.5 text-sm text-ink-800">
-                      <Avatar name={qa.name} size="sm" className="h-6 w-6 text-[9px]" />
-                      {qa.name}
-                    </div>
-                  </div>
-                </div>
-              )}
-              <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <Info className="mt-px h-3.5 w-3.5 shrink-0" />
-                Any testing time must be included in the approved estimate.
-              </p>
-            </div>
-          </Card>
         </div>
       </div>
 
@@ -235,75 +194,6 @@ function signed(min: number) {
 
 /* ------------------------------------------------------------------ */
 
-function SummaryCard({ estimate, days, projectType }: { estimate: number; days: DayEntry[]; projectType: ProjectType }) {
-  const total = days.reduce((a, d) => a + (d.actualMinutes ?? 0), 0);
-  const billable = Math.min(total, estimate);
-  const overrun = Math.max(0, total - estimate);
-  const isInternal = projectType === "internal";
-  const scale = Math.max(total, estimate) || 1;
-
-  return (
-    <Card>
-      <CardHeader
-        title="Estimate summary"
-        description="Logged time compared with the approved estimate"
-        icon={<Timer className="h-3.5 w-3.5" />}
-        action={
-          overrun > 0 ? (
-            <Badge tone="brand">
-              <TrendingUp /> Overrun by {formatShort(overrun)}
-            </Badge>
-          ) : (
-            <Badge tone="green">
-              <TrendingDown /> {formatShort(estimate - total)} remaining
-            </Badge>
-          )
-        }
-      />
-      <div className="p-5">
-        {/* Approved estimate – read only, set by the manager */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink-900 px-4 py-3 text-white">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-ink-300">
-              <Lock className="h-3 w-3 text-ink-400" />
-              Approved estimate
-            </div>
-            <div className="mt-0.5 text-xl font-semibold tracking-tight">{formatLong(estimate)}</div>
-          </div>
-          <div className="flex items-center gap-1 text-[11px] text-ink-400">
-            <UserRound className="h-3 w-3" />
-            Set by {sampleTask.estimateApprovedBy} (manager) · read only
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Total time logged" value={formatShort(total)} hint={`Across ${days.filter((d) => d.actualMinutes !== null).length} days`} />
-          <Stat
-            label={isInternal ? "Internal billable" : "Billable"}
-            value={formatShort(billable)}
-            hint="Up to the approved estimate"
-            dot={isInternal ? "bg-violet-500" : "bg-emerald-500"}
-          />
-          <Stat label="Overrun" value={formatShort(overrun)} hint="Beyond the approved estimate" dot="bg-brand-600" emphasize={overrun > 0} />
-        </div>
-
-        <div className="relative mt-5 pt-5">
-          <div className="absolute top-0 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-ink-500" style={{ left: `${(estimate / scale) * 100}%` }}>
-            Estimate {formatShort(estimate)}
-          </div>
-          <div className="flex h-3 overflow-hidden rounded-full bg-ink-100">
-            <div className={cn("h-full transition-all", isInternal ? "bg-violet-500" : "bg-emerald-500")} style={{ width: `${(billable / scale) * 100}%` }} />
-            <div
-              className="h-full bg-brand-600 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgba(255,255,255,0.25)_4px_8px)] transition-all"
-              style={{ width: `${(overrun / scale) * 100}%` }}
-            />
-          </div>
-          <div className="absolute top-4 bottom-[-4px] w-px bg-ink-900" style={{ left: `${(estimate / scale) * 100}%` }} />
-        </div>
-      </div>
-    </Card>
-  );
-}
-
 function Stat({ label, value, hint, dot, emphasize }: { label: string; value: string; hint: string; dot?: string; emphasize?: boolean }) {
   return (
     <div className={cn("rounded-lg border p-3.5", emphasize ? "border-brand-200 bg-brand-50/50" : "border-ink-200 bg-white")}>
@@ -320,11 +210,15 @@ function Stat({ label, value, hint, dot, emphasize }: { label: string; value: st
 /* ------------------------------------------------------------------ */
 
 function TimeLogCard({
+  estimate,
+  projectType,
   days,
   setDays,
   assigneeId,
   onPlanned,
 }: {
+  estimate: number;
+  projectType: ProjectType;
   days: DayEntry[];
   setDays: React.Dispatch<React.SetStateAction<DayEntry[]>>;
   assigneeId: string;
@@ -360,12 +254,71 @@ function TimeLogCard({
   const totalActual = logged.reduce((a, d) => a + (d.actualMinutes ?? 0), 0);
   const totalOverrun = logged.reduce((a, d) => a + ((d.actualMinutes ?? 0) - d.plannedMinutes), 0);
 
+  // Summary against the Billable hours set by the manager
+  const isInternal = projectType === "internal";
+  const billableLabel = isInternal ? "Internal billable" : "Billable";
+  const withinBillable = Math.min(totalActual, estimate);
+  const overrun = Math.max(0, totalActual - estimate);
+  const scale = Math.max(totalActual, estimate) || 1;
+
   return (
     <Card>
-      <CardHeader title="Time log" description="One row per day: plan vs actual" icon={<Clock className="h-3.5 w-3.5" />} />
+      <CardHeader
+        title="Time log"
+        description={`Logged time against ${billableLabel.toLowerCase()} hours, one row per day`}
+        icon={<Clock className="h-3.5 w-3.5" />}
+        action={
+          overrun > 0 ? (
+            <Badge tone="brand">
+              <TrendingUp /> Overrun by {formatShort(overrun)}
+            </Badge>
+          ) : (
+            <Badge tone="green">
+              <TrendingDown /> {formatShort(estimate - totalActual)} remaining
+            </Badge>
+          )
+        }
+      />
+
+      {/* Summary */}
+      <div className="px-5 pt-5 pb-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.35fr_1fr_1fr]">
+          {/* Billable hours – read only, set by the manager */}
+          <div className="rounded-lg bg-ink-900 p-3.5 text-white">
+            <div className="flex items-center justify-between text-xs font-medium text-ink-300">
+              <span className="flex items-center gap-1.5">
+                <span className={cn("h-2 w-2 rounded-full", isInternal ? "bg-violet-400" : "bg-emerald-400")} />
+                {billableLabel}
+              </span>
+              <Lock className="h-3.5 w-3.5 text-ink-400" />
+            </div>
+            <div className="mt-1.5 text-lg font-semibold tracking-tight whitespace-nowrap xl:text-xl">{formatLong(estimate)}</div>
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-400">
+              <UserRound className="h-3 w-3" />
+              Set by {sampleTask.estimateApprovedBy}
+            </div>
+          </div>
+          <Stat label="Total time logged" value={formatShort(totalActual)} hint={`Across ${logged.length} days`} />
+          <Stat label="Overrun" value={formatShort(overrun)} hint={`Beyond the ${billableLabel.toLowerCase()} hours`} dot="bg-brand-600" emphasize={overrun > 0} />
+        </div>
+
+        <div className="relative mt-5 pt-5">
+          <div className="absolute top-0 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-ink-500" style={{ left: `${(estimate / scale) * 100}%` }}>
+            {billableLabel} {formatShort(estimate)}
+          </div>
+          <div className="flex h-3 overflow-hidden rounded-full bg-ink-100">
+            <div className={cn("h-full transition-all", isInternal ? "bg-violet-500" : "bg-emerald-500")} style={{ width: `${(withinBillable / scale) * 100}%` }} />
+            <div
+              className="h-full bg-brand-600 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgba(255,255,255,0.25)_4px_8px)] transition-all"
+              style={{ width: `${(overrun / scale) * 100}%` }}
+            />
+          </div>
+          <div className="absolute top-4 bottom-[-4px] w-px bg-ink-900" style={{ left: `${(estimate / scale) * 100}%` }} />
+        </div>
+      </div>
 
       {/* Day plan entry replaces "+ Log time" */}
-      <form onSubmit={savePlan} className="border-b border-ink-100 bg-ink-50/60 px-5 py-4">
+      <form onSubmit={savePlan} className="border-y border-ink-100 bg-ink-50/60 px-5 py-4">
         <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-700">
           <CalendarPlus className="h-3.5 w-3.5 text-ink-500" />
           Plan a day

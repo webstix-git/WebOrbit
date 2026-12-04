@@ -65,10 +65,9 @@ export const sampleTask = {
   internalProjectId: "i-weborbit",
   assigneeId: "m-anita",
   dueDate: "2026-12-08",
+  /** "Billable" hours for the task, set by the manager. */
   approvedEstimateMinutes: 150,
   estimateApprovedBy: "Meera Joshi",
-  needsTesting: true,
-  testingDate: "2026-12-07",
   days: [
     { date: "2026-12-01", memberId: "m-anita", plannedMinutes: 45, actualMinutes: 45 },
     { date: "2026-12-02", memberId: "m-anita", plannedMinutes: 60, actualMinutes: 70 },

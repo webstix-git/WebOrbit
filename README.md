@@ -25,9 +25,9 @@ Open http://localhost:5173.
 
 ## Billing rules used in the preview
 
-- **Billable**: time logged on a client task, up to the approved estimate.
-- **Internal billable**: time logged on an internal project, up to the approved estimate.
-- **Overrun**: any time logged beyond the approved estimate. (There is no "non-billable" bucket.)
+- **Billable**: the hours the manager sets for a task (read-only for the employee). On internal projects this is
+  called **Internal billable**. There is no separate "approved estimate" term on the task screen.
+- **Overrun**: any time logged beyond the billable hours. (There is no "non-billable" bucket.)
 - **Total time logged** = Billable + Overrun + Internal billable.
 - The task's time log has one row per day: the day plan, the actual time logged, and the difference between them.
 
