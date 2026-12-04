@@ -28,8 +28,8 @@ Open http://localhost:5173.
 - **Billable**: the hours the manager sets for a task (read-only for the employee). On internal projects this is
   called **Internal billable**. There is no separate "approved estimate" term anywhere.
 - **Overrun**: any time logged beyond the billable hours. (There is no "non-billable" bucket.)
-- **Billed** (weekly report): client time logged up to the billable hours.
-- **Total time logged** = Billed + Overrun + Internal billable.
+- **Weekly report**: Total time logged | Billable | Internal billable | Overrun, where Billable is client time logged
+  within each task's billable hours and Total time logged = Billable + Internal billable + Overrun.
 - The task's time log has one row per day: the day plan, the actual time logged, and the difference between them.
 
 ## Next: Supabase

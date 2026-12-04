@@ -84,13 +84,12 @@ export const TODAY = "2026-12-04";
 
 export interface WeeklyRow {
   member: Member;
-  /** Hours set by the manager (formerly "approved estimate"). */
-  billable: number; // minutes
-  /** Client time logged up to the billable hours. */
-  billed: number;
-  /** Time logged beyond the billable hours. */
-  overrun: number;
+  /** Client project time logged within the task's billable hours (minutes). */
+  billable: number;
+  /** Internal project time logged within the task's billable hours. */
   internalBillable: number;
+  /** Time logged beyond the task's billable hours. */
+  overrun: number;
 }
 
 /** mulberry32 – small deterministic PRNG so the demo numbers are stable. */
@@ -111,13 +110,13 @@ const r5 = (n: number) => Math.round(n / 5) * 5;
 export function getWeeklyReport(weekOffset: number): WeeklyRow[] {
   return members.map((member, i) => {
     const rand = seeded((weekOffset + 100) * 97 + i * 31 + 7);
-    const billable = r5((24 + rand() * 14) * 60);
+    const assignedHours = r5((24 + rand() * 14) * 60);
     const internalShare = member.role.includes("DevOps") ? 0.55 : rand() * 0.3;
-    const withinBillable = billable * (0.82 + rand() * 0.18);
+    const withinBillable = assignedHours * (0.82 + rand() * 0.18);
     const internalBillable = r5(withinBillable * internalShare);
-    const billed = r5(withinBillable - internalBillable);
+    const billable = r5(withinBillable - internalBillable);
     const overrun = rand() < 0.25 ? 0 : r5(rand() * 6 * 60);
-    return { member, billable, billed, overrun, internalBillable };
+    return { member, billable, internalBillable, overrun };
   });
 }
 
