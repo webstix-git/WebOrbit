@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { getWeeklyReport, weekRange, type WeeklyRow } from "@/data/mock";
 import { cn, formatShort } from "@/lib/utils";
 
-type SortKey = "name" | "approvedEstimate" | "billable" | "nonBillable" | "internalBillable";
+type SortKey = "name" | "approvedEstimate" | "logged" | "billable" | "nonBillable" | "internalBillable";
 
 const COLORS = {
   billable: "bg-emerald-500",
@@ -15,6 +15,9 @@ const COLORS = {
 };
 
 const fmtHours = (min: number) => (min / 60).toFixed(1) + "h";
+
+/** Total time logged always equals Billable + Non billable + Internal billable. */
+const loggedOf = (r: WeeklyRow) => r.billable + r.nonBillable + r.internalBillable;
 
 export default function WeeklyReportPage() {
   const [offset, setOffset] = React.useState(0);
@@ -29,7 +32,7 @@ export default function WeeklyReportPage() {
     const filtered = q
       ? rows.filter((r) => r.member.name.toLowerCase().includes(q) || r.member.role.toLowerCase().includes(q))
       : rows;
-    const val = (r: WeeklyRow) => (sort.key === "name" ? r.member.name : r[sort.key]);
+    const val = (r: WeeklyRow) => (sort.key === "name" ? r.member.name : sort.key === "logged" ? loggedOf(r) : r[sort.key]);
     return [...filtered].sort((a, b) => {
       const va = val(a);
       const vb = val(b);
@@ -59,9 +62,9 @@ export default function WeeklyReportPage() {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
 
   const exportCsv = () => {
-    const header = ["Name", "Role", "Approved Estimate (h)", "Billable (h)", "Non Billable (h)", "Internal Billable (h)"];
+    const header = ["Name", "Role", "Approved Estimate (h)", "Total Time Logged (h)", "Billable (h)", "Non Billable (h)", "Internal Billable (h)"];
     const lines = visible.map((r) =>
-      [r.member.name, r.member.role, r.approvedEstimate / 60, r.billable / 60, r.nonBillable / 60, r.internalBillable / 60]
+      [r.member.name, r.member.role, r.approvedEstimate / 60, loggedOf(r) / 60, r.billable / 60, r.nonBillable / 60, r.internalBillable / 60]
         .map((v) => (typeof v === "number" ? v.toFixed(2) : `"${v.replace(/"/g, '""')}"`))
         .join(",")
     );
@@ -112,8 +115,14 @@ export default function WeeklyReportPage() {
       </div>
 
       {/* KPI tiles */}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Kpi label="Approved estimate" value={fmtHours(totals.approvedEstimate)} sub={`${visible.length} team members`} dark />
+        <Kpi
+          label="Total time logged"
+          value={fmtHours(logged)}
+          sub={`${pct(logged, totals.approvedEstimate)} of approved estimate`}
+          dot="bg-ink-900"
+        />
         <Kpi label="Billable" value={fmtHours(totals.billable)} sub={pct(totals.billable, logged) + " of logged time"} dot={COLORS.billable} />
         <Kpi label="Non billable" value={fmtHours(totals.nonBillable)} sub={pct(totals.nonBillable, logged) + " of logged time"} dot={COLORS.non} />
         <Kpi label="Internal billable" value={fmtHours(totals.internalBillable)} sub={pct(totals.internalBillable, logged) + " of logged time"} dot={COLORS.internal} />
@@ -140,11 +149,12 @@ export default function WeeklyReportPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full min-w-[940px] text-left text-sm">
             <thead>
               <tr className="border-b border-ink-100 bg-ink-50/60 text-[11px] tracking-wide text-ink-500 uppercase">
                 <Th label="Name" k="name" sort={sort} onSort={toggleSort} className="pl-5" />
                 <Th label="Approved estimate" k="approvedEstimate" sort={sort} onSort={toggleSort} align="right" />
+                <Th label="Total time logged" k="logged" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Billable" k="billable" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Non billable" k="nonBillable" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Internal billable" k="internalBillable" sort={sort} onSort={toggleSort} align="right" />
@@ -164,6 +174,7 @@ export default function WeeklyReportPage() {
                     </div>
                   </td>
                   <td className="px-3 py-3 text-right font-medium tabular-nums text-ink-900">{formatShort(r.approvedEstimate)}</td>
+                  <td className="bg-ink-50/50 px-3 py-3 text-right font-semibold tabular-nums text-ink-900">{formatShort(loggedOf(r))}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-emerald-700">{formatShort(r.billable)}</td>
                   <td className={cn("px-3 py-3 text-right tabular-nums", r.nonBillable > 0 ? "font-medium text-brand-700" : "text-ink-400")}>
                     {r.nonBillable > 0 ? formatShort(r.nonBillable) : "—"}
@@ -178,7 +189,7 @@ export default function WeeklyReportPage() {
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-ink-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-sm text-ink-500">
                     No team members match “{query}”.
                   </td>
                 </tr>
@@ -188,10 +199,11 @@ export default function WeeklyReportPage() {
               <tr className="border-t-2 border-ink-200 bg-ink-50/60 font-semibold">
                 <td className="py-3 pr-3 pl-5 text-ink-900">Team total</td>
                 <td className="px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(totals.approvedEstimate)}</td>
+                <td className="bg-ink-100/60 px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(logged)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-emerald-700">{formatShort(totals.billable)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-brand-700">{formatShort(totals.nonBillable)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-violet-700">{formatShort(totals.internalBillable)}</td>
-                <td className="px-5 py-3 text-xs font-normal text-ink-500">{fmtHours(logged)} logged</td>
+                <td className="px-5 py-3" />
               </tr>
             </tfoot>
           </table>
@@ -199,7 +211,7 @@ export default function WeeklyReportPage() {
       </Card>
 
       <p className="mt-4 text-xs text-ink-500">
-        Billable = client time up to the approved estimate · Internal billable = internal project time up to the approved estimate · Non billable = time
+        Total time logged = Billable + Non billable + Internal billable · Billable = client time up to the approved estimate · Internal billable = internal project time up to the approved estimate · Non billable = time
         logged beyond the approved estimate.
       </p>
     </div>
