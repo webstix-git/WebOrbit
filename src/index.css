@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Webstix brand: WSX red #a51e22, charcoal #231f20, white */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #fdf3f3;
+  --color-brand-100: #fbe4e4;
+  --color-brand-200: #f6caca;
+  --color-brand-300: #eca2a3;
+  --color-brand-400: #dc6c6e;
+  --color-brand-500: #c23a3e;
+  --color-brand-600: #a51e22;
+  --color-brand-700: #8a181c;
+  --color-brand-800: #721619;
+  --color-brand-900: #5f1618;
+
+  --color-ink-50: #f7f6f6;
+  --color-ink-100: #eeeced;
+  --color-ink-200: #dcd9da;
+  --color-ink-300: #bdb8b9;
+  --color-ink-400: #958e90;
+  --color-ink-500: #756e70;
+  --color-ink-600: #5b5557;
+  --color-ink-700: #423d3f;
+  --color-ink-800: #2f2a2b;
+  --color-ink-900: #231f20;
+  --color-ink-950: #171415;
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-ink-50 text-ink-900 antialiased;
+  }
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
+  }
+}
