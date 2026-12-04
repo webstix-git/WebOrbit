@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { getWeeklyReport, weekRange, type WeeklyRow } from "@/data/mock";
 import { cn, formatShort } from "@/lib/utils";
 
-type SortKey = "name" | "approvedEstimate" | "logged" | "billable" | "nonBillable" | "internalBillable";
+type SortKey = "name" | "approvedEstimate" | "logged" | "billable" | "overrun" | "internalBillable";
 
 const COLORS = {
   billable: "bg-emerald-500",
@@ -16,8 +16,8 @@ const COLORS = {
 
 const fmtHours = (min: number) => (min / 60).toFixed(1) + "h";
 
-/** Total time logged always equals Billable + Non billable + Internal billable. */
-const loggedOf = (r: WeeklyRow) => r.billable + r.nonBillable + r.internalBillable;
+/** Total time logged always equals Billable + Overrun + Internal billable. */
+const loggedOf = (r: WeeklyRow) => r.billable + r.overrun + r.internalBillable;
 
 export default function WeeklyReportPage() {
   const [offset, setOffset] = React.useState(0);
@@ -45,12 +45,12 @@ export default function WeeklyReportPage() {
     (t, r) => ({
       approvedEstimate: t.approvedEstimate + r.approvedEstimate,
       billable: t.billable + r.billable,
-      nonBillable: t.nonBillable + r.nonBillable,
+      overrun: t.overrun + r.overrun,
       internalBillable: t.internalBillable + r.internalBillable,
     }),
-    { approvedEstimate: 0, billable: 0, nonBillable: 0, internalBillable: 0 }
+    { approvedEstimate: 0, billable: 0, overrun: 0, internalBillable: 0 }
   );
-  const logged = totals.billable + totals.nonBillable + totals.internalBillable;
+  const logged = totals.billable + totals.overrun + totals.internalBillable;
 
   const label = `${start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-US", {
     month: "short",
@@ -62,9 +62,9 @@ export default function WeeklyReportPage() {
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
 
   const exportCsv = () => {
-    const header = ["Name", "Role", "Approved Estimate (h)", "Total Time Logged (h)", "Billable (h)", "Non Billable (h)", "Internal Billable (h)"];
+    const header = ["Name", "Role", "Approved Estimate (h)", "Total Time Logged (h)", "Billable (h)", "Overrun (h)", "Internal Billable (h)"];
     const lines = visible.map((r) =>
-      [r.member.name, r.member.role, r.approvedEstimate / 60, loggedOf(r) / 60, r.billable / 60, r.nonBillable / 60, r.internalBillable / 60]
+      [r.member.name, r.member.role, r.approvedEstimate / 60, loggedOf(r) / 60, r.billable / 60, r.overrun / 60, r.internalBillable / 60]
         .map((v) => (typeof v === "number" ? v.toFixed(2) : `"${v.replace(/"/g, '""')}"`))
         .join(",")
     );
@@ -124,7 +124,7 @@ export default function WeeklyReportPage() {
           dot="bg-ink-900"
         />
         <Kpi label="Billable" value={fmtHours(totals.billable)} sub={pct(totals.billable, logged) + " of logged time"} dot={COLORS.billable} />
-        <Kpi label="Non billable" value={fmtHours(totals.nonBillable)} sub={pct(totals.nonBillable, logged) + " of logged time"} dot={COLORS.non} />
+        <Kpi label="Overrun" value={fmtHours(totals.overrun)} sub={pct(totals.overrun, logged) + " of logged time"} dot={COLORS.non} />
         <Kpi label="Internal billable" value={fmtHours(totals.internalBillable)} sub={pct(totals.internalBillable, logged) + " of logged time"} dot={COLORS.internal} />
       </div>
 
@@ -156,7 +156,7 @@ export default function WeeklyReportPage() {
                 <Th label="Approved estimate" k="approvedEstimate" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Total time logged" k="logged" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Billable" k="billable" sort={sort} onSort={toggleSort} align="right" />
-                <Th label="Non billable" k="nonBillable" sort={sort} onSort={toggleSort} align="right" />
+                <Th label="Overrun" k="overrun" sort={sort} onSort={toggleSort} align="right" />
                 <Th label="Internal billable" k="internalBillable" sort={sort} onSort={toggleSort} align="right" />
                 <th className="px-5 py-3 font-medium">Split</th>
               </tr>
@@ -176,8 +176,8 @@ export default function WeeklyReportPage() {
                   <td className="px-3 py-3 text-right font-medium tabular-nums text-ink-900">{formatShort(r.approvedEstimate)}</td>
                   <td className="bg-ink-50/50 px-3 py-3 text-right font-semibold tabular-nums text-ink-900">{formatShort(loggedOf(r))}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-emerald-700">{formatShort(r.billable)}</td>
-                  <td className={cn("px-3 py-3 text-right tabular-nums", r.nonBillable > 0 ? "font-medium text-brand-700" : "text-ink-400")}>
-                    {r.nonBillable > 0 ? formatShort(r.nonBillable) : "—"}
+                  <td className={cn("px-3 py-3 text-right tabular-nums", r.overrun > 0 ? "font-medium text-brand-700" : "text-ink-400")}>
+                    {r.overrun > 0 ? formatShort(r.overrun) : "—"}
                   </td>
                   <td className={cn("px-3 py-3 text-right tabular-nums", r.internalBillable > 0 ? "text-violet-700" : "text-ink-400")}>
                     {r.internalBillable > 0 ? formatShort(r.internalBillable) : "—"}
@@ -201,7 +201,7 @@ export default function WeeklyReportPage() {
                 <td className="px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(totals.approvedEstimate)}</td>
                 <td className="bg-ink-100/60 px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(logged)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-emerald-700">{formatShort(totals.billable)}</td>
-                <td className="px-3 py-3 text-right tabular-nums text-brand-700">{formatShort(totals.nonBillable)}</td>
+                <td className="px-3 py-3 text-right tabular-nums text-brand-700">{formatShort(totals.overrun)}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-violet-700">{formatShort(totals.internalBillable)}</td>
                 <td className="px-5 py-3" />
               </tr>
@@ -211,8 +211,8 @@ export default function WeeklyReportPage() {
       </Card>
 
       <p className="mt-4 text-xs text-ink-500">
-        Total time logged = Billable + Non billable + Internal billable · Billable = client time up to the approved estimate · Internal billable = internal project time up to the approved estimate · Non billable = time
-        logged beyond the approved estimate.
+        Total time logged = Billable + Overrun + Internal billable · Billable = client time up to the approved estimate · Internal billable = internal project time up to the approved estimate · Overrun = time logged beyond
+        the approved estimate.
       </p>
     </div>
   );
@@ -241,7 +241,7 @@ function Legend() {
       {[
         ["Billable", COLORS.billable],
         ["Internal", COLORS.internal],
-        ["Non billable", COLORS.non],
+        ["Overrun", COLORS.non],
       ].map(([l, c]) => (
         <span key={l} className="flex items-center gap-1.5">
           <span className={cn("h-2 w-2 rounded-full", c)} />
@@ -253,16 +253,16 @@ function Legend() {
 }
 
 function SplitBar({ row }: { row: WeeklyRow }) {
-  const total = row.billable + row.internalBillable + row.nonBillable || 1;
+  const total = row.billable + row.internalBillable + row.overrun || 1;
   const seg = (v: number) => `${(v / total) * 100}%`;
   return (
     <div
       className="flex h-2 w-40 overflow-hidden rounded-full bg-ink-100"
-      title={`Billable ${formatShort(row.billable)} · Internal ${formatShort(row.internalBillable)} · Non billable ${formatShort(row.nonBillable)}`}
+      title={`Billable ${formatShort(row.billable)} · Internal ${formatShort(row.internalBillable)} · Overrun ${formatShort(row.overrun)}`}
     >
       <div className={COLORS.billable} style={{ width: seg(row.billable) }} />
       <div className={COLORS.internal} style={{ width: seg(row.internalBillable) }} />
-      <div className={COLORS.non} style={{ width: seg(row.nonBillable) }} />
+      <div className={COLORS.non} style={{ width: seg(row.overrun) }} />
     </div>
   );
 }

@@ -15,17 +15,15 @@ export interface Client {
   name: string;
 }
 
-export interface TimeLog {
-  id: string;
+/**
+ * One row per task per day: what the member planned for that day and what
+ * they actually logged. Actuals come from the timesheet; null = not logged yet.
+ */
+export interface DayEntry {
   date: string; // ISO yyyy-mm-dd
   memberId: string;
-  note: string;
-  minutes: number;
-}
-
-export interface DayPlan {
-  date: string;
-  minutes: number;
+  plannedMinutes: number;
+  actualMinutes: number | null;
 }
 
 export type ProjectType = "client" | "internal";
@@ -70,18 +68,13 @@ export const sampleTask = {
   approvedEstimateMinutes: 150,
   estimateApprovedBy: "Meera Joshi",
   needsTesting: true,
-  timeLogs: [
-    { id: "t1", date: "2026-12-01", memberId: "m-anita", note: "Reviewed brief, set up hero component & assets", minutes: 45 },
-    { id: "t2", date: "2026-12-02", memberId: "m-anita", note: "Built responsive hero layout + srcset images", minutes: 70 },
-    { id: "t3", date: "2026-12-03", memberId: "m-anita", note: "Fixed iOS Safari mobile nav overlap", minutes: 40 },
-    { id: "t4", date: "2026-12-04", memberId: "m-anita", note: "Cross-browser checks, staging deploy", minutes: 30 },
-  ] as TimeLog[],
-  dayPlans: [
-    { date: "2026-12-04", minutes: 60 },
-    { date: "2026-12-03", minutes: 45 },
-    { date: "2026-12-02", minutes: 60 },
-    { date: "2026-12-01", minutes: 45 },
-  ] as DayPlan[],
+  testingDate: "2026-12-07",
+  days: [
+    { date: "2026-12-01", memberId: "m-anita", plannedMinutes: 45, actualMinutes: 45 },
+    { date: "2026-12-02", memberId: "m-anita", plannedMinutes: 60, actualMinutes: 70 },
+    { date: "2026-12-03", memberId: "m-anita", plannedMinutes: 45, actualMinutes: 40 },
+    { date: "2026-12-04", memberId: "m-anita", plannedMinutes: 60, actualMinutes: 30 },
+  ] as DayEntry[],
 };
 
 export const TODAY = "2026-12-04";
@@ -94,7 +87,8 @@ export interface WeeklyRow {
   member: Member;
   approvedEstimate: number; // minutes
   billable: number;
-  nonBillable: number;
+  /** Time logged beyond the approved estimate. */
+  overrun: number;
   internalBillable: number;
 }
 
@@ -121,8 +115,8 @@ export function getWeeklyReport(weekOffset: number): WeeklyRow[] {
     const withinEstimate = approvedEstimate * (0.82 + rand() * 0.18);
     const internalBillable = r5(withinEstimate * internalShare);
     const billable = r5(withinEstimate - internalBillable);
-    const nonBillable = rand() < 0.25 ? 0 : r5(rand() * 6 * 60);
-    return { member, approvedEstimate, billable, nonBillable, internalBillable };
+    const overrun = rand() < 0.25 ? 0 : r5(rand() * 6 * 60);
+    return { member, approvedEstimate, billable, overrun, internalBillable };
   });
 }
 

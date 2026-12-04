@@ -13,7 +13,7 @@ Open http://localhost:5173.
 
 | Screen | Route |
 | --- | --- |
-| Create Task (employee) | `/tasks/new` |
+| Task Details (employee) | `/tasks/new` |
 | Weekly Team Report | `/reports/weekly` |
 
 ## Stack
@@ -27,11 +27,13 @@ Open http://localhost:5173.
 
 - **Billable**: time logged on a client task, up to the approved estimate.
 - **Internal billable**: time logged on an internal project, up to the approved estimate.
-- **Non-billable**: any time logged beyond the approved estimate.
+- **Overrun**: any time logged beyond the approved estimate. (There is no "non-billable" bucket.)
+- **Total time logged** = Billable + Overrun + Internal billable.
+- The task's time log has one row per day: the day plan, the actual time logged, and the difference between them.
 
 ## Next: Supabase
 
-The types in `src/data/mock.ts` (`Member`, `Client`, `TimeLog`, `DayPlan`, `WeeklyRow`) map directly to the
+The types in `src/data/mock.ts` (`Member`, `Client`, `DayEntry`, `WeeklyRow`) map directly to the
 tables we expect to create. Replace the constants with Supabase queries; the pages don't need structural changes.
 
 `src/components/ui/tracerocket-reports-dashboard.tsx` is the 21st.dev reference component used for the look and feel.
@@ -39,5 +41,5 @@ It isn't routed anywhere.
 
 ## Screenshots
 
-![Create Task](docs/screenshots/create-task.png)
+![Task Details](docs/screenshots/task-details.png)
 ![Weekly Team Report](docs/screenshots/weekly-report.png)

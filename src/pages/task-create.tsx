@@ -3,15 +3,14 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
+  CalendarPlus,
   ChevronRight,
   CircleCheck,
   Clock,
   FlaskConical,
-  History,
+  Info,
   Lock,
-  Plus,
   Timer,
-  Trash2,
   TrendingDown,
   TrendingUp,
   UserRound,
@@ -21,19 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { Input, Label, Segmented, Select, Textarea } from "@/components/ui/field";
-import {
-  TODAY,
-  clients,
-  internalProjects,
-  members,
-  sampleTask,
-  type DayPlan,
-  type ProjectType,
-  type TimeLog,
-} from "@/data/mock";
+import { TODAY, clients, internalProjects, members, sampleTask, type DayEntry, type ProjectType } from "@/data/mock";
 import { cn, formatDate, formatLong, formatShort } from "@/lib/utils";
 
-export default function TaskCreatePage() {
+export default function TaskDetailsPage() {
   const [name, setName] = React.useState(sampleTask.name);
   const [description, setDescription] = React.useState(sampleTask.description);
   const [projectType, setProjectType] = React.useState<ProjectType>(sampleTask.projectType);
@@ -42,8 +32,8 @@ export default function TaskCreatePage() {
   const [assigneeId, setAssigneeId] = React.useState(sampleTask.assigneeId);
   const [dueDate, setDueDate] = React.useState(sampleTask.dueDate);
   const [needsTesting, setNeedsTesting] = React.useState<"yes" | "no">(sampleTask.needsTesting ? "yes" : "no");
-  const [logs, setLogs] = React.useState<TimeLog[]>(sampleTask.timeLogs);
-  const [plans, setPlans] = React.useState<DayPlan[]>(sampleTask.dayPlans);
+  const [testingDate, setTestingDate] = React.useState(sampleTask.testingDate);
+  const [days, setDays] = React.useState<DayEntry[]>(sampleTask.days);
   const [toast, setToast] = React.useState<string | null>(null);
 
   const estimate = sampleTask.approvedEstimateMinutes;
@@ -56,34 +46,36 @@ export default function TaskCreatePage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Page header */}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <nav className="mb-1.5 flex items-center gap-1 text-xs text-ink-500" aria-label="Breadcrumb">
             <span>Tasks</span>
             <ChevronRight className="h-3 w-3" />
-            <span className="text-ink-800">New task</span>
+            <span className="text-ink-800">WO-1042</span>
           </nav>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink-900">Create Task</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink-900">Task Details</h1>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost">Cancel</Button>
-          <Button variant="outline" onClick={() => showToast("Draft saved (demo only)")}>
-            Save draft
-          </Button>
-          <Button onClick={() => showToast("Task created (demo only, not saved)")}>
+          <Button onClick={() => showToast("Task saved (demo only, not stored)")}>
             <CircleCheck />
-            Create task
+            Save task
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        {/* ---------------- Left column ---------------- */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* ---------------- Left: estimate summary + time log ---------------- */}
         <div className="space-y-5">
+          <SummaryCard estimate={estimate} days={days} projectType={projectType} />
+          <TimeLogCard days={days} setDays={setDays} assigneeId={assigneeId} onPlanned={(d) => showToast(`Day plan saved for ${d}`)} />
+        </div>
+
+        {/* ---------------- Right: task information ---------------- */}
+        <div className="order-first space-y-5 lg:order-none">
           <Card>
-            <CardHeader title="Task details" description="What needs to be done and for whom." icon={<Briefcase className="h-3.5 w-3.5" />} />
             <div className="space-y-5 p-5">
               <div>
                 <Label htmlFor="task-name">Task name</Label>
@@ -139,34 +131,18 @@ export default function TaskCreatePage() {
             </div>
           </Card>
 
-          <TimeLogCard
-            logs={logs}
-            setLogs={setLogs}
-            estimate={estimate}
-            projectType={projectType}
-            assigneeId={assigneeId}
-          />
-        </div>
-
-        {/* ---------------- Right sidebar ---------------- */}
-        <aside className="space-y-5">
           <Card>
-            <div className="space-y-4 p-5">
+            <div className="grid gap-5 p-5 sm:grid-cols-2">
               <div>
                 <Label>Assigned to</Label>
-                <div className="flex items-center gap-3 rounded-lg border border-ink-200 bg-ink-50/60 p-3">
-                  <Avatar name={assignee.name} size="lg" />
+                <div className="flex items-center gap-3 rounded-lg border border-ink-200 bg-ink-50/60 p-2.5">
+                  <Avatar name={assignee.name} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-ink-900">{assignee.name}</div>
                     <div className="truncate text-xs text-ink-500">{assignee.role}</div>
                   </div>
                 </div>
-                <Select
-                  aria-label="Change assignee"
-                  className="mt-2 h-8 text-xs"
-                  value={assigneeId}
-                  onChange={(e) => setAssigneeId(e.target.value)}
-                >
+                <Select aria-label="Change assignee" className="mt-2 h-8 text-xs" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name} · {m.role}
@@ -176,20 +152,15 @@ export default function TaskCreatePage() {
               </div>
               <div>
                 <Label htmlFor="due">Due date</Label>
-                <div className="relative">
-                  <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400" />
-                  <Input id="due" type="date" className="pl-9" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                </div>
+                <DateInput id="due" value={dueDate} onChange={setDueDate} />
                 <DueHint dueDate={dueDate} />
               </div>
             </div>
           </Card>
 
-          <PlanningCard estimate={estimate} plans={plans} setPlans={setPlans} onSaved={() => showToast("Today's plan updated")} />
-
           <Card>
-            <div className="p-5">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="space-y-4 p-5">
+              <div className="flex items-center justify-between gap-3">
                 <Label className="mb-0 flex items-center gap-1.5">
                   <FlaskConical className="h-3.5 w-3.5 text-ink-500" />
                   Needs testing
@@ -204,25 +175,32 @@ export default function TaskCreatePage() {
                   ]}
                 />
               </div>
-              <p className="text-xs text-ink-500">
-                {needsTesting === "yes" ? (
-                  <>
-                    Will move to <span className="font-medium text-ink-800">QA ({qa.name})</span> once marked complete.
-                  </>
-                ) : (
-                  "Task will close directly when marked complete."
-                )}
+              {needsTesting === "yes" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="testing-date">Testing on</Label>
+                    <DateInput id="testing-date" value={testingDate} onChange={setTestingDate} />
+                  </div>
+                  <div>
+                    <Label>Tested by</Label>
+                    <div className="flex h-9 items-center gap-2 rounded-lg border border-ink-200 bg-ink-50/60 px-2.5 text-sm text-ink-800">
+                      <Avatar name={qa.name} size="sm" className="h-6 w-6 text-[9px]" />
+                      {qa.name}
+                    </div>
+                  </div>
+                </div>
+              )}
+              <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+                Any testing time must be included in the approved estimate.
               </p>
             </div>
           </Card>
-        </aside>
+        </div>
       </div>
 
       {toast && (
-        <div
-          role="status"
-          className="fixed right-6 bottom-6 z-50 flex items-center gap-2 rounded-lg bg-ink-900 px-4 py-3 text-sm text-white shadow-lg"
-        >
+        <div role="status" className="fixed right-6 bottom-6 z-50 flex items-center gap-2 rounded-lg bg-ink-900 px-4 py-3 text-sm text-white shadow-lg">
           <CircleCheck className="h-4 w-4 text-emerald-400" />
           {toast}
         </div>
@@ -233,6 +211,15 @@ export default function TaskCreatePage() {
 
 /* ------------------------------------------------------------------ */
 
+function DateInput({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="relative">
+      <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-400" />
+      <Input id={id} type="date" className="pl-9" value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 function DueHint({ dueDate }: { dueDate: string }) {
   if (!dueDate) return null;
   const days = Math.round((new Date(dueDate + "T00:00:00").getTime() - new Date(TODAY + "T00:00:00").getTime()) / 86400000);
@@ -240,215 +227,91 @@ function DueHint({ dueDate }: { dueDate: string }) {
   return <p className={cn("mt-1.5 text-xs", days < 0 ? "text-brand-600" : days <= 1 ? "text-amber-600" : "text-ink-500")}>{text}</p>;
 }
 
+/** Signed difference, e.g. "+10m", "−30m", "0m". */
+function signed(min: number) {
+  if (min === 0) return "0m";
+  return (min > 0 ? "+" : "−") + formatShort(Math.abs(min));
+}
+
 /* ------------------------------------------------------------------ */
 
-function TimeLogCard({
-  logs,
-  setLogs,
-  estimate,
-  projectType,
-  assigneeId,
-}: {
-  logs: TimeLog[];
-  setLogs: React.Dispatch<React.SetStateAction<TimeLog[]>>;
-  estimate: number;
-  projectType: ProjectType;
-  assigneeId: string;
-}) {
-  const [adding, setAdding] = React.useState(false);
-  const [date, setDate] = React.useState(TODAY);
-  const [h, setH] = React.useState("0");
-  const [m, setM] = React.useState("30");
-  const [note, setNote] = React.useState("");
-
-  const total = logs.reduce((a, l) => a + l.minutes, 0);
-  const withinEstimate = Math.min(total, estimate);
-  const extra = Math.max(0, total - estimate);
-  const diff = total - estimate;
+function SummaryCard({ estimate, days, projectType }: { estimate: number; days: DayEntry[]; projectType: ProjectType }) {
+  const total = days.reduce((a, d) => a + (d.actualMinutes ?? 0), 0);
+  const billable = Math.min(total, estimate);
+  const overrun = Math.max(0, total - estimate);
   const isInternal = projectType === "internal";
-
-  const addLog = (e: React.FormEvent) => {
-    e.preventDefault();
-    const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0);
-    if (minutes <= 0) return;
-    setLogs((prev) => [...prev, { id: crypto.randomUUID(), date, memberId: assigneeId, note: note || "Work logged", minutes }]);
-    setNote("");
-    setAdding(false);
-  };
-
   const scale = Math.max(total, estimate) || 1;
-  const sorted = [...logs].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <Card>
       <CardHeader
-        title="Time log"
-        description={`${logs.length} entries · compared against the approved estimate`}
-        icon={<Clock className="h-3.5 w-3.5" />}
+        title="Estimate summary"
+        description="Logged time compared with the approved estimate"
+        icon={<Timer className="h-3.5 w-3.5" />}
         action={
-          <Button size="sm" variant={adding ? "ghost" : "outline"} onClick={() => setAdding((v) => !v)}>
-            {adding ? "Close" : (<><Plus /> Log time</>)}
-          </Button>
-        }
-      />
-
-      {adding && (
-        <form onSubmit={addLog} className="grid gap-3 border-b border-ink-100 bg-ink-50/60 px-5 py-4 sm:grid-cols-[140px_70px_70px_minmax(0,1fr)_auto] sm:items-end">
-          <div>
-            <Label htmlFor="log-date">Date</Label>
-            <Input id="log-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="log-h">Hours</Label>
-            <Input id="log-h" type="number" min={0} max={12} value={h} onChange={(e) => setH(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="log-m">Mins</Label>
-            <Input id="log-m" type="number" min={0} max={59} step={5} value={m} onChange={(e) => setM(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="log-note">Work done</Label>
-            <Input id="log-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you work on?" />
-          </div>
-          <Button type="submit" variant="dark">Add</Button>
-        </form>
-      )}
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-ink-100 text-[11px] font-medium tracking-wide text-ink-500 uppercase">
-              <th className="px-5 py-2.5 font-medium">Date</th>
-              <th className="px-3 py-2.5 font-medium">Logged by</th>
-              <th className="px-3 py-2.5 font-medium">Work done</th>
-              <th className="px-3 py-2.5 text-right font-medium">Duration</th>
-              <th className="w-10 px-3 py-2.5" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink-100">
-            {sorted.map((log) => {
-              const who = members.find((mm) => mm.id === log.memberId);
-              return (
-                <tr key={log.id} className="group hover:bg-ink-50/60">
-                  <td className="px-5 py-3 whitespace-nowrap text-ink-700">{formatDate(log.date, { weekday: "short", month: "short", day: "2-digit" })}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-2 whitespace-nowrap">
-                      <Avatar name={who?.name ?? "?"} size="sm" />
-                      <span className="text-ink-800">{who?.name.split(" ")[0]}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-ink-600">{log.note}</td>
-                  <td className="px-3 py-3 text-right font-medium whitespace-nowrap tabular-nums text-ink-900">{formatShort(log.minutes)}</td>
-                  <td className="px-3 py-3">
-                    <button
-                      onClick={() => setLogs((p) => p.filter((x) => x.id !== log.id))}
-                      className="rounded p-1 text-ink-300 opacity-0 transition group-hover:opacity-100 hover:bg-brand-50 hover:text-brand-600"
-                      title="Remove entry"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-            {logs.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-sm text-ink-500">
-                  No time logged yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Estimate vs actual */}
-      <div className="border-t border-ink-100 px-5 py-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-medium text-ink-700">Logged vs approved estimate</div>
-          {diff > 0 ? (
+          overrun > 0 ? (
             <Badge tone="brand">
-              <TrendingUp /> Overrun by {formatShort(diff)}
-            </Badge>
-          ) : diff < 0 ? (
-            <Badge tone="green">
-              <TrendingDown /> Under run · {formatShort(-diff)} remaining
+              <TrendingUp /> Overrun by {formatShort(overrun)}
             </Badge>
           ) : (
-            <Badge tone="neutral">On estimate</Badge>
-          )}
+            <Badge tone="green">
+              <TrendingDown /> {formatShort(estimate - total)} remaining
+            </Badge>
+          )
+        }
+      />
+      <div className="p-5">
+        {/* Approved estimate – read only, set by the manager */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink-900 px-4 py-3 text-white">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-ink-300">
+              <Lock className="h-3 w-3 text-ink-400" />
+              Approved estimate
+            </div>
+            <div className="mt-0.5 text-xl font-semibold tracking-tight">{formatLong(estimate)}</div>
+          </div>
+          <div className="flex items-center gap-1 text-[11px] text-ink-400">
+            <UserRound className="h-3 w-3" />
+            Set by {sampleTask.estimateApprovedBy} (manager) · read only
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat label="Total time logged" value={formatShort(total)} hint={`Across ${days.filter((d) => d.actualMinutes !== null).length} days`} />
+          <Stat
+            label={isInternal ? "Internal billable" : "Billable"}
+            value={formatShort(billable)}
+            hint="Up to the approved estimate"
+            dot={isInternal ? "bg-violet-500" : "bg-emerald-500"}
+          />
+          <Stat label="Overrun" value={formatShort(overrun)} hint="Beyond the approved estimate" dot="bg-brand-600" emphasize={overrun > 0} />
         </div>
 
-        <div className="relative pt-5">
-          <div
-            className="absolute top-0 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-ink-500"
-            style={{ left: `${(estimate / scale) * 100}%` }}
-          >
+        <div className="relative mt-5 pt-5">
+          <div className="absolute top-0 -translate-x-1/2 text-[10px] font-medium whitespace-nowrap text-ink-500" style={{ left: `${(estimate / scale) * 100}%` }}>
             Estimate {formatShort(estimate)}
           </div>
           <div className="flex h-3 overflow-hidden rounded-full bg-ink-100">
-            <div
-              className={cn("h-full transition-all", isInternal ? "bg-violet-500" : "bg-emerald-500")}
-              style={{ width: `${(withinEstimate / scale) * 100}%` }}
-            />
+            <div className={cn("h-full transition-all", isInternal ? "bg-violet-500" : "bg-emerald-500")} style={{ width: `${(billable / scale) * 100}%` }} />
             <div
               className="h-full bg-brand-600 bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgba(255,255,255,0.25)_4px_8px)] transition-all"
-              style={{ width: `${(extra / scale) * 100}%` }}
+              style={{ width: `${(overrun / scale) * 100}%` }}
             />
           </div>
-          <div
-            className="absolute top-4 bottom-[-4px] w-px bg-ink-900"
-            style={{ left: `${(estimate / scale) * 100}%` }}
-          />
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Stat label="Total time logged" value={formatShort(total)} hint={`${logs.length} entries`} />
-          <Stat
-            label={isInternal ? "Internal billable" : "Billable"}
-            value={formatShort(withinEstimate)}
-            hint={isInternal ? "Internal project, within estimate" : "Up to the approved estimate"}
-            dot={isInternal ? "bg-violet-500" : "bg-emerald-500"}
-            tag={isInternal ? <Badge tone="violet">Internal</Badge> : undefined}
-          />
-          <Stat
-            label="Non-billable"
-            value={formatShort(extra)}
-            hint="Time beyond the approved estimate"
-            dot="bg-brand-600"
-            emphasize={extra > 0}
-          />
+          <div className="absolute top-4 bottom-[-4px] w-px bg-ink-900" style={{ left: `${(estimate / scale) * 100}%` }} />
         </div>
       </div>
     </Card>
   );
 }
 
-function Stat({
-  label,
-  value,
-  hint,
-  dot,
-  tag,
-  emphasize,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  dot?: string;
-  tag?: React.ReactNode;
-  emphasize?: boolean;
-}) {
+function Stat({ label, value, hint, dot, emphasize }: { label: string; value: string; hint: string; dot?: string; emphasize?: boolean }) {
   return (
     <div className={cn("rounded-lg border p-3.5", emphasize ? "border-brand-200 bg-brand-50/50" : "border-ink-200 bg-white")}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-ink-600">
-          {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
-          {label}
-        </div>
-        {tag}
+      <div className="flex items-center gap-1.5 text-xs font-medium text-ink-600">
+        {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
+        {label}
       </div>
-      <div className={cn("mt-1.5 text-2xl font-semibold tracking-tight tabular-nums", emphasize ? "text-brand-700" : "text-ink-900")}>{value}</div>
+      <div className={cn("mt-1.5 text-xl font-semibold tracking-tight tabular-nums", emphasize ? "text-brand-700" : "text-ink-900")}>{value}</div>
       <div className="mt-0.5 text-[11px] text-ink-500">{hint}</div>
     </div>
   );
@@ -456,89 +319,146 @@ function Stat({
 
 /* ------------------------------------------------------------------ */
 
-function PlanningCard({
-  estimate,
-  plans,
-  setPlans,
-  onSaved,
+function TimeLogCard({
+  days,
+  setDays,
+  assigneeId,
+  onPlanned,
 }: {
-  estimate: number;
-  plans: DayPlan[];
-  setPlans: React.Dispatch<React.SetStateAction<DayPlan[]>>;
-  onSaved: () => void;
+  days: DayEntry[];
+  setDays: React.Dispatch<React.SetStateAction<DayEntry[]>>;
+  assigneeId: string;
+  onPlanned: (label: string) => void;
 }) {
-  const todays = plans.find((p) => p.date === TODAY);
-  const [h, setH] = React.useState(String(Math.floor((todays?.minutes ?? 0) / 60)));
-  const [m, setM] = React.useState(String((todays?.minutes ?? 0) % 60));
+  const [date, setDate] = React.useState(TODAY);
+  const existing = days.find((d) => d.date === date);
+  const [h, setH] = React.useState("1");
+  const [m, setM] = React.useState("0");
 
-  const save = () => {
-    const minutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0);
-    setPlans((prev) => [{ date: TODAY, minutes }, ...prev.filter((p) => p.date !== TODAY)]);
-    onSaved();
+  // When the date changes, prefill with that day's existing plan.
+  React.useEffect(() => {
+    if (existing) {
+      setH(String(Math.floor(existing.plannedMinutes / 60)));
+      setM(String(existing.plannedMinutes % 60));
+    }
+  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const savePlan = (e: React.FormEvent) => {
+    e.preventDefault();
+    const plannedMinutes = (parseInt(h) || 0) * 60 + (parseInt(m) || 0);
+    setDays((prev) => {
+      const found = prev.find((d) => d.date === date);
+      if (found) return prev.map((d) => (d.date === date ? { ...d, plannedMinutes } : d));
+      return [...prev, { date, memberId: assigneeId, plannedMinutes, actualMinutes: null }];
+    });
+    onPlanned(formatDate(date, { weekday: "short", month: "short", day: "numeric" }));
   };
 
-  const sorted = [...plans].sort((a, b) => b.date.localeCompare(a.date));
-  const totalPlanned = plans.reduce((a, p) => a + p.minutes, 0);
+  const sorted = [...days].sort((a, b) => b.date.localeCompare(a.date));
+  const totalPlan = days.reduce((a, d) => a + d.plannedMinutes, 0);
+  const logged = days.filter((d) => d.actualMinutes !== null);
+  const totalActual = logged.reduce((a, d) => a + (d.actualMinutes ?? 0), 0);
+  const totalOverrun = logged.reduce((a, d) => a + ((d.actualMinutes ?? 0) - d.plannedMinutes), 0);
 
   return (
     <Card>
-      <div className="space-y-5 p-5">
-        {/* Approved estimate – read only */}
-        <div>
-          <Label className="flex items-center gap-1.5">
-            <Timer className="h-3.5 w-3.5 text-ink-500" />
-            Approved estimate
-          </Label>
-          <div className="flex items-center justify-between rounded-lg bg-ink-900 px-4 py-3 text-white">
-            <span className="text-lg font-semibold tracking-tight">{formatLong(estimate)}</span>
-            <Lock className="h-4 w-4 text-ink-400" />
-          </div>
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-500">
-            <UserRound className="h-3 w-3" />
-            Set by {sampleTask.estimateApprovedBy} (manager) · read only
-          </p>
-        </div>
+      <CardHeader title="Time log" description="One row per day: plan vs actual" icon={<Clock className="h-3.5 w-3.5" />} />
 
-        {/* Planned today */}
-        <div className="border-t border-ink-100 pt-5">
-          <Label>Planned time today</Label>
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Input type="number" min={0} max={12} value={h} onChange={(e) => setH(e.target.value)} className="pr-12" aria-label="Planned hours" />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-400">hrs</span>
-            </div>
-            <div className="relative flex-1">
-              <Input type="number" min={0} max={59} step={5} value={m} onChange={(e) => setM(e.target.value)} className="pr-12" aria-label="Planned minutes" />
-              <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-400">min</span>
-            </div>
-            <Button size="sm" variant="dark" className="h-9" onClick={save}>
-              Save
-            </Button>
-          </div>
+      {/* Day plan entry replaces "+ Log time" */}
+      <form onSubmit={savePlan} className="border-b border-ink-100 bg-ink-50/60 px-5 py-4">
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-700">
+          <CalendarPlus className="h-3.5 w-3.5 text-ink-500" />
+          Plan a day
+          {existing && <span className="font-normal text-ink-500">· updates the existing plan for this date</span>}
         </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_76px_76px_auto] items-center gap-2">
+          <DateInput id="plan-date" value={date} onChange={setDate} />
+          <div className="relative">
+            <Input type="number" min={0} max={12} value={h} onChange={(e) => setH(e.target.value)} className="pr-8" aria-label="Planned hours" />
+            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-ink-400">h</span>
+          </div>
+          <div className="relative">
+            <Input type="number" min={0} max={59} step={5} value={m} onChange={(e) => setM(e.target.value)} className="pr-8" aria-label="Planned minutes" />
+            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-ink-400">m</span>
+          </div>
+          <Button type="submit" variant="dark">
+            {existing ? "Update" : "Save plan"}
+          </Button>
+        </div>
+      </form>
 
-        {/* History */}
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-ink-700">
-              <History className="h-3.5 w-3.5 text-ink-500" />
-              History of day plan
-            </span>
-            <span className="text-[11px] text-ink-500">{formatShort(totalPlanned)} total</span>
-          </div>
-          <ul className="divide-y divide-ink-100 rounded-lg border border-ink-200">
-            {sorted.map((p) => (
-              <li key={p.date} className="flex items-center justify-between px-3 py-2 text-xs">
-                <span className="flex items-center gap-2 text-ink-700">
-                  {formatDate(p.date, { weekday: "short", month: "short", day: "2-digit" })}
-                  {p.date === TODAY && <Badge tone="brand">Today</Badge>}
-                </span>
-                <span className="font-medium tabular-nums text-ink-900">{formatShort(p.minutes)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[520px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-ink-100 text-[11px] font-medium tracking-wide text-ink-500 uppercase">
+              <th className="px-5 py-2.5 font-medium">Date</th>
+              <th className="px-3 py-2.5 font-medium">Logged by</th>
+              <th className="px-3 py-2.5 text-right font-medium">Day plan</th>
+              <th className="px-3 py-2.5 text-right font-medium">Actual</th>
+              <th className="px-5 py-2.5 text-right font-medium">Overrun</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-100">
+            {sorted.map((d) => {
+              const who = members.find((mm) => mm.id === d.memberId);
+              const diff = d.actualMinutes === null ? null : d.actualMinutes - d.plannedMinutes;
+              return (
+                <tr key={d.date} className={cn("hover:bg-ink-50/60", d.date === date && "bg-brand-50/40")}>
+                  <td className="px-5 py-3 whitespace-nowrap text-ink-700">
+                    {formatDate(d.date, { weekday: "short", month: "short", day: "2-digit" })}
+                    {d.date === TODAY && <Badge tone="brand" className="ml-2">Today</Badge>}
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <Avatar name={who?.name ?? "?"} size="sm" />
+                      <span className="text-ink-800">{who?.name.split(" ")[0]}</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums text-ink-700">{formatShort(d.plannedMinutes)}</td>
+                  <td className="px-3 py-3 text-right font-medium whitespace-nowrap tabular-nums text-ink-900">
+                    {d.actualMinutes === null ? <span className="font-normal text-ink-400">Not logged</span> : formatShort(d.actualMinutes)}
+                  </td>
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <OverrunCell diff={diff} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-ink-200 bg-ink-50/60 font-semibold">
+              <td className="px-5 py-3 text-ink-900" colSpan={2}>
+                Total
+              </td>
+              <td className="px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(totalPlan)}</td>
+              <td className="px-3 py-3 text-right tabular-nums text-ink-900">{formatShort(totalActual)}</td>
+              <td className="px-5 py-3 text-right">
+                <OverrunCell diff={totalOverrun} />
+              </td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
+      <p className="border-t border-ink-100 px-5 py-3 text-[11px] text-ink-500">
+        Overrun here is actual vs that day's plan. <span className="text-brand-700">+</span> = took longer than planned,{" "}
+        <span className="text-emerald-700">−</span> = finished under plan.
+      </p>
     </Card>
+  );
+}
+
+function OverrunCell({ diff }: { diff: number | null }) {
+  if (diff === null) return <span className="text-ink-400">—</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-14 justify-center rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums",
+        diff > 0 && "bg-brand-50 text-brand-700",
+        diff < 0 && "bg-emerald-50 text-emerald-700",
+        diff === 0 && "bg-ink-100 text-ink-600"
+      )}
+    >
+      {signed(diff)}
+    </span>
   );
 }
