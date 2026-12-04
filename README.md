@@ -36,3 +36,8 @@ tables we expect to create. Replace the constants with Supabase queries; the pag
 
 `src/components/ui/tracerocket-reports-dashboard.tsx` is the 21st.dev reference component used for the look and feel.
 It isn't routed anywhere.
+
+## Screenshots
+
+![Create Task](docs/screenshots/create-task.png)
+![Weekly Team Report](docs/screenshots/weekly-report.png)
