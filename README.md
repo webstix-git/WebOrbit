@@ -1,5 +1,7 @@
 # WebOrbit
 
+Architecture plan (draft v1): [docs/architecture/weborbit-architecture-v1.html](docs/architecture/weborbit-architecture-v1.html)
+
 Internal portal for Webstix. This is a **UI preview** (no database yet). All data comes from `src/data/mock.ts`.
 
 ## Run it
