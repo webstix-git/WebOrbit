@@ -1,6 +1,6 @@
 # Lovable app: data inventory
 
-Status: **discovery done, waiting for answers** (see [Open questions](#open-questions)).
+Status: **answers received 2026-12-06** (see [Decisions](#decisions-2026-12-06)); one item still open (Q3).
 Source: Supabase project `portal-webstix-dev` (ref `rbgyjujtfcozisafosxw`), read on 2026-12-06 with read-only
 queries only. This file holds **counts and patterns only**, never row data. Proposed new model:
 [p1-data-model.md](p1-data-model.md). Migration method: architecture §15.
@@ -34,10 +34,13 @@ the stored client passwords that matter most. I have **not** tested the exposure
 
 Two things follow:
 
-1. **Most Midwest clients are not in this database.** Only 26-40 organizations are Midwest (see §4). Where do the
-   other ~750 live? (Q1)
-2. **This looks like a snapshot, not the live app.** The newest row in every busy table is from **2026-07-24**, there
-   is a bucket named `database_export_24_07_26`, and no user signed in after 2026-08-17. (Q2)
+1. **Most Midwest clients are not in this database.** Only 26-40 organizations are Midwest (see §4). _Decided:_ the
+   rest are **not imported**; the Midwest team adds them in WebOrbit as they onboard. Midwest prospects (§3a) are the
+   clients still to come.
+2. **This is a snapshot, not the live app.** The newest row in every busy table is from **2026-07-24**, there is a
+   bucket named `database_export_24_07_26`, and no user signed in after 2026-08-17. _Decided:_ the live project
+   cannot be read; the real import runs from a **fresh snapshot of the same kind**, taken at the switch-over. All
+   import scripts are therefore written against this snapshot's structure.
 
 The old app also does much more than P1: a day planner with time logs (~20k rows), SEO reports (~9k), website form
 leads (~12.6k), projects, questionnaires, checklists, estimates/proposals, emergency support, chat and leave. The full
@@ -66,7 +69,7 @@ list with the phase each area maps to is in the [appendix](#appendix-every-table
 ### customers (7)
 
 - name + email only, no links. Looks like an abandoned first attempt; the role list also has `customer (Legacy)`.
-  Proposed: not migrated (Q6).
+  Decided: kept in the legacy archive; no WebOrbit table for now.
 
 ### domains (519)
 
@@ -101,6 +104,20 @@ list with the phase each area maps to is in the [appendix](#appendix-every-table
   Next.js projects, SMTP2Go, Others). Plain-text `password` on 1,256. `login_domains` (39) lets one login cover
   several domains. `login_access_logs` (14) records who viewed a password.
 - FTP test status columns (the old app could test FTP logins).
+- _Decided:_ **not part of P1.** It becomes its own app (`vault`), built later; until then the data stays in the
+  legacy archive.
+
+### prospects (43): Midwest leads that become clients
+
+- name, company, email, phone, address; no market, no status, **no link to the client they turn into**.
+- Created mostly by Midwest staff (sales reps 25, management 8, digital team 1; admins 8, WSX managers 2). 34 of 43
+  creators have markets, so a market can usually be inferred.
+- Linked to `estimates` through `estimate_prospects` (25 prospects). **All 74 estimates are `brand = 'mwf'`**
+  (draft 40, sent 22, approved 5, upgraded 2, test 5) and none points to an organization or contact.
+- Overlap with clients: 8 company names match an organization, 10 emails match a contact: probably converted
+  already, with the conversion never recorded.
+- _Proposed:_ a prospect **is an organization at stage `prospect`** (see the data model). Converting flips the stage,
+  keeping its history, contacts and estimates.
 
 ### Identity
 
@@ -108,18 +125,18 @@ list with the phase each area maps to is in the [appendix](#appendix-every-table
   "Customer" 3, "Mid-West Family" 1. `department_id` → `departments` (6), `department_managers` (9).
 - `user_roles` 126 (one user has two roles), text role → `roles` (8):
 
-  | Old role                       | Users | Flags        | Proposed WebOrbit role                        |
-  | ------------------------------ | ----: | ------------ | --------------------------------------------- |
-  | `sales_rep`                    |    48 | needs market | `midwest_staff` (Midwest, by market)          |
-  | `user` "Employee"              |    17 | WebStix only | `employee`                                    |
-  | `client` "Customer"            |    17 | customer     | `client_user` (brand from their organization) |
-  | `digital_team`                 |    14 | needs market | `midwest_staff` (Q4)                          |
-  | `customer` "Customer (Legacy)" |    11 | customer     | `client_user`                                 |
-  | `admin`                        |    10 | WebStix only | **Q5**: 10 Super Admins is a lot              |
-  | `management`                   |     5 | needs market | `midwest_manager`                             |
-  | `manager` "WSX Manager"        |     4 | WebStix only | `manager`                                     |
+  | Old role                       | Users | Flags        | Proposed WebOrbit role                         |
+  | ------------------------------ | ----: | ------------ | ---------------------------------------------- |
+  | `sales_rep`                    |    48 | needs market | `midwest_staff` (Midwest, by market)           |
+  | `user` "Employee"              |    17 | WebStix only | `employee`                                     |
+  | `client` "Customer"            |    17 | customer     | `client_user` (brand from their organization)  |
+  | `digital_team`                 |    14 | needs market | `midwest_staff` (decided)                      |
+  | `customer` "Customer (Legacy)" |    11 | customer     | `client_user`                                  |
+  | `admin`                        |    10 | WebStix only | 1 named person → `super_admin`; 9 → `employee` |
+  | `management`                   |     5 | needs market | `midwest_manager`                              |
+  | `manager` "WSX Manager"        |     4 | WebStix only | `manager`                                      |
 
-- `user_markets` 89 rows over 7 market values. `role_permissions` 702 rows (role × module × action): **not migrated**;
+- `user_markets` 89 rows over 7 market values. `role_permissions` 702 rows (role × module × action): **kept in the archive only**;
   WebOrbit's permissions are set per module in Admin.
 - Auth: 125 users with password hashes, so passwords **can** be carried over (decision 13).
 
@@ -141,44 +158,61 @@ prefix and has users but no clients.
 
 **Proposed rule:** brand = `midwest` when `type = 'mwf'` **or** `location` is set, else `webstix`. Market = `location`.
 Domains, contacts and services take brand and market from their organization. The 15 conflicting rows go in the
-import's exception report for a person to confirm (Q3).
+import's exception report for a person to confirm (Q3, still open: the owner reviews the list first, using the query
+in [Reviewing the 15 conflicting clients](#reviewing-the-15-conflicting-clients)).
 
 ## 5. Draft mapping (P1 only)
 
-Old IDs are UUIDs. **The import keeps them** as the new primary keys, so any old record can be traced without a
+**Nothing is dropped.** Every old table and column is copied as-is into a permanent, read-only `legacy`
+archive schema (Super Admin only), even when nothing in WebOrbit uses it yet; later phases map from there. Old IDs
+are UUIDs. **The import keeps them** as the new primary keys, so any old record can be traced without a
 mapping table.
 
-| Old                                                                            | New ([p1-data-model.md](p1-data-model.md))              | Rules                                                                                                                          |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `markets`                                                                      | `markets`                                               | label → `name`; value kept as `code`; timezone America/Chicago (Q7)                                                            |
-| `organizations`                                                                | `organizations`                                         | brand/market by §4; `type` → `kind` (`direct`, `partner`); trim names; flag the 2 duplicate groups                             |
-| `contacts`                                                                     | `contacts`                                              | brand/market from org; lower-case email; keep one primary per org (oldest); `portal_user_id` → `profile_id`                    |
-| `domains`                                                                      | `domains`                                               | org = own `organization_id`, else via `domain_contacts` (one org only), else exception report (Q8); drop `portal_access_token` |
-| `domain_contacts`                                                              | `domain_contacts`                                       | as is                                                                                                                          |
-| `service_categories`, `services`                                               | `service_categories`, `services`                        | merge the two Wordfence rows into one service; brand `webstix` (Q9)                                                            |
-| `domain_services`                                                              | `client_services`                                       | org from the domain; keep `domain_id`; `one_time`/`monthly`/`annually`/`along_with_hosting` → billing cycle                    |
-| `logins`, `login_types`, `login_domains`, `vendor_logins`                      | `credentials` (encrypted), P1b                          | see the data model; plain text never lands in WebOrbit                                                                         |
-| `profiles`, `user_roles`, `user_markets`, auth users                           | `profiles`, `user_roles`, `profile_markets`, auth users | role table in §3; password hashes copied; `deleted` users not imported                                                         |
-| `customers`, `partner_types`, `role_permissions`, `website_care_subscriptions` | not migrated                                            | empty, unused or replaced                                                                                                      |
+| Old                                                                            | New ([p1-data-model.md](p1-data-model.md))              | Rules                                                                                                                                                  |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `markets`                                                                      | `markets`                                               | label → `name`; value kept as `code`; timezone America/Chicago for all (decided)                                                                       |
+| `organizations`                                                                | `organizations`                                         | brand/market by §4; `type` → `kind` (`direct`, `partner`); trim names; flag the 2 duplicate groups                                                     |
+| `contacts`                                                                     | `contacts`                                              | brand/market from org; lower-case email; keep one primary per org (oldest); `portal_user_id` → `profile_id`                                            |
+| `domains`                                                                      | `domains`                                               | org = own `organization_id`, else via `domain_contacts` (one org only), else the **Unassigned** organization (decided); token kept in the archive only |
+| `domain_contacts`                                                              | `domain_contacts`                                       | as is                                                                                                                                                  |
+| `service_categories`, `services`                                               | `service_categories`, `services`                        | merge the two Wordfence rows into one service; catalog is WebStix's, **assignable to clients of both brands** (decided)                                |
+| `domain_services`                                                              | `client_services`                                       | org from the domain; keep `domain_id`; `one_time`/`monthly`/`annually`/`along_with_hosting` → billing cycle                                            |
+| `logins`, `login_types`, `login_domains`, `vendor_logins`                      | legacy archive now; `vault` app later                   | separate app (decided); plain text never reaches WebOrbit tables                                                                                       |
+| `profiles`, `user_roles`, `user_markets`, auth users                           | `profiles`, `user_roles`, `profile_markets`, auth users | role table in §3; password hashes copied; `deleted` users kept as deactivated                                                                          |
+| `prospects` (+ `estimate_prospects`)                                           | `organizations` at stage `prospect` + `contacts`        | brand midwest; market from creator's single market, else exception report; match existing orgs by name/email first                                     |
+| `customers`, `partner_types`, `role_permissions`, `website_care_subscriptions` | legacy archive (kept, decided)                          | no new table yet; nothing is dropped                                                                                                                   |
 
 Everything outside P1 is mapped when its phase starts (appendix).
 
-## Open questions
+## Decisions (2026-12-06)
 
-1. **Where are the other Midwest clients?** The plan expects ~800; this database has 26-40.
-2. **Is `portal-webstix-dev` a copy?** The data stops on 2026-07-24. Which project is the live Lovable app, and can we
-   read it the same way for the real import? Does S1-S3 apply there too?
-3. The 15 organizations with a Midwest market but `type` direct/partner: Midwest or WebStix?
-4. `digital_team` (14 users, per market): Midwest staff, or WebStix staff working on Midwest markets?
-5. Old `admin` (10 users): who should be WebOrbit **Super Admin**, and who a plain Manager?
-6. `customers` (7) and the `customer (Legacy)` role: safe to drop the table and treat the 11 users as normal client
-   users?
-7. All markets on Central time? (SW MI and South Bend are Eastern.)
-8. 247 domains have no client at all. Import them under one "Unassigned" organization to sort out later, or skip them?
-9. Services: is the catalog WebStix-only, or does Midwest sell the same services? Prices are missing on 56 of 59
-   client services: is there a price list?
-10. Is the credentials vault (logins) part of P1? It is the most-used data after the planner, and it needs encryption
-    and access logging.
+| #   | Question                                  | Answer                                                                                                     |
+| --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1   | Where are the other Midwest clients?      | Not imported. The Midwest team adds them in WebOrbit as they onboard; today's Midwest leads are prospects. |
+| 2   | Is this a copy? Can we read the live app? | A snapshot about a month old. The live app cannot be read; the import runs on a fresh snapshot.            |
+| 3   | 15 clients with conflicting Midwest marks | **Open.** The owner reviews the list first (query below).                                                  |
+| 4   | `digital_team`                            | Midwest staff → `midwest_staff`.                                                                           |
+| 5   | Old `admin` users                         | One named person becomes Super Admin; the other admins do not (mapped to `employee`).                      |
+| 6   | Drop unused tables (`customers` etc.)?    | **No. Nothing is dropped**: everything goes into the legacy archive.                                       |
+| 7   | Market time zones                         | All markets on Central time (America/Chicago) for now.                                                     |
+| 8   | 247 domains without a client              | Import under one **Unassigned** organization (WebStix) to sort out later.                                  |
+| 9   | Services catalog                          | WebStix only, but services can be assigned to Midwest clients too. Price list: still to come.              |
+| 10  | Credentials vault in P1?                  | No. A separate app (`vault`) to be developed later.                                                        |
+
+The Super Admin's email is not written in the repo (emails stay out of git); the import takes it as a parameter.
+
+### Reviewing the 15 conflicting clients
+
+Run this in the Supabase SQL editor of `portal-webstix-dev` (it only reads):
+
+```sql
+select name, type, location, city, state, website, created_at::date
+from public.organizations
+where location is not null and type <> 'mwf'
+order by location, name;
+```
+
+For each row, say WebStix or Midwest. Rows left undecided stay in the import's exception report.
 
 ## Appendix: every table
 
@@ -225,7 +259,7 @@ Grouped by the WebOrbit phase that will cover it. Rows are exact counts on 2026-
 | `dns_wizard_chat_messages`   |    0 |        3 |   0 |
 | `website_care_subscriptions` |    0 |        2 |   2 |
 
-### P1 Credentials vault (5 tables, 1,342 rows)
+### Later: Vault app (5 tables, 1,342 rows)
 
 | Table               |  Rows | Policies | FKs |
 | ------------------- | ----: | -------: | --: |
