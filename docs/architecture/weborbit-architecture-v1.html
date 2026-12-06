@@ -48,6 +48,8 @@ code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 .card h3{margin-top:0}
+pre.code{margin:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+pre.code .c{color:var(--mute)}
 .key{background:var(--soft);border-radius:12px;padding:20px 22px;border:1px solid var(--line)}
 .key ul{margin:8px 0 0}
 .call{border-left:3px solid var(--red);background:var(--redsoft);border-radius:0 10px 10px 0;padding:14px 18px;margin:16px 0}
@@ -90,7 +92,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
     <h1>WebOrbit: one data layer, two branded portals</h1>
     <p>Technical architecture plan for the combined WebStix and Midwest Family portal. One Supabase database and one React codebase serve two sites, <b>crm.webstix.com</b> and <b>midwestportal.com</b>. Each has a staff area at <code style="background:#ffffff1a;border-color:#ffffff33;color:#fff">/admin</code> and a customer area at <code style="background:#ffffff1a;border-color:#ffffff33;color:#fff">/portal</code>. Security lives in the database, and every email is branded by the record it is about.</p>
     <div class="meta">
-      <span><span class="pill">Draft v1.3</span></span>
+      <span><span class="pill">Draft v1.4</span></span>
       <span>For: <b>leadership &amp; dev team review</b></span>
       <span>Owner: <b>CTO, WebStix</b></span>
       <span>Status: <b>awaiting approval</b>. Project documentation follows the approved version</span>
@@ -128,7 +130,11 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
       </ul>
     </div>
   </div>
-  <div class="call ok"><b>Changes in v1.3</b> (simpler site layout)
+  <div class="call ok"><b>Changes in v1.4</b> (modules)
+    <ul style="margin:6px 0 10px">
+      <li>New <a href="#add-module">How modules plug in</a>: a platform plus modules. Each module is one folder with a manifest and its own tables, settings, permissions, emails and jobs. It is switched on per brand from Admin, and new features are added without changing the platform.</li>
+    </ul>
+    <b>Changes in v1.3</b> (simpler site layout)
     <ul style="margin:6px 0 10px">
       <li><b>No separate my.webstix.com.</b> WebStix clients use <b>crm.webstix.com/portal</b>.</li>
       <li>Back to <b>two builds</b>. Each site has <code>/admin</code> for staff and <code>/portal</code> for clients, with <b>one login</b> that redirects by role (see <a href="#portals">Portals</a>).</li>
@@ -299,8 +305,91 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
     <div class="app"><i class="r">Ta</i>Tasks &amp; Time</div><div class="app"><i>Cl</i>Clients</div><div class="app"><i>Pr</i>Projects</div><div class="app"><i>Ti</i>Tickets</div><div class="app"><i>SE</i>SEO</div><div class="app"><i>Qu</i>Questionnaires</div><div class="app"><i>Sv</i>Services</div><div class="app"><i>Do</i>Domains</div><div class="app"><i class="r">Le</i>Leave</div><div class="app"><i class="r">Re</i>Reports</div><div class="app"><i class="s">Ad</i>Admin</div>
   </div>
   <p style="font-size:14px;color:var(--mute)">Example home screen for a WebStix manager. A Midwest sales rep would see fewer tiles; a client (WebStix or Midwest) sees Tickets, Projects, SEO and My Services.</p>
-  <h3>How a module is defined</h3>
-  <p>Each module registers itself once, with an id, name, icon, the portals it appears in, the permission needed to open it, its routes (<code>/admin/tickets/…</code> for staff, <code>/portal/tickets/…</code> for clients) and its settings screen. Adding a module later means adding one folder and one registry entry. The launcher, menu and permission grid pick it up automatically.</p>
+  <h3 id="add-module">How modules plug in</h3>
+  <p>WebOrbit is a <b>platform plus modules</b>. The platform (login, roles, brands, markets, launcher, settings, email, audit) is built once. Every feature, today's and future ones, is a module that plugs into it. Adding a feature means adding a module; the platform does not change. Modules can be switched on or off per brand from Admin, with no new release.</p>
+  <div class="grid2">
+    <div class="card"><h3>A module is one folder</h3>
+<pre class="code">src/modules/questionnaires/
+  module.ts      <span class="c">the manifest (below)</span>
+  admin/         <span class="c">staff screens</span>
+  portal/        <span class="c">client screens (optional)</span>
+  settings/      <span class="c">its Settings tab</span>
+  emails/        <span class="c">its email templates</span>
+supabase/migrations/
+  2027…_questionnaires.sql
+                 <span class="c">tables + security rules</span>
+supabase/functions/
+  questionnaire-reminders/
+                 <span class="c">scheduled job (optional)</span></pre>
+    </div>
+    <div class="card"><h3>The manifest tells the platform everything</h3>
+<pre class="code">export default defineModule({
+  id: "questionnaires",
+  name: "Questionnaires", icon: "ClipboardList",
+  layer: "operational",
+  areas: { admin: AdminRoutes,
+           portal: PortalRoutes },
+  permissions: ["view", "create", "send",
+                "manage_settings"],
+  settings: {
+    reminderDays: { type: "number[]",
+      default: [3, 7], scope: "brand" },
+    fromName: { type: "text",
+      scope: "brand" },
+  },
+  emails: ["questionnaire.sent",
+           "questionnaire.reminder"],
+  jobs: [{ fn: "questionnaire-reminders",
+           cron: "0 * * * *" }],
+});</pre>
+    </div>
+  </div>
+
+  <h3>What the platform gives every module for free</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>From the manifest</th><th>The platform automatically…</th></tr></thead>
+    <tbody>
+      <tr><td><b>name, icon, layer</b></td><td>Adds a tile to the launcher and an entry to the menu, for users who may open it</td></tr>
+      <tr><td><b>areas</b></td><td>Mounts the screens at <code>/admin/questionnaires/…</code> and <code>/portal/questionnaires/…</code>, loaded only when opened</td></tr>
+      <tr><td><b>permissions</b></td><td>Adds the actions to the role permission grid in Admin, ready to tick per role</td></tr>
+      <tr><td><b>settings</b></td><td>Builds the module's Settings tab, stores values, and checks them when saved</td></tr>
+      <tr><td><b>emails</b></td><td>Lists the templates in Admin → Email templates, with a WebStix and a Midwest version of each</td></tr>
+      <tr><td><b>jobs</b></td><td>Schedules the background job and shows its last run in Admin</td></tr>
+    </tbody>
+  </table></div>
+  <p style="font-size:14px;color:var(--mute)">Shared services any module can call: notifications, file attachments, comments/activity history, global search, the audit log, timezones and holidays.</p>
+
+  <h3>Where module switches and settings live</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Table</th><th>Holds</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td><code>modules</code></td><td>Every registered module, and whether it is on per brand</td><td>Questionnaires: on for WebStix, on for Midwest</td></tr>
+      <tr><td><code>module_settings</code></td><td>One value per module, setting and scope (all, brand or market)</td><td>Reminder days = 3, 7 for Midwest; 5 for one market</td></tr>
+      <tr><td><code>permissions</code></td><td>Module × action, filled in from the manifests</td><td><code>questionnaires.send</code></td></tr>
+      <tr><td><code>role_permissions</code></td><td>Which role has which action, and at what scope</td><td>Midwest sales rep: send, own market</td></tr>
+    </tbody>
+  </table></div>
+  <p>A setting is looked up from the most specific level first: <b>market → brand → default</b>. So a market can override its brand, and a brand can override the default, without any code.</p>
+
+  <h3>Adding a new module, step by step</h3>
+  <ol class="steps">
+    <li><b>Copy the template</b>Start from the module template, which already has a list, a detail screen and a Settings tab.</li>
+    <li><b>Write the manifest</b>Name, icon, areas, permissions, settings, emails, jobs.</li>
+    <li><b>Add its tables</b>One migration: tables with brand, market and audit columns, plus their security rules.</li>
+    <li><b>Register it</b>One line in the module registry, then release.</li>
+    <li><b>Switch it on</b>Admin → Modules: turn it on per brand and fill in its settings.</li>
+    <li><b>Grant access</b>Admin → Roles: tick its actions for the roles that need it.</li>
+  </ol>
+
+  <div class="call"><b>Rules every module follows</b>, so the platform stays clean as it grows:
+    <ul style="margin:6px 0 0">
+      <li>It owns its own tables and never changes another module's tables. To use another module's data it reads that module's shared views (e.g. Clients) or listens to its events (e.g. "ticket closed").</li>
+      <li>Every table has brand, market and audit columns and its own security rules, and is checked by an automated test before release.</li>
+      <li>Branding, emails and settings go through the platform, never hard-coded in the module.</li>
+      <li>Switching a module off hides it and pauses its jobs. Its data stays, so switching it back on loses nothing.</li>
+    </ul>
+  </div>
+  <p style="font-size:14px;color:var(--mute)">Modules are built into the code and switched on or off in settings. Installing modules at runtime, like a plugin store, is deliberately left out: only the WebStix team builds modules, so it would add risk without adding flexibility.</p>
   <h3>Module catalog</h3>
   <div class="scroll"><table class="stack">
     <thead><tr><th>Module</th><th>Layer</th><th class="c">WebStix</th><th class="c">MW staff</th><th class="c">Clients</th><th>Main screens</th><th>Settings</th></tr></thead>
@@ -447,8 +536,10 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
   app/            shell, launcher, auth, routing
   brands/         webstix/ · midwest/  (logo, colours, copy)
   areas/          admin/ · portal/  (staff and customer route sets)
+  platform/       launcher, settings, permissions, email, jobs
   modules/        tickets/ · tasks/ · leave/ · …
-    registry.ts   one entry per module
+    _template/    starting point for a new module
+    registry.ts   one line per module
   components/ui/  shared shadcn components
 supabase/
   migrations/     schema + RLS policies (SQL)
@@ -587,7 +678,7 @@ supabase/
   </ol>
 </section>
 
-<footer>WebOrbit technical architecture · Draft v1.3 · prepared for the WebStix and Midwest Family leadership and development teams. Once approved, this version becomes the basis for the full project documentation.</footer>
+<footer>WebOrbit technical architecture · Draft v1.4 · prepared for the WebStix and Midwest Family leadership and development teams. Once approved, this version becomes the basis for the full project documentation.</footer>
 
 </div></main>
 </body>
