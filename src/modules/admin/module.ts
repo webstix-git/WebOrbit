@@ -4,6 +4,7 @@ import { defineModule } from "@/platform/modules/define";
 
 const UsersPage = lazy(() => import("./pages/users"));
 const UserDetail = lazy(() => import("./pages/user-detail"));
+const InvitePage = lazy(() => import("./pages/invite"));
 const RolesPage = lazy(() => import("./pages/roles"));
 const ModulesPage = lazy(() => import("./pages/modules"));
 const MarketsPage = lazy(() => import("./pages/markets"));
@@ -33,6 +34,7 @@ export default defineModule({
       pages: [
         { path: "", component: UsersPage, permission: "admin.view_users" },
         { path: "users", component: UsersPage, permission: "admin.view_users", nav: { label: "Users", icon: Users } },
+        { path: "users/new", component: InvitePage, permission: "admin.manage_users" },
         { path: "users/:id", component: UserDetail, permission: "admin.view_users" },
         {
           path: "roles",

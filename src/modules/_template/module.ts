@@ -6,6 +6,7 @@ import { defineModule } from "@/platform/modules/define";
 
 const ListPage = lazy(() => import("./pages/list"));
 const DetailPage = lazy(() => import("./pages/detail"));
+const NewPage = lazy(() => import("./pages/new"));
 
 export default defineModule({
   id: "template_items", // 1. rename: lower_snake_case, same as the folder and the migration
@@ -21,6 +22,7 @@ export default defineModule({
       permission: "template_items.view",
       pages: [
         { path: "", component: ListPage, nav: { label: "All items", icon: List } },
+        { path: "new", component: NewPage, permission: "template_items.create" },
         { path: ":id", component: DetailPage },
       ],
     },

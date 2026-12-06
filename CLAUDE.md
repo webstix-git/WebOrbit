@@ -9,11 +9,11 @@ Architecture (approved, v1.4): [docs/architecture/weborbit-architecture-v1.html]
 
 ## Commands
 
-| What | Command |
-| --- | --- |
-| Run locally (WebStix / Midwest) | `npm run dev` / `npm run dev:midwest` |
-| Everything CI runs | `npm run check` (lint, module check, unit tests, both builds) |
-| Database: pending / apply / test | `npm run db:status` / `npm run db:push` / `npm run db:test` |
+| What                             | Command                                                       |
+| -------------------------------- | ------------------------------------------------------------- |
+| Run locally (WebStix / Midwest)  | `npm run dev` / `npm run dev:midwest`                         |
+| Everything CI runs               | `npm run check` (lint, module check, unit tests, both builds) |
+| Database: pending / apply / test | `npm run db:status` / `npm run db:push` / `npm run db:test`   |
 
 ## Golden rules (do not break these)
 
@@ -32,8 +32,10 @@ Architecture (approved, v1.4): [docs/architecture/weborbit-architecture-v1.html]
    Service-role work happens in Edge Functions (`supabase/functions/`).
 7. **Staff emails are never shown to customers**: show `display_name`.
 8. **Store times in UTC** (`timestamptz`), show them in the user's `timezone`.
-9. Use the UI kit in `src/components/ui/` and `PageHeader`/`ErrorNote`/`PageSpinner` from `src/platform/layout/states.tsx`
-   before writing new components. Never `select("*")`; list columns.
+9. **Screens follow [ui-standards.md](docs/engineering/ui-standards.md)**: New button top right, lists are a `DataTable`,
+   records open read-only with Edit, new records are pages (not pop-ups), searchable `Combobox` instead of `<select>`,
+   `Tabs`/`RadioGroup`/`Switch`, `useConfirm()` before any delete, `useToast()` for messages (top, 6 s). Use the UI kit in
+   `src/components/ui/` and `PageHeader`/`RecordHeader` from `src/platform/layout/`. Never `select("*")`; list columns.
 10. Before saying work is done: `npm run check` passes, `npm run db:test` passes (if SQL changed), and the module
     checklist in [modules.md](docs/engineering/modules.md#done-checklist) is ticked.
 

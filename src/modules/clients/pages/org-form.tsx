@@ -1,4 +1,7 @@
-import { Input, Select, Textarea } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import { FormField } from "@/components/ui/form-field";
 import type { Brand, Market, OrganizationInput } from "../api";
 
@@ -45,52 +48,45 @@ export function OrganizationFields({
       </FormField>
       {brands.length > 1 && (
         <FormField label="Company" htmlFor="org-brand">
-          <Select
+          <Combobox
             id="org-brand"
+            clearable={false}
+            options={brands.map((b) => ({ value: b.id, label: b.name }))}
             value={value.brand_id}
-            onChange={(e) =>
-              onChange({ ...value, brand_id: e.target.value as OrganizationInput["brand_id"], market_id: null })
-            }
-          >
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
+            onChange={(v) => v && onChange({ ...value, brand_id: v as OrganizationInput["brand_id"], market_id: null })}
+          />
         </FormField>
       )}
       {brandMarkets.length > 0 && (
         <FormField label="Market" htmlFor="org-market">
-          <Select
+          <Combobox
             id="org-market"
+            placeholder={value.brand_id === "webstix" ? "None" : "Choose a market"}
+            options={brandMarkets.map((m) => ({ value: m.id, label: m.name }))}
             value={value.market_id ?? ""}
-            onChange={(e) => set("market_id", e.target.value || null)}
-          >
-            <option value="">{value.brand_id === "webstix" ? "None" : "Choose a market"}</option>
-            {brandMarkets.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </Select>
+            onChange={(v) => set("market_id", v || null)}
+          />
         </FormField>
       )}
-      <FormField label="Type" htmlFor="org-kind">
-        <Select id="org-kind" value={value.kind} onChange={(e) => set("kind", e.target.value as "direct" | "partner")}>
-          <option value="direct">Direct client</option>
-          <option value="partner">Partner</option>
-        </Select>
+      <FormField label="Type">
+        <RadioGroup
+          name="org-kind"
+          className="h-9 items-center"
+          value={value.kind}
+          onChange={(v) => set("kind", v)}
+          options={[
+            { value: "direct", label: "Direct client" },
+            { value: "partner", label: "Partner" },
+          ]}
+        />
       </FormField>
-      <FormField label="Status" htmlFor="org-status">
-        <Select
-          id="org-status"
-          value={value.status}
-          onChange={(e) => set("status", e.target.value as "active" | "inactive")}
-        >
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </Select>
+      <FormField label="Status">
+        <Switch
+          className="h-9 items-center"
+          checked={value.status === "active"}
+          onChange={(on) => set("status", on ? "active" : "inactive")}
+          label={value.status === "active" ? "Active" : "Inactive"}
+        />
       </FormField>
       <FormField label="Phone" htmlFor="org-phone">
         <Input id="org-phone" type="tel" value={text("phone")} onChange={(e) => set("phone", e.target.value)} />
@@ -129,10 +125,13 @@ export function OrganizationFields({
         <Textarea id="org-notes" value={text("notes")} onChange={(e) => set("notes", e.target.value)} />
       </FormField>
       {value.needs_review && (
-        <label className="flex items-center gap-2 text-sm text-ink-700 sm:col-span-2">
-          <input type="checkbox" checked={value.needs_review} onChange={(e) => set("needs_review", e.target.checked)} />
-          Needs review (company or market unclear from the import). Untick once checked.
-        </label>
+        <Switch
+          className="sm:col-span-2"
+          checked={value.needs_review}
+          onChange={(on) => set("needs_review", on)}
+          label="Needs review"
+          hint="Company or market unclear from the import. Switch off once checked."
+        />
       )}
     </fieldset>
   );

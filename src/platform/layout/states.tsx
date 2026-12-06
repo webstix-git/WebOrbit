@@ -31,15 +31,20 @@ export function ErrorNote({ error }: { error?: string | null }) {
   );
 }
 
-/** Standard page header used by every module page. */
+/**
+ * Standard page header used by every module page (UI standard 1): title on the left, the
+ * page's main action (e.g. "New client") always at the top right, after any other actions.
+ */
 export function PageHeader({
   title,
   description,
   actions,
+  primaryAction,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
+  primaryAction?: React.ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -47,7 +52,12 @@ export function PageHeader({
         <h1 className="text-xl font-semibold tracking-tight text-ink-900">{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {(actions || primaryAction) && (
+        <div className="ml-auto flex items-center gap-2">
+          {actions}
+          {primaryAction}
+        </div>
+      )}
     </div>
   );
 }

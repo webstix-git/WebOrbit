@@ -3,9 +3,11 @@ import { supabase } from "@/platform/supabase";
 import { useAuth, useMe } from "@/platform/auth/session";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/field";
+import { Input, Label } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
-import { ErrorNote, PageHeader } from "@/platform/layout/states";
+import { PageHeader } from "@/platform/layout/states";
 import { TIMEZONES } from "@/lib/timezones";
 
 export default function ProfilePage() {
@@ -14,31 +16,28 @@ export default function ProfilePage() {
   const [fullName, setFullName] = useState(me.full_name);
   const [displayName, setDisplayName] = useState(me.display_name);
   const [timezone, setTimezone] = useState(me.timezone);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const [pw, setPw] = useState("");
-  const [pwMsg, setPwMsg] = useState<string | null>(null);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     const { error } = await supabase
       .from("profiles")
       .update({ full_name: fullName.trim(), display_name: displayName.trim() || null, timezone })
       .eq("id", me.id);
-    if (error) return setError(error.message);
+    if (error) return toast.error(error.message);
     await refresh();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    toast.success("Profile saved.");
   }
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
-    if (pw.length < 10) return setPwMsg("Use at least 10 characters.");
+    if (pw.length < 10) return toast.error("Use at least 10 characters.");
     const { error } = await supabase.auth.updateUser({ password: pw });
-    setPwMsg(error ? error.message : "Password changed.");
-    if (!error) setPw("");
+    if (error) return toast.error(error.message);
+    toast.success("Password changed.");
+    setPw("");
   }
 
   return (
@@ -62,13 +61,13 @@ export default function ProfilePage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="tz">Time zone</Label>
-            <Select id="tz" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-              {TIMEZONES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </Select>
+            <Combobox
+              id="tz"
+              clearable={false}
+              options={TIMEZONES.map((t) => ({ value: t, label: t }))}
+              value={timezone}
+              onChange={(v) => v && setTimezone(v)}
+            />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {me.roles.map((r) => (
@@ -77,8 +76,7 @@ export default function ProfilePage() {
               </Badge>
             ))}
           </div>
-          <ErrorNote error={error} />
-          <Button type="submit">{saved ? "Saved" : "Save"}</Button>
+          <Button type="submit">Save</Button>
         </form>
       </Card>
       <Card>
@@ -97,7 +95,6 @@ export default function ProfilePage() {
           <Button type="submit" variant="outline">
             Change password
           </Button>
-          {pwMsg && <p className="w-full text-sm text-ink-600">{pwMsg}</p>}
         </form>
       </Card>
     </div>

@@ -6,15 +6,18 @@ import { modules as registry } from "@/platform/modules/registry";
 import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { FormField } from "@/components/ui/form-field";
+import { Combobox } from "@/components/ui/combobox";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
-import { Dialog } from "@/components/ui/dialog";
+import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { Area, BrandId, PermissionScope } from "@/platform/types";
 import { api, type RolePermissionRow } from "../api";
 
-const SCOPES: { value: PermissionScope | ""; label: string }[] = [
-  { value: "", label: "—" },
+const SCOPES: { value: PermissionScope; label: string }[] = [
   { value: "own", label: "Own" },
   { value: "team", label: "Team" },
   { value: "market", label: "Market" },
@@ -31,7 +34,7 @@ export default function RolesPage() {
     () => (role ? api.rolePermissions(role.id) : Promise.resolve([] as RolePermissionRow[])),
     [role?.id],
   );
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const byModule = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -43,12 +46,12 @@ export default function RolesPage() {
 
   async function setScope(module_id: string, action: string, scope: PermissionScope | "") {
     if (!role) return;
-    setError(null);
     const res =
       scope === ""
         ? await supabase.from("role_permissions").delete().match({ role_id: role.id, module_id, action })
         : await supabase.from("role_permissions").upsert({ role_id: role.id, module_id, action, scope });
-    if (res.error) setError(res.error.message);
+    if (res.error) toast.error(res.error.message);
+    else toast.success(scope === "" ? "Permission removed." : "Permission saved.");
     void grants.reload();
   }
 
@@ -65,14 +68,14 @@ export default function RolesPage() {
       <PageHeader
         title="Roles & permissions"
         description="Tick what each role may do. Scope: own records, their team, their markets, or all."
-        actions={
+        primaryAction={
           <Button onClick={() => setAdding(true)}>
-            <Plus className="size-4" />
+            <Plus />
             New role
           </Button>
         }
       />
-      <ErrorNote error={error ?? base.error ?? grants.error} />
+      <ErrorNote error={base.error ?? grants.error} />
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <Card className="h-fit p-2">
           {groups.map(
@@ -133,18 +136,15 @@ export default function RolesPage() {
                           <code className="text-xs">{action}</code>
                         </td>
                         <td className="px-4 py-1.5">
-                          <Select
-                            className="h-8 w-28"
+                          <Combobox
+                            className="w-32"
+                            aria-label={`${mod}.${action} scope`}
+                            placeholder="—"
                             disabled={role.key === "super_admin"}
+                            options={SCOPES}
                             value={g?.scope ?? ""}
-                            onChange={(e) => void setScope(mod, action, e.target.value as PermissionScope | "")}
-                          >
-                            {SCOPES.map((s) => (
-                              <option key={s.value} value={s.value}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </Select>
+                            onChange={(v) => void setScope(mod, action, v as PermissionScope | "")}
+                          />
                         </td>
                       </tr>
                     );
@@ -156,7 +156,7 @@ export default function RolesPage() {
         )}
       </div>
       {adding && (
-        <NewRoleDialog
+        <NewRoleSheet
           onClose={() => setAdding(false)}
           onCreated={(id) => {
             setAdding(false);
@@ -169,28 +169,29 @@ export default function RolesPage() {
   );
 }
 
-function NewRoleDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+function NewRoleSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState("");
   const [brand, setBrand] = useState<BrandId>("webstix");
   const [area, setArea] = useState<Area>("admin");
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   async function create() {
     const key = name
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
       .replace(/^_|_$/g, "");
-    if (!key) return setError("Enter a name");
+    if (!key) return toast.error("Enter a name.");
     const { data, error } = await supabase
       .from("roles")
       .insert({ key, name: name.trim(), brand_id: brand, area })
       .select("id")
       .single();
-    if (error) return setError(error.message);
+    if (error) return toast.error(error.message);
+    toast.success(`Role "${name.trim()}" created.`);
     onCreated(data.id as string);
   }
   return (
-    <Dialog
+    <Sheet
       title="New role"
       onClose={onClose}
       footer={
@@ -202,27 +203,31 @@ function NewRoleDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
         </>
       }
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="rn">Name</Label>
+      <FormField label="Name" htmlFor="rn">
         <Input id="rn" value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="rb">Company</Label>
-          <Select id="rb" value={brand} onChange={(e) => setBrand(e.target.value as BrandId)}>
-            <option value="webstix">WebStix</option>
-            <option value="midwest">Midwest</option>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ra">For</Label>
-          <Select id="ra" value={area} onChange={(e) => setArea(e.target.value as Area)}>
-            <option value="admin">Staff (/admin)</option>
-            <option value="portal">Customers (/portal)</option>
-          </Select>
-        </div>
-      </div>
-      <ErrorNote error={error} />
-    </Dialog>
+      </FormField>
+      <FormField label="Company">
+        <RadioGroup
+          name="rb"
+          value={brand}
+          onChange={setBrand}
+          options={[
+            { value: "webstix", label: "WebStix" },
+            { value: "midwest", label: "Midwest" },
+          ]}
+        />
+      </FormField>
+      <FormField label="For">
+        <RadioGroup
+          name="ra"
+          value={area}
+          onChange={setArea}
+          options={[
+            { value: "admin", label: "Staff (/admin)" },
+            { value: "portal", label: "Customers (/portal)" },
+          ]}
+        />
+      </FormField>
+    </Sheet>
   );
 }

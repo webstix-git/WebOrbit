@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { supabase } from "@/platform/supabase";
 import { useQuery, unwrap } from "@/platform/data/use-query";
-import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
-import { Card } from "@/components/ui/card";
-import { Select } from "@/components/ui/field";
+import { PageHeader } from "@/platform/layout/states";
 import { Badge } from "@/components/ui/badge";
+import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
 
 interface AuditRow {
   id: number;
@@ -18,6 +16,7 @@ interface AuditRow {
   new_data: Record<string, unknown> | null;
 }
 const TONE = { insert: "green", update: "blue", delete: "brand" } as const;
+const LIMIT = 500;
 
 /** Changed fields between old and new, ignoring bookkeeping columns. */
 function changes(r: AuditRow): string {
@@ -30,16 +29,14 @@ function changes(r: AuditRow): string {
 }
 
 export default function AuditPage() {
-  const [table, setTable] = useState("");
   const q = useQuery(async () => {
-    let query = supabase
-      .from("audit_log")
-      .select("id, at, actor_id, brand_id, table_name, row_id, action, old_data, new_data")
-      .order("at", { ascending: false })
-      .limit(200);
-    if (table) query = query.eq("table_name", table);
     const [rows, people] = await Promise.all([
-      query.then(unwrap),
+      supabase
+        .from("audit_log")
+        .select("id, at, actor_id, brand_id, table_name, row_id, action, old_data, new_data")
+        .order("at", { ascending: false })
+        .limit(LIMIT)
+        .then(unwrap),
       supabase.from("profiles").select("id, display_name, full_name, email").then(unwrap),
     ]);
     return {
@@ -51,72 +48,71 @@ export default function AuditPage() {
         ]),
       ),
     };
-  }, [table]);
+  }, []);
+  const rows = q.data?.rows ?? [];
+  const who = (r: AuditRow) => (r.actor_id ? (q.data?.people.get(r.actor_id) ?? "Unknown") : "System");
+
+  const columns: Column<AuditRow>[] = [
+    {
+      key: "at",
+      header: "When (your time)",
+      sortValue: (r) => r.at,
+      className: "whitespace-nowrap",
+      render: (r) => new Date(r.at).toLocaleString(),
+    },
+    { key: "who", header: "Who", sortValue: who, render: who },
+    {
+      key: "what",
+      header: "What",
+      sortValue: (r) => r.table_name,
+      className: "whitespace-nowrap",
+      render: (r) => (
+        <>
+          <Badge tone={TONE[r.action as keyof typeof TONE] ?? "neutral"}>{r.action}</Badge>{" "}
+          <code className="text-xs text-ink-600">{r.table_name}</code>
+        </>
+      ),
+    },
+    {
+      key: "details",
+      header: "Details",
+      className: "max-w-md break-words text-xs text-ink-500",
+      render: (r) => changes(r) || (r.row_id ?? ""),
+    },
+  ];
+  const tables = [...new Set(rows.map((r) => r.table_name))].toSorted();
+  const actors = [...new Set(rows.map(who))].toSorted();
+  const filters: FilterDef<AuditRow>[] = [
+    {
+      key: "table",
+      label: "Table",
+      options: tables.map((t) => ({ value: t, label: t })),
+      match: (r, v) => r.table_name === v,
+    },
+    {
+      key: "action",
+      label: "Action",
+      options: ["insert", "update", "delete"].map((a) => ({ value: a, label: a })),
+      match: (r, v) => r.action === v,
+    },
+    { key: "who", label: "Who", options: actors.map((a) => ({ value: a, label: a })), match: (r, v) => who(r) === v },
+  ];
 
   return (
     <div>
-      <PageHeader
-        title="Audit log"
-        description="Who changed what, and when. Latest 200 changes."
-        actions={
-          <Select className="w-48" value={table} onChange={(e) => setTable(e.target.value)}>
-            <option value="">All tables</option>
-            {[
-              "profiles",
-              "user_roles",
-              "profile_markets",
-              "roles",
-              "role_permissions",
-              "module_brands",
-              "module_settings",
-              "markets",
-            ].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </Select>
-        }
+      <PageHeader title="Audit log" description={`Who changed what, and when. Latest ${LIMIT} changes.`} />
+      <DataTable
+        rows={rows}
+        columns={columns}
+        filters={filters}
+        rowKey={(r) => String(r.id)}
+        searchText={(r) => `${r.table_name} ${who(r)} ${changes(r)} ${r.row_id ?? ""}`}
+        searchPlaceholder="Search changes"
+        defaultSort={{ key: "at", dir: "desc" }}
+        loading={q.loading}
+        error={q.error}
+        emptyText="No changes recorded yet."
       />
-      <ErrorNote error={q.error} />
-      {q.loading && !q.data ? (
-        <PageSpinner />
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-ink-50 text-left text-xs text-ink-500">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">When (your time)</th>
-                <th className="px-4 py-2.5 font-medium">Who</th>
-                <th className="px-4 py-2.5 font-medium">What</th>
-                <th className="px-4 py-2.5 font-medium">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100">
-              {q.data?.rows.map((r) => (
-                <tr key={r.id} className="align-top">
-                  <td className="whitespace-nowrap px-4 py-2.5 text-ink-600">{new Date(r.at).toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-ink-800">
-                    {r.actor_id ? (q.data!.people.get(r.actor_id) ?? "Unknown") : "System"}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5">
-                    <Badge tone={TONE[r.action as keyof typeof TONE] ?? "neutral"}>{r.action}</Badge>{" "}
-                    <code className="text-xs text-ink-600">{r.table_name}</code>
-                  </td>
-                  <td className="max-w-md break-words px-4 py-2.5 text-xs text-ink-500">
-                    {changes(r) || (r.row_id ?? "")}
-                  </td>
-                </tr>
-              ))}
-              {q.data?.rows.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-ink-500">
-                    No changes recorded yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
-      )}
     </div>
   );
 }

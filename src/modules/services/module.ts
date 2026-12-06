@@ -4,6 +4,8 @@ import { defineModule } from "@/platform/modules/define";
 
 const ClientServicesPage = lazy(() => import("./pages/list"));
 const CatalogPage = lazy(() => import("./pages/catalog"));
+const NewClientService = lazy(() => import("./pages/new"));
+const ClientServiceDetail = lazy(() => import("./pages/detail"));
 
 /** WebStix's service catalog and the services each client has (P1, docs/migration/p1-data-model.md). */
 export default defineModule({
@@ -20,6 +22,8 @@ export default defineModule({
       pages: [
         { path: "", component: ClientServicesPage, nav: { label: "Client services", icon: List } },
         { path: "catalog", component: CatalogPage, nav: { label: "Catalog", icon: BookOpen } },
+        { path: "new", component: NewClientService, permission: "services.create" },
+        { path: ":id", component: ClientServiceDetail },
       ],
     },
   },

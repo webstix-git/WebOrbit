@@ -1,49 +1,85 @@
-// TEMPLATE list page: query through Supabase (RLS filters rows), show a table, link to detail.
+// TEMPLATE list page (docs/engineering/ui-standards.md): PageHeader with the "New" button top right,
+// then a DataTable with search and filters. Rows open the detail page.
 import { Link } from "react-router-dom";
+import { Plus } from "lucide-react";
 import { supabase } from "@/platform/supabase";
 import { useQuery, unwrap } from "@/platform/data/use-query";
 import { Can } from "@/platform/permissions/use-permission";
-import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/platform/layout/states";
+import { LinkButton } from "@/components/ui/button";
+import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
+import { formatDate } from "@/lib/utils";
 
-interface Item {
+export interface Item {
   id: string;
   name: string;
-  brand_id: string;
+  status: "open" | "closed";
   created_at: string;
 }
+// Always list columns explicitly; never select("*") (docs/engineering/database.md).
+export const ITEM_COLS = "id, name, status, created_at";
+
+const columns: Column<Item>[] = [
+  {
+    key: "name",
+    header: "Name",
+    sortValue: (i) => i.name,
+    render: (i) => (
+      <Link to={i.id} className="font-medium text-ink-900 hover:underline">
+        {i.name}
+      </Link>
+    ),
+  },
+  { key: "status", header: "Status", sortValue: (i) => i.status, render: (i) => i.status },
+  {
+    key: "created",
+    header: "Created",
+    sortValue: (i) => i.created_at,
+    render: (i) => formatDate(i.created_at.slice(0, 10)),
+  },
+];
+const filters: FilterDef<Item>[] = [
+  {
+    key: "status",
+    label: "Status",
+    options: [
+      { value: "open", label: "Open" },
+      { value: "closed", label: "Closed" },
+    ],
+    match: (i, v) => i.status === v,
+  },
+];
 
 export default function ListPage() {
-  // Always list columns explicitly; never select("*") (docs/engineering/database.md).
   const q = useQuery(
-    () =>
-      supabase
-        .from("template_items")
-        .select("id, name, brand_id, created_at")
-        .order("created_at", { ascending: false })
-        .then(unwrap) as Promise<Item[]>,
+    () => supabase.from("template_items").select(ITEM_COLS).is("deleted_at", null).then(unwrap) as Promise<Item[]>,
     [],
   );
-  if (q.loading && !q.data) return <PageSpinner />;
   return (
     <div>
       <PageHeader
         title="Template items"
-        actions={
+        primaryAction={
           <Can perm="template_items.create">
-            <Button>New item</Button>
+            <LinkButton to="new">
+              <Plus />
+              New item
+            </LinkButton>
           </Can>
         }
       />
-      <ErrorNote error={q.error} />
-      <Card className="divide-y divide-ink-100">
-        {q.data?.map((i) => (
-          <Link key={i.id} to={i.id} className="block px-5 py-3 text-sm hover:bg-ink-50">
-            {i.name}
-          </Link>
-        ))}
-      </Card>
+      <DataTable
+        rows={q.data ?? []}
+        columns={columns}
+        filters={filters}
+        rowKey={(i) => i.id}
+        rowHref={(i) => i.id}
+        searchText={(i) => i.name}
+        defaultSort={{ key: "created", dir: "desc" }}
+        loading={q.loading}
+        error={q.error}
+        emptyText="No items yet."
+      />
     </div>
   );
 }

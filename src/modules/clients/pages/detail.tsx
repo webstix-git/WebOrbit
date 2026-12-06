@@ -1,18 +1,32 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Globe, Layers, Mail, Phone, Plus, Star, Trash2, Users } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Globe, Layers, Mail, Phone, Plus, Star } from "lucide-react";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
 import { useMe } from "@/platform/auth/session";
-import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
+import { ErrorNote, PageSpinner } from "@/platform/layout/states";
+import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog } from "@/components/ui/dialog";
+import { Tabs, useTabParam } from "@/components/ui/tabs";
+import { useConfirm } from "@/components/ui/confirm";
+import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
-import { api, blankToNull, contactName, type Brand, type Contact, type Market, type Organization } from "../api";
+import {
+  api,
+  blankToNull,
+  contactName,
+  type Brand,
+  type Contact,
+  type Market,
+  type Organization,
+  type OrganizationInput,
+} from "../api";
 import { OrganizationFields, organizationProblem } from "./org-form";
-import { ContactDialog } from "./contact-dialog";
+import { ContactSheet } from "./contact-sheet";
+
+const TABS = ["overview", "contacts"] as const;
 
 export default function ClientDetail() {
   const { id = "" } = useParams();
@@ -20,132 +34,179 @@ export default function ClientDetail() {
   if (q.loading && !q.data) return <PageSpinner />;
   if (!q.data) return <ErrorNote error={q.error} />;
   const [org, brands, markets, contacts] = q.data;
-  return (
-    <div className="max-w-4xl space-y-6">
-      <Link to="/admin/clients" className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
-        <ArrowLeft className="size-4" />
-        Clients
-      </Link>
-      <ClientForm key={JSON.stringify(org)} org={org} brands={brands} markets={markets} reload={q.reload} />
-      <ContactsCard orgId={org.id} contacts={contacts} reload={q.reload} />
-    </div>
-  );
+  return <ClientRecord org={org} brands={brands} markets={markets} contacts={contacts} reload={q.reload} />;
 }
 
-function ClientForm({
+function toInput(org: Organization): OrganizationInput {
+  const { id: _id, deleted_at: _d, created_at: _c, ...input } = org;
+  return input;
+}
+
+function ClientRecord({
   org,
   brands,
   markets,
+  contacts,
   reload,
 }: {
   org: Organization;
   brands: Brand[];
   markets: Market[];
+  contacts: Contact[];
   reload: () => Promise<void>;
 }) {
   const me = useMe();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canEdit = usePermission("clients.edit");
   const canDelete = usePermission("clients.delete");
-  const { id, deleted_at, created_at, ...initial } = org;
-  const [value, setValue] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tab, setTab] = useTabParam(TABS);
+  const edit = useEditable(toInput(org));
+  const [busy, setBusy] = useState(false);
   const seesBothBrands = me.kind === "staff" && me.brand_id === "webstix";
   const brandName = brands.find((b) => b.id === org.brand_id)?.name ?? org.brand_id;
   const marketName = markets.find((m) => m.id === org.market_id)?.name;
 
   async function save() {
+    const value = edit.draft!;
     const problem = organizationProblem(value);
-    if (problem) return setError(problem);
-    setError(null);
+    if (problem) return toast.error(problem);
+    setBusy(true);
     try {
-      await api.updateOrganization(id, blankToNull({ ...value, name: value.name.trim() }));
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-      void reload();
+      await api.updateOrganization(org.id, blankToNull({ ...value, name: value.name.trim() }));
+      toast.success("Client saved.");
+      edit.done();
+      await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
   async function remove() {
+    const ok = await confirm({
+      title: `Delete ${org.name}?`,
+      message:
+        "The client disappears from lists. Nothing is lost: a Super Admin can restore it, and the audit log keeps every change.",
+      confirmLabel: "Delete client",
+    });
+    if (!ok) return;
+    setBusy(true);
     try {
-      await api.deleteOrganization(id);
+      await api.deleteOrganization(org.id);
+      toast.success(`${org.name} deleted.`);
       navigate("/admin/clients");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setConfirmDelete(false);
+      toast.error(e instanceof Error ? e.message : String(e));
+      setBusy(false);
     }
   }
 
   return (
-    <>
-      <PageHeader
+    <div className="max-w-4xl">
+      <RecordHeader
+        backTo="/admin/clients"
+        backLabel="Clients"
         title={org.name}
-        description={[brandName, marketName, `added ${formatDate(created_at.slice(0, 10))}`]
+        badges={
+          <>
+            <Badge tone={org.status === "active" ? "green" : "neutral"} className="capitalize">
+              {org.status}
+            </Badge>
+            {org.needs_review && <Badge tone="amber">Needs review</Badge>}
+          </>
+        }
+        subtitle={[brandName, marketName, `added ${formatDate(org.created_at.slice(0, 10))}`]
           .filter(Boolean)
           .join(" · ")}
-        actions={
+        mode={edit.editing ? "edit" : "view"}
+        busy={busy}
+        canEdit={canEdit && !org.deleted_at}
+        canDelete={canDelete && !org.deleted_at}
+        onEdit={() => {
+          setTab("overview");
+          edit.start();
+        }}
+        onCancel={() => void edit.cancel()}
+        onSave={() => void save()}
+        onDelete={() => void remove()}
+        extra={
           <>
             {me.modules.includes("domains") && (
-              <Button variant="outline" onClick={() => navigate(`/admin/domains?client=${id}`)}>
-                <Globe className="size-4" />
+              <LinkButton variant="outline" to={`/admin/domains?client=${org.id}`}>
+                <Globe />
                 Domains
-              </Button>
+              </LinkButton>
             )}
             {me.modules.includes("services") && (
-              <Button variant="outline" onClick={() => navigate(`/admin/services?client=${id}`)}>
-                <Layers className="size-4" />
+              <LinkButton variant="outline" to={`/admin/services?client=${org.id}`}>
+                <Layers />
                 Services
-              </Button>
+              </LinkButton>
             )}
-            {canEdit && <Button onClick={() => void save()}>{saved ? "Saved" : "Save changes"}</Button>}
           </>
         }
       />
-      {deleted_at && <ErrorNote error={`This client was deleted on ${formatDate(deleted_at.slice(0, 10))}.`} />}
-      <ErrorNote error={error} />
-      <Card>
-        <CardHeader title="Details" action={org.needs_review ? <Badge tone="amber">Needs review</Badge> : undefined} />
-        <div className="p-5">
+      {org.deleted_at && <ErrorNote error={`This client was deleted on ${formatDate(org.deleted_at.slice(0, 10))}.`} />}
+      {!edit.editing && (
+        <Tabs
+          items={[
+            { value: "overview", label: "Overview" },
+            { value: "contacts", label: "Contacts", count: contacts.length },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+      {edit.editing ? (
+        <Card className="p-5">
           <OrganizationFields
-            value={value}
-            onChange={setValue}
+            value={edit.draft!}
+            onChange={edit.setDraft}
             brands={seesBothBrands ? brands : brands.filter((b) => b.id === org.brand_id)}
             markets={markets}
-            disabled={!canEdit}
           />
-        </div>
-        {canDelete && !deleted_at && (
-          <div className="flex justify-end border-t border-ink-100 px-5 py-3">
-            <Button variant="ghost" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" />
-              Delete client
-            </Button>
-          </div>
-        )}
-      </Card>
-      {confirmDelete && (
-        <Dialog
-          title="Delete this client?"
-          onClose={() => setConfirmDelete(false)}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </Button>
-              <Button onClick={() => void remove()}>Delete</Button>
-            </>
-          }
-        >
-          <p className="text-sm text-ink-700">
-            {org.name} disappears from lists. Nothing is lost: a Super Admin can restore it, and the audit log keeps
-            every change.
-          </p>
-        </Dialog>
+        </Card>
+      ) : tab === "overview" ? (
+        <Card className="p-5">
+          <ViewFields
+            items={[
+              { label: "Company", value: brandName, hidden: !seesBothBrands },
+              { label: "Market", value: marketName },
+              { label: "Type", value: org.kind === "partner" ? "Partner" : "Direct client" },
+              { label: "Status", value: org.status === "active" ? "Active" : "Inactive" },
+              { label: "Phone", value: org.phone },
+              {
+                label: "Website",
+                value: org.website && (
+                  <a href={org.website} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                    {org.website}
+                  </a>
+                ),
+              },
+              {
+                label: "Address",
+                wide: true,
+                value:
+                  org.address_line1 || org.city || org.region || org.postal_code
+                    ? [
+                        org.address_line1,
+                        [org.city, org.region, org.postal_code].filter(Boolean).join(", "),
+                        org.country,
+                      ]
+                        .filter(Boolean)
+                        .join("\n")
+                    : null,
+              },
+              { label: "Internal notes", wide: true, value: org.notes },
+            ]}
+          />
+        </Card>
+      ) : (
+        <ContactsCard orgId={org.id} contacts={contacts} reload={reload} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -164,12 +225,11 @@ function ContactsCard({
     <Card>
       <CardHeader
         title="Contacts"
-        icon={<Users className="size-4" />}
         description="People at this client. The primary contact gets renewal and account emails."
         action={
           canEdit ? (
-            <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
-              <Plus className="size-4" />
+            <Button size="sm" onClick={() => setEditing("new")}>
+              <Plus />
               Add contact
             </Button>
           ) : undefined
@@ -215,7 +275,7 @@ function ContactsCard({
         {contacts.length === 0 && <li className="px-5 py-8 text-center text-sm text-ink-500">No contacts yet.</li>}
       </ul>
       {editing && (
-        <ContactDialog
+        <ContactSheet
           orgId={orgId}
           contact={editing === "new" ? null : editing}
           isFirst={contacts.length === 0}

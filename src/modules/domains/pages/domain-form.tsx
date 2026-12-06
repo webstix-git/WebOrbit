@@ -1,4 +1,6 @@
-import { Input, Select, Textarea } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { FormField } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
 import { daysUntil, formatDate } from "@/lib/utils";
@@ -34,14 +36,14 @@ export function DomainFields({
         <Input id="dm-name" value={value.name} onChange={(e) => set("name", e.target.value)} />
       </FormField>
       <FormField label="Client" htmlFor="dm-org">
-        <Select id="dm-org" value={value.organization_id} onChange={(e) => set("organization_id", e.target.value)}>
-          <option value="">Choose a client</option>
-          {organizations.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </Select>
+        <Combobox
+          id="dm-org"
+          placeholder="Choose a client"
+          disabled={disabled}
+          options={organizations.map((o) => ({ value: o.id, label: o.name }))}
+          value={value.organization_id}
+          onChange={(v) => set("organization_id", v)}
+        />
       </FormField>
       <FormField label="Registrar" htmlFor="dm-registrar">
         <Input id="dm-registrar" value={text("registrar")} onChange={(e) => set("registrar", e.target.value)} />
@@ -54,30 +56,29 @@ export function DomainFields({
           onChange={(e) => set("expires_on", e.target.value || null)}
         />
       </FormField>
-      <FormField label="Auto-renew" htmlFor="dm-auto">
-        <Select
-          id="dm-auto"
-          value={value.auto_renew === null ? "" : String(value.auto_renew)}
-          onChange={(e) => set("auto_renew", e.target.value === "" ? null : e.target.value === "true")}
-        >
-          <option value="">Unknown</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
-        </Select>
+      <FormField label="Auto-renew">
+        <RadioGroup
+          name="dm-auto"
+          className="h-9 items-center"
+          value={value.auto_renew === null ? "unknown" : value.auto_renew ? "yes" : "no"}
+          onChange={(v) => set("auto_renew", v === "unknown" ? null : v === "yes")}
+          options={[
+            { value: "yes", label: "Yes" },
+            { value: "no", label: "No" },
+            { value: "unknown", label: "Unknown" },
+          ]}
+        />
       </FormField>
       <FormField label="DNS hosted at" htmlFor="dm-dns">
         <Input id="dm-dns" value={text("dns_provider")} onChange={(e) => set("dns_provider", e.target.value)} />
       </FormField>
-      <FormField label="Status" htmlFor="dm-status">
-        <Select
-          id="dm-status"
+      <FormField label="Status" className="sm:col-span-2">
+        <RadioGroup
+          name="dm-status"
           value={value.status}
-          onChange={(e) => set("status", e.target.value as DomainInput["status"])}
-        >
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="transferred_out">Transferred out</option>
-        </Select>
+          onChange={(v) => set("status", v)}
+          options={Object.entries(DOMAIN_STATUS).map(([k, label]) => ({ value: k as DomainInput["status"], label }))}
+        />
       </FormField>
       <FormField label="Internal notes" htmlFor="dm-notes" className="sm:col-span-2">
         <Textarea id="dm-notes" value={text("notes")} onChange={(e) => set("notes", e.target.value)} />
@@ -85,6 +86,8 @@ export function DomainFields({
     </fieldset>
   );
 }
+
+export const DOMAIN_STATUS = { active: "Active", inactive: "Inactive", transferred_out: "Transferred out" } as const;
 
 export function domainProblem(v: DomainInput): string | null {
   if (!/^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+$/.test(v.name)) return "Enter a domain like example.com.";

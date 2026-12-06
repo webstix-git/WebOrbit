@@ -62,12 +62,12 @@ export const api = {
       .is("deleted_at", null)
       .order("next_renewal_on", { nullsFirst: false })
       .then(unwrap) as Promise<ClientService[]>,
-  saveClientService: async (id: string | null, input: ClientServiceInput) =>
-    check(
-      id
-        ? await supabase.from("client_services").update(input).eq("id", id)
-        : await supabase.from("client_services").insert(input),
-    ),
+  clientService: (id: string) =>
+    supabase.from("client_services").select(CS_COLS).eq("id", id).single().then(unwrap) as Promise<ClientService>,
+  createClientService: (input: ClientServiceInput) =>
+    supabase.from("client_services").insert(input).select("id").single().then(unwrap) as Promise<{ id: string }>,
+  updateClientService: (id: string, input: ClientServiceInput) =>
+    done(supabase.from("client_services").update(input).eq("id", id)),
   removeClientService: (id: string) =>
     done(supabase.from("client_services").update({ deleted_at: new Date().toISOString() }).eq("id", id)),
 

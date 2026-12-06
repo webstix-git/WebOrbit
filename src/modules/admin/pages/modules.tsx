@@ -4,7 +4,8 @@ import { modules as registry } from "@/platform/modules/registry";
 import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
 
 interface Row {
   module_id: string;
@@ -20,11 +21,15 @@ export default function ModulesPage() {
     ]);
     return { mods: mods as { id: string; name: string; layer: string; description: string | null }[], mb: mb as Row[] };
   }, []);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   async function toggle(module_id: string, brand_id: string, enabled: boolean) {
     const res = await supabase.from("module_brands").update({ enabled }).match({ module_id, brand_id });
-    setError(res.error?.message ?? null);
+    if (res.error) toast.error(res.error.message);
+    else
+      toast.success(
+        `${enabled ? "Switched on" : "Switched off"} for ${brand_id === "webstix" ? "WebStix" : "Midwest"}.`,
+      );
     void q.reload();
   }
 
@@ -35,7 +40,7 @@ export default function ModulesPage() {
         title="Modules"
         description="Switch apps on or off for each company's site. Switching off hides the app and keeps its data."
       />
-      <ErrorNote error={error ?? q.error} />
+      <ErrorNote error={q.error} />
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-ink-50 text-left text-xs text-ink-500">
@@ -62,13 +67,11 @@ export default function ModulesPage() {
                     const row = q.data!.mb.find((x) => x.module_id === m.id && x.brand_id === b);
                     return (
                       <td key={b} className="px-4 py-2.5 text-center">
-                        <input
-                          type="checkbox"
+                        <Switch
                           aria-label={`${m.name} on ${b}`}
-                          className="size-4 accent-brand-600"
                           checked={row?.enabled ?? false}
                           disabled={m.id === "home" || (m.id === "admin" && b === "webstix")}
-                          onChange={(e) => void toggle(m.id, b, e.target.checked)}
+                          onChange={(on) => void toggle(m.id, b, on)}
                         />
                       </td>
                     );

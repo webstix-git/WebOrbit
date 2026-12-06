@@ -4,6 +4,7 @@ import { defineModule } from "@/platform/modules/define";
 
 const ClientsPage = lazy(() => import("./pages/list"));
 const ClientDetail = lazy(() => import("./pages/detail"));
+const NewClient = lazy(() => import("./pages/new"));
 
 /** Client organizations and their contacts (P1, docs/migration/p1-data-model.md). */
 export default defineModule({
@@ -19,6 +20,7 @@ export default defineModule({
       permission: "clients.view",
       pages: [
         { path: "", component: ClientsPage, nav: { label: "All clients", icon: List } },
+        { path: "new", component: NewClient, permission: "clients.create" },
         { path: ":id", component: ClientDetail },
       ],
     },

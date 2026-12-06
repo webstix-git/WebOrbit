@@ -10,14 +10,18 @@ export function FormField({
   children,
 }: {
   label: string;
-  htmlFor: string;
+  htmlFor?: string;
   hint?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      {htmlFor ? (
+        <Label htmlFor={htmlFor}>{label}</Label>
+      ) : (
+        <p className="mb-1.5 text-xs font-medium text-ink-700">{label}</p>
+      )}
       {children}
       {hint && <p className="text-xs text-ink-500">{hint}</p>}
     </div>

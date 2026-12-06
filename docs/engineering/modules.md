@@ -87,6 +87,8 @@ What the platform does with it:
 - [ ] Migration registers exactly the manifest permissions (`npm run check:modules`)
 - [ ] Every table has the standard columns, `app.touch()`, audit trigger, RLS on all four operations
 - [ ] SQL tests cover: allowed role sees/edits, other brand refused, other market refused, client sees only own org
+- [ ] Screens follow [ui-standards.md](ui-standards.md) (New top right, DataTable, view → Edit, `/new` pages, Combobox,
+      confirm before delete, toasts)
 - [ ] Pages have header, loading, error and empty states; no `select("*")`; no hex colours
 - [ ] `npm run check` and `npm run db:test` pass
 - [ ] `docs/engineering/p0-foundation.md` (or the phase's doc) updated

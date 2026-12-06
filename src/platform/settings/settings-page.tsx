@@ -4,7 +4,10 @@ import { useQuery, unwrap } from "@/platform/data/use-query";
 import type { ModuleManifest, SettingDef } from "@/platform/modules/define";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/field";
+import { Input, Label } from "@/components/ui/field";
+import { Combobox } from "@/components/ui/combobox";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
 import { resolveSetting, type SettingRow } from "./resolve";
@@ -75,13 +78,14 @@ export function ModuleSettingsPage({ module }: { module: ModuleManifest }) {
           <CardHeader
             title="Settings for"
             action={
-              <Select value={levelIdx} onChange={(e) => setLevelIdx(Number(e.target.value))} className="w-56">
-                {levels.map((l, i) => (
-                  <option key={i} value={i}>
-                    {l.label}
-                  </option>
-                ))}
-              </Select>
+              <Combobox
+                className="w-56"
+                aria-label="Settings for"
+                clearable={false}
+                options={levels.map((l, i) => ({ value: String(i), label: l.label }))}
+                value={String(levelIdx)}
+                onChange={(v) => v && setLevelIdx(Number(v))}
+              />
             }
           />
           <div className="divide-y divide-ink-100">
@@ -134,12 +138,11 @@ function SettingField({
     def.default,
   );
   const [draft, setDraft] = useState<string>(toText(own ? own.value : effective, def));
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
-    setError(null);
     try {
       const value = fromText(draft, def);
       const res = own
@@ -153,9 +156,10 @@ function SettingField({
             value,
           });
       if (res.error) throw new Error(res.error.message);
+      toast.success(`${def.label}: saved.`);
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -164,8 +168,9 @@ function SettingField({
   async function reset() {
     if (!own) return;
     const res = await supabase.from("module_settings").delete().eq("id", own.id);
-    if (res.error) setError(res.error.message);
-    else onSaved();
+    if (res.error) return toast.error(res.error.message);
+    toast.success(`${def.label}: back to the inherited value.`);
+    onSaved();
   }
 
   return (
@@ -177,22 +182,24 @@ function SettingField({
           {own ? <Badge tone="brand">Set here</Badge> : <Badge>Inherited</Badge>}
           {!allowed && <Badge tone="amber">Can only be set at {def.scope} level</Badge>}
         </div>
-        <ErrorNote error={error} />
       </div>
       <div className="space-y-2">
         {def.type === "boolean" ? (
-          <Select value={draft} disabled={!allowed} onChange={(e) => setDraft(e.target.value)}>
-            <option value="true">On</option>
-            <option value="false">Off</option>
-          </Select>
+          <Switch
+            checked={draft === "true"}
+            disabled={!allowed}
+            onChange={(on) => setDraft(String(on))}
+            label={draft === "true" ? "On" : "Off"}
+          />
         ) : def.type === "select" ? (
-          <Select value={draft} disabled={!allowed} onChange={(e) => setDraft(e.target.value)}>
-            {def.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          <Combobox
+            aria-label={def.label}
+            clearable={false}
+            disabled={!allowed}
+            options={def.options.map((o) => ({ value: String(o.value), label: o.label }))}
+            value={draft}
+            onChange={(v) => v && setDraft(v)}
+          />
         ) : (
           <Input
             value={draft}

@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { useParams } from "react-router-dom";
 import { supabase } from "@/platform/supabase";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
 import { useMe } from "@/platform/auth/session";
-import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
+import { ErrorNote, PageSpinner } from "@/platform/layout/states";
+import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { FormField } from "@/components/ui/form-field";
+import { Combobox } from "@/components/ui/combobox";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
 import { api, type MarketRow, type ProfileRow, type RoleRow } from "../api";
 import { CheckList, marketsFor, rolesFor } from "./role-pickers";
@@ -30,39 +33,51 @@ export default function UserDetail() {
   );
   if (q.loading && !q.data) return <PageSpinner />;
   if (!q.data) return <ErrorNote error={q.error} />;
-  // Re-mount the form whenever fresh data arrives, so its state starts from the database.
-  return (
-    <UserForm key={JSON.stringify(q.data.slice(0, 1).concat(q.data.slice(3, 5)))} data={q.data} reload={q.reload} />
-  );
+  return <UserRecord data={q.data} reload={q.reload} />;
 }
 
 type Loaded = [ProfileRow, RoleRow[], MarketRow[], string[], string[], ProfileRow[]];
+interface Draft {
+  display_name: string;
+  status: ProfileRow["status"];
+  manager_id: string;
+  role_ids: string[];
+  market_ids: string[];
+}
+const STATUS = { invited: "Invited", active: "Active", deactivated: "Deactivated" } as const;
+const nameOf = (x: ProfileRow) => x.display_name || x.full_name || x.email;
 
-function UserForm({ data, reload }: { data: Loaded; reload: () => Promise<void> }) {
+function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void> }) {
   const me = useMe();
+  const toast = useToast();
   const canManage = usePermission("admin.manage_users");
   const [p, roles, markets, currentRoles, currentMarkets, people] = data;
-  const [displayName, setDisplayName] = useState(p.display_name ?? "");
-  const [status, setStatus] = useState<string>(p.status);
-  const [managerId, setManagerId] = useState(p.manager_id ?? "");
-  const [roleIds, setRoleIds] = useState<string[]>(currentRoles);
-  const [marketIds, setMarketIds] = useState<string[]>(currentMarkets);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const edit = useEditable<Draft>({
+    display_name: p.display_name ?? "",
+    status: p.status,
+    manager_id: p.manager_id ?? "",
+    role_ids: currentRoles,
+    market_ids: currentMarkets,
+  });
+  const [busy, setBusy] = useState(false);
   const roleOptions = rolesFor(roles, p.brand_id, p.kind);
   const superRole = roles.find((r) => r.key === "super_admin");
   const managers = people.filter((x) => x.kind === "staff" && x.brand_id === p.brand_id && x.id !== p.id);
+  const manager = people.find((x) => x.id === p.manager_id);
+  const d = edit.draft;
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => d && edit.setDraft({ ...d, [k]: v });
 
   async function save() {
-    setError(null);
+    if (!d) return;
+    setBusy(true);
     try {
       const upd = await supabase
         .from("profiles")
-        .update({ display_name: displayName.trim() || null, status, manager_id: managerId || null })
+        .update({ display_name: d.display_name.trim() || null, status: d.status, manager_id: d.manager_id || null })
         .eq("id", p.id);
       if (upd.error) throw new Error(upd.error.message);
-      const addRoles = roleIds.filter((r) => !currentRoles.includes(r));
-      const delRoles = currentRoles.filter((r) => !roleIds.includes(r));
+      const addRoles = d.role_ids.filter((r) => !currentRoles.includes(r));
+      const delRoles = currentRoles.filter((r) => !d.role_ids.includes(r));
       if (addRoles.length) {
         const r = await supabase.from("user_roles").insert(addRoles.map((role_id) => ({ profile_id: p.id, role_id })));
         if (r.error) throw new Error(r.error.message);
@@ -71,8 +86,8 @@ function UserForm({ data, reload }: { data: Loaded; reload: () => Promise<void> 
         const r = await supabase.from("user_roles").delete().eq("profile_id", p.id).in("role_id", delRoles);
         if (r.error) throw new Error(r.error.message);
       }
-      const addM = marketIds.filter((m) => !currentMarkets.includes(m));
-      const delM = currentMarkets.filter((m) => !marketIds.includes(m));
+      const addM = d.market_ids.filter((m) => !currentMarkets.includes(m));
+      const delM = currentMarkets.filter((m) => !d.market_ids.includes(m));
       if (addM.length) {
         const r = await supabase
           .from("profile_markets")
@@ -83,60 +98,85 @@ function UserForm({ data, reload }: { data: Loaded; reload: () => Promise<void> 
         const r = await supabase.from("profile_markets").delete().eq("profile_id", p.id).in("market_id", delM);
         if (r.error) throw new Error(r.error.message);
       }
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
-      void reload();
+      toast.success("User saved.");
+      edit.done();
+      await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   }
 
+  const roleBadges = (ids: string[]) => (
+    <div className="flex flex-wrap gap-1.5">
+      {roles
+        .filter((r) => ids.includes(r.id))
+        .map((r) => (
+          <Badge key={r.id} tone="brand">
+            {r.name}
+          </Badge>
+        ))}
+      {ids.length === 0 && <span className="text-sm text-ink-400">None</span>}
+    </div>
+  );
+
   return (
     <div className="max-w-3xl space-y-6">
-      <Link to="/admin/admin/users" className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-800">
-        <ArrowLeft className="size-4" />
-        Users
-      </Link>
-      <PageHeader
-        title={p.display_name || p.full_name || p.email}
-        description={`${p.email} · ${p.brand_id === "webstix" ? "WebStix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at)}`}
-        actions={
-          canManage ? <Button onClick={() => void save()}>{saved ? "Saved" : "Save changes"}</Button> : undefined
+      <RecordHeader
+        backTo="/admin/admin/users"
+        backLabel="Users"
+        title={nameOf(p)}
+        badges={
+          <Badge tone={p.status === "active" ? "green" : p.status === "invited" ? "amber" : "neutral"}>
+            {STATUS[p.status]}
+          </Badge>
         }
+        subtitle={`${p.email} · ${p.brand_id === "webstix" ? "WebStix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at)}`}
+        mode={edit.editing ? "edit" : "view"}
+        busy={busy}
+        canEdit={canManage}
+        onEdit={edit.start}
+        onCancel={() => void edit.cancel()}
+        onSave={() => void save()}
       />
-      <ErrorNote error={error} />
       <Card>
         <CardHeader title="Profile" />
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="dn">Display name</Label>
-            <Input id="dn" disabled={!canManage} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="st">Status</Label>
-            <Select
-              id="st"
-              disabled={!canManage || p.id === me.id}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="invited">Invited</option>
-              <option value="active">Active</option>
-              <option value="deactivated">Deactivated</option>
-            </Select>
-          </div>
-          {p.kind === "staff" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="mg">Manager</Label>
-              <Select id="mg" disabled={!canManage} value={managerId} onChange={(e) => setManagerId(e.target.value)}>
-                <option value="">None</option>
-                {managers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.display_name || m.full_name || m.email}
-                  </option>
-                ))}
-              </Select>
+        <div className="p-5">
+          {d ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Display name" htmlFor="dn" hint="What customers see instead of the email.">
+                <Input id="dn" value={d.display_name} onChange={(e) => set("display_name", e.target.value)} />
+              </FormField>
+              {p.kind === "staff" && (
+                <FormField label="Manager" htmlFor="mg">
+                  <Combobox
+                    id="mg"
+                    placeholder="None"
+                    options={managers.map((m) => ({ value: m.id, label: nameOf(m) }))}
+                    value={d.manager_id}
+                    onChange={(v) => set("manager_id", v)}
+                  />
+                </FormField>
+              )}
+              <FormField label="Status" className="sm:col-span-2">
+                <RadioGroup
+                  name="st"
+                  value={d.status}
+                  disabled={p.id === me.id}
+                  onChange={(v) => set("status", v)}
+                  options={Object.entries(STATUS).map(([value, label]) => ({ value: value as Draft["status"], label }))}
+                />
+              </FormField>
             </div>
+          ) : (
+            <ViewFields
+              items={[
+                { label: "Display name", value: p.display_name },
+                { label: "Manager", value: manager && nameOf(manager), hidden: p.kind !== "staff" },
+                { label: "Status", value: STATUS[p.status] },
+              ]}
+            />
           )}
         </div>
       </Card>
@@ -150,23 +190,15 @@ function UserForm({ data, reload }: { data: Loaded; reload: () => Promise<void> 
           }
         />
         <div className="p-5">
-          {canManage ? (
+          {d ? (
             <CheckList
               items={roleOptions}
-              selected={roleIds}
-              onChange={setRoleIds}
+              selected={d.role_ids}
+              onChange={(ids) => set("role_ids", ids)}
               disabled={(r) => r.id === superRole?.id && !me.is_super_admin}
             />
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {roles
-                .filter((r) => roleIds.includes(r.id))
-                .map((r) => (
-                  <Badge key={r.id} tone="brand">
-                    {r.name}
-                  </Badge>
-                ))}
-            </div>
+            roleBadges(currentRoles)
           )}
         </div>
       </Card>
@@ -174,11 +206,22 @@ function UserForm({ data, reload }: { data: Loaded; reload: () => Promise<void> 
         <Card>
           <CardHeader title="Markets" description="Midwest staff only see data from their markets." />
           <div className="p-5">
-            <CheckList
-              items={marketsFor(markets, "midwest")}
-              selected={marketIds}
-              onChange={canManage ? setMarketIds : () => {}}
-            />
+            {d ? (
+              <CheckList
+                items={marketsFor(markets, "midwest")}
+                selected={d.market_ids}
+                onChange={(ids) => set("market_ids", ids)}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {markets
+                  .filter((m) => currentMarkets.includes(m.id))
+                  .map((m) => (
+                    <Badge key={m.id}>{m.name}</Badge>
+                  ))}
+                {currentMarkets.length === 0 && <span className="text-sm text-ink-400">None</span>}
+              </div>
+            )}
           </div>
         </Card>
       )}

@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { usePermission } from "@/platform/permissions/use-permission";
-import { ErrorNote } from "@/platform/layout/states";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Sheet } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { useConfirm } from "@/components/ui/confirm";
+import { useToast } from "@/components/ui/toast";
 import { Input, Textarea } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
-import { api, blankToNull, type Contact, type ContactInput } from "../api";
+import { api, blankToNull, contactName, type Contact, type ContactInput } from "../api";
 
-export function ContactDialog({
+/** Add or edit a contact in a side panel (a child item of the client). */
+export function ContactSheet({
   orgId,
   contact,
   isFirst,
@@ -21,6 +24,8 @@ export function ContactDialog({
   onSaved: () => void;
 }) {
   const canDelete = usePermission("clients.delete");
+  const toast = useToast();
+  const confirm = useConfirm();
   const [v, setV] = useState<ContactInput>(
     contact
       ? (({ id: _id, profile_id: _p, ...rest }) => rest)(contact)
@@ -36,47 +41,52 @@ export function ContactDialog({
           notes: "",
         },
   );
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof ContactInput>(k: K, val: ContactInput[K]) => setV({ ...v, [k]: val });
   const text = (k: keyof ContactInput) => (v[k] as string | null) ?? "";
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, message: string) {
     setBusy(true);
-    setError(null);
     try {
       await action();
+      toast.success(message);
       onSaved();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      toast.error(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
   }
+  async function remove() {
+    if (!contact) return;
+    const ok = await confirm({
+      title: `Remove ${contactName(contact)}?`,
+      message: "The contact is removed from this client.",
+      confirmLabel: "Remove contact",
+    });
+    if (ok) await run(() => api.deleteContact(contact.id), "Contact removed.");
+  }
   function save() {
-    if (!`${v.first_name}${v.last_name}${v.email ?? ""}`.trim()) return setError("Enter a name or an email.");
+    if (!`${v.first_name}${v.last_name}${v.email ?? ""}`.trim()) return toast.error("Enter a name or an email.");
     const clean = blankToNull({ ...v, email: v.email?.trim().toLowerCase() ?? "" });
-    return run(() =>
-      api.saveContact(contact?.id ?? null, {
-        ...clean,
-        first_name: v.first_name.trim(),
-        last_name: v.last_name.trim(),
-      }),
+    return run(
+      () =>
+        api.saveContact(contact?.id ?? null, {
+          ...clean,
+          first_name: v.first_name.trim(),
+          last_name: v.last_name.trim(),
+        }),
+      contact ? "Contact saved." : "Contact added.",
     );
   }
 
   return (
-    <Dialog
+    <Sheet
       title={contact ? "Edit contact" : "Add contact"}
       onClose={onClose}
       footer={
         <>
           {contact && canDelete && (
-            <Button
-              variant="ghost"
-              className="mr-auto"
-              disabled={busy}
-              onClick={() => void run(() => api.deleteContact(contact.id))}
-            >
+            <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => void remove()}>
               Remove
             </Button>
           )}
@@ -89,7 +99,6 @@ export function ContactDialog({
         </>
       }
     >
-      <ErrorNote error={error} />
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField label="First name" htmlFor="ct-first">
           <Input id="ct-first" value={v.first_name} onChange={(e) => set("first_name", e.target.value)} />
@@ -112,11 +121,14 @@ export function ContactDialog({
         <FormField label="Internal notes" htmlFor="ct-notes" className="sm:col-span-2">
           <Textarea id="ct-notes" value={text("notes")} onChange={(e) => set("notes", e.target.value)} />
         </FormField>
-        <label className="flex items-center gap-2 text-sm text-ink-700 sm:col-span-2">
-          <input type="checkbox" checked={v.is_primary} onChange={(e) => set("is_primary", e.target.checked)} />
-          Primary contact
-        </label>
+        <Switch
+          className="sm:col-span-2"
+          checked={v.is_primary}
+          onChange={(on) => set("is_primary", on)}
+          label="Primary contact"
+          hint="Gets renewal and account emails. Only one per client."
+        />
       </div>
-    </Dialog>
+    </Sheet>
   );
 }

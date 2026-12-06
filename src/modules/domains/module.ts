@@ -4,6 +4,7 @@ import { defineModule } from "@/platform/modules/define";
 
 const DomainsPage = lazy(() => import("./pages/list"));
 const DomainDetail = lazy(() => import("./pages/detail"));
+const NewDomain = lazy(() => import("./pages/new"));
 
 /** Client domains, registrars and expiry dates (P1, docs/migration/p1-data-model.md). */
 export default defineModule({
@@ -19,6 +20,7 @@ export default defineModule({
       permission: "domains.view",
       pages: [
         { path: "", component: DomainsPage, nav: { label: "All domains", icon: List } },
+        { path: "new", component: NewDomain, permission: "domains.create" },
         { path: ":id", component: DomainDetail },
       ],
     },

@@ -2,70 +2,94 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { supabase } from "@/platform/supabase";
 import { useQuery } from "@/platform/data/use-query";
-import { ErrorNote, PageHeader, PageSpinner } from "@/platform/layout/states";
-import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/platform/layout/states";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
+import { FormField } from "@/components/ui/form-field";
 import { Badge } from "@/components/ui/badge";
-import { Dialog } from "@/components/ui/dialog";
+import { Sheet } from "@/components/ui/sheet";
+import { Combobox } from "@/components/ui/combobox";
+import { RadioGroup } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
+import { useToast } from "@/components/ui/toast";
 import { TIMEZONES } from "@/lib/timezones";
 import type { BrandId } from "@/platform/types";
 import { api, type MarketRow } from "../api";
 
+const BRAND = { webstix: "WebStix", midwest: "Midwest" } as const;
+const columns: Column<MarketRow>[] = [
+  {
+    key: "name",
+    header: "Market",
+    sortValue: (m) => m.name,
+    render: (m) => <span className="font-medium text-ink-900">{m.name}</span>,
+  },
+  { key: "brand", header: "Company", sortValue: (m) => m.brand_id, render: (m) => BRAND[m.brand_id] },
+  { key: "tz", header: "Time zone", sortValue: (m) => m.timezone, render: (m) => m.timezone },
+  {
+    key: "status",
+    header: "Status",
+    sortValue: (m) => (m.is_active ? 0 : 1),
+    render: (m) => (m.is_active ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>),
+  },
+];
+const filters: FilterDef<MarketRow>[] = [
+  {
+    key: "brand",
+    label: "Company",
+    options: Object.entries(BRAND).map(([value, label]) => ({ value, label })),
+    match: (m, v) => m.brand_id === v,
+  },
+];
+
+/** Markets are small records, edited in a side panel. */
 export default function MarketsPage() {
   const q = useQuery(api.markets, []);
   const [editing, setEditing] = useState<Partial<MarketRow> | null>(null);
-  if (q.loading && !q.data) return <PageSpinner />;
+  const rows = q.data ?? [];
   return (
     <div>
       <PageHeader
         title="Markets"
         description="Midwest staff can be limited to one or more markets."
-        actions={
+        primaryAction={
           <Button
             onClick={() =>
               setEditing({ brand_id: "midwest", country: "US", timezone: "America/Chicago", is_active: true })
             }
           >
-            <Plus className="size-4" />
-            Add market
+            <Plus />
+            New market
           </Button>
         }
       />
-      <ErrorNote error={q.error} />
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-ink-50 text-left text-xs text-ink-500">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">Market</th>
-              <th className="px-4 py-2.5 font-medium">Company</th>
-              <th className="px-4 py-2.5 font-medium">Time zone</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink-100">
-            {q.data?.map((m) => (
-              <tr key={m.id} className="cursor-pointer hover:bg-ink-50/60" onClick={() => setEditing(m)}>
-                <td className="px-4 py-2.5 font-medium text-ink-900">{m.name}</td>
-                <td className="px-4 py-2.5 text-ink-600">{m.brand_id === "webstix" ? "WebStix" : "Midwest"}</td>
-                <td className="px-4 py-2.5 text-ink-600">{m.timezone}</td>
-                <td className="px-4 py-2.5">
-                  {m.is_active ? <Badge tone="green">Active</Badge> : <Badge>Inactive</Badge>}
-                </td>
-              </tr>
-            ))}
-            {q.data?.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-4 py-10 text-center text-ink-500">
-                  No markets yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+      <DataTable
+        rows={rows}
+        columns={[
+          ...columns,
+          {
+            key: "edit",
+            header: "",
+            align: "right",
+            render: (m) => (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(m)}>
+                Edit
+              </Button>
+            ),
+          },
+        ]}
+        filters={filters}
+        rowKey={(m) => m.id}
+        searchText={(m) => m.name}
+        searchPlaceholder="Search markets"
+        defaultSort={{ key: "name", dir: "asc" }}
+        loading={q.loading}
+        error={q.error}
+        emptyText="No markets yet."
+      />
       {editing && (
-        <MarketDialog
+        <MarketSheet
           market={editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -78,7 +102,7 @@ export default function MarketsPage() {
   );
 }
 
-function MarketDialog({
+function MarketSheet({
   market,
   onClose,
   onSaved,
@@ -88,7 +112,7 @@ function MarketDialog({
   onSaved: () => void;
 }) {
   const [m, setM] = useState(market);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   async function save() {
     const row = {
       brand_id: m.brand_id,
@@ -100,11 +124,12 @@ function MarketDialog({
     const res = m.id
       ? await supabase.from("markets").update(row).eq("id", m.id)
       : await supabase.from("markets").insert(row);
-    if (res.error) setError(res.error.message);
-    else onSaved();
+    if (res.error) return toast.error(res.error.message);
+    toast.success(m.id ? "Market saved." : "Market added.");
+    onSaved();
   }
   return (
-    <Dialog
+    <Sheet
       title={m.id ? "Edit market" : "Add market"}
       onClose={onClose}
       footer={
@@ -118,37 +143,30 @@ function MarketDialog({
         </>
       }
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="mn">Name</Label>
+      <FormField label="Name" htmlFor="mn">
         <Input id="mn" value={m.name ?? ""} onChange={(e) => setM({ ...m, name: e.target.value })} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="mb">Company</Label>
-          <Select id="mb" value={m.brand_id} onChange={(e) => setM({ ...m, brand_id: e.target.value as BrandId })}>
-            <option value="midwest">Midwest</option>
-            <option value="webstix">WebStix</option>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="mt">Time zone</Label>
-          <Select id="mt" value={m.timezone} onChange={(e) => setM({ ...m, timezone: e.target.value })}>
-            {TIMEZONES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <label className="flex items-center gap-2 text-sm text-ink-700">
-        <input
-          type="checkbox"
-          className="size-4 accent-brand-600"
-          checked={m.is_active ?? true}
-          onChange={(e) => setM({ ...m, is_active: e.target.checked })}
+      </FormField>
+      <FormField label="Company">
+        <RadioGroup
+          name="mb"
+          value={m.brand_id ?? "midwest"}
+          onChange={(v: BrandId) => setM({ ...m, brand_id: v })}
+          options={[
+            { value: "midwest", label: "Midwest" },
+            { value: "webstix", label: "WebStix" },
+          ]}
         />
-        Active
-      </label>
-      <ErrorNote error={error} />
-    </Dialog>
+      </FormField>
+      <FormField label="Time zone" htmlFor="mt">
+        <Combobox
+          id="mt"
+          clearable={false}
+          options={TIMEZONES.map((t) => ({ value: t, label: t }))}
+          value={m.timezone ?? ""}
+          onChange={(v) => v && setM({ ...m, timezone: v })}
+        />
+      </FormField>
+      <Switch checked={m.is_active ?? true} onChange={(on) => setM({ ...m, is_active: on })} label="Active" />
+    </Sheet>
   );
 }
