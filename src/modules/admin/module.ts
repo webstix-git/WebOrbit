@@ -1,0 +1,73 @@
+import { lazy } from "react";
+import { ShieldCheck, Users, KeyRound, Blocks, MapPin, ScrollText } from "lucide-react";
+import { defineModule } from "@/platform/modules/define";
+
+const UsersPage = lazy(() => import("./pages/users"));
+const UserDetail = lazy(() => import("./pages/user-detail"));
+const RolesPage = lazy(() => import("./pages/roles"));
+const ModulesPage = lazy(() => import("./pages/modules"));
+const MarketsPage = lazy(() => import("./pages/markets"));
+const AuditPage = lazy(() => import("./pages/audit"));
+
+/** Super Admin area on crm.webstix.com (architecture §3, §5). */
+export default defineModule({
+  id: "admin",
+  name: "Admin",
+  description: "Users, roles, modules, markets, settings and audit log",
+  icon: ShieldCheck,
+  layer: "platform",
+  sort: 1000,
+  permissions: [
+    "view",
+    "view_users",
+    "manage_users",
+    "manage_roles",
+    "manage_modules",
+    "manage_markets",
+    "view_audit",
+    "manage_settings",
+  ],
+  areas: {
+    admin: {
+      permission: "admin.view",
+      pages: [
+        { path: "", component: UsersPage, permission: "admin.view_users" },
+        { path: "users", component: UsersPage, permission: "admin.view_users", nav: { label: "Users", icon: Users } },
+        { path: "users/:id", component: UserDetail, permission: "admin.view_users" },
+        {
+          path: "roles",
+          component: RolesPage,
+          permission: "admin.manage_roles",
+          nav: { label: "Roles & permissions", icon: KeyRound },
+        },
+        {
+          path: "modules",
+          component: ModulesPage,
+          permission: "admin.manage_modules",
+          nav: { label: "Modules", icon: Blocks },
+        },
+        {
+          path: "markets",
+          component: MarketsPage,
+          permission: "admin.manage_markets",
+          nav: { label: "Markets", icon: MapPin },
+        },
+        {
+          path: "audit",
+          component: AuditPage,
+          permission: "admin.view_audit",
+          nav: { label: "Audit log", icon: ScrollText },
+        },
+      ],
+    },
+  },
+  settings: {
+    require_staff_mfa: {
+      type: "boolean",
+      label: "Require two-step sign-in for staff",
+      help: "Staff must use an authenticator app. Recommended on in production.",
+      default: false,
+      scope: "brand",
+    },
+  },
+});

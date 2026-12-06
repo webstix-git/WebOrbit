@@ -1,0 +1,66 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { LogOut, Eye, UserRound, LayoutGrid } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { useAuth, useMe } from "@/platform/auth/session";
+import type { Area } from "@/platform/types";
+
+export function UserMenu({ area }: { area: Area }) {
+  const me = useMe();
+  const { signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const item =
+    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-ink-50 [&_svg]:size-4 [&_svg]:text-ink-400";
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100"
+        aria-expanded={open}
+      >
+        <Avatar name={me.display_name} size="sm" />
+        <span className="hidden text-sm font-medium text-ink-800 sm:block">{me.display_name}</span>
+      </button>
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="absolute right-0 z-20 mt-1 w-60 rounded-lg border border-ink-200 bg-white p-1 shadow-lg"
+            onClick={() => setOpen(false)}
+          >
+            <div className="border-b border-ink-100 px-3 py-2">
+              <p className="truncate text-sm font-medium text-ink-900">{me.display_name}</p>
+              <p className="truncate text-xs text-ink-500">{me.email}</p>
+            </div>
+            <Link to={`/${area}/home/profile`} className={item}>
+              <UserRound />
+              My profile
+            </Link>
+            {me.kind === "staff" && area === "admin" && (
+              <Link to="/portal" className={item}>
+                <Eye />
+                Preview customer area
+              </Link>
+            )}
+            {me.kind === "staff" && area === "portal" && (
+              <Link to="/admin" className={item}>
+                <LayoutGrid />
+                Back to staff area
+              </Link>
+            )}
+            <button type="button" className={item} onClick={() => void signOut()}>
+              <LogOut />
+              Sign out
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
