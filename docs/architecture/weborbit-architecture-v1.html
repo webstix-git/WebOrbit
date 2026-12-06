@@ -64,7 +64,7 @@ td.c,th.c{text-align:center}
 .tag.r{background:var(--redsoft);border-color:transparent;color:var(--red)}
 .tag.g{background:var(--oksoft);border-color:transparent;color:var(--ok)}
 .tag.w{background:var(--warnsoft);border-color:transparent;color:var(--warn)}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;counter-reset:s;padding:0;list-style:none}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;counter-reset:s;padding:0;list-style:none}
 .steps li{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0;counter-increment:s;font-size:14.5px}
 .steps li::before{content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-size:12px;font-weight:700;margin-right:8px}
 .steps b{display:block;margin:6px 0 2px}
@@ -90,7 +90,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
     <h1>WebOrbit: one data layer, two branded portals</h1>
     <p>Technical architecture plan for the combined WebStix and Midwest Family portal. One Supabase database and one React codebase serve <b>crm.webstix.com</b> (WebStix staff and admin), <b>my.webstix.com</b> (WebStix clients) and <b>midwestportal.com</b> (Midwest staff and their clients). Security lives in the database, and every email is branded by the record it is about.</p>
     <div class="meta">
-      <span><span class="pill">Draft v1.1</span></span>
+      <span><span class="pill">Draft v1.2</span></span>
       <span>For: <b>leadership &amp; dev team review</b></span>
       <span>Owner: <b>CTO, WebStix</b></span>
       <span>Status: <b>awaiting approval</b>. Project documentation follows the approved version</span>
@@ -128,7 +128,13 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
       </ul>
     </div>
   </div>
-  <div class="call ok"><b>Changes in v1.1</b> (decisions from the first review)
+  <div class="call ok"><b>Changes in v1.2</b> (answers on the Lovable data)
+    <ul style="margin:6px 0 10px">
+      <li><b>Import the data, not the old tables.</b> Old records are cleaned and rewritten into the new planned structure (see <a href="#migration">Data migration</a>).</li>
+      <li><b>Questionnaires module added</b>, with reminder emails, replacing the one in the old app.</li>
+      <li>Logins carry over (email + password, one per person). A scale note has been added for growth beyond ~800 logins.</li>
+    </ul>
+    <b>Changes in v1.1</b> (decisions from the first review)
     <ul style="margin:6px 0 0">
       <li><b>Every client gets a login</b>, WebStix and Midwest alike. WebStix clients use a new customer area, <b>my.webstix.com</b>.</li>
       <li><b>Staff appear to customers by name only.</b> Their email addresses are never shown (see <a href="#email">Email</a>).</li>
@@ -273,7 +279,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
   <h2><span class="n">6</span>Modules: the app launcher</h2>
   <p class="lede">After login, users land on a home screen of app tiles, like a phone or cPanel. Each app opens to its own dashboard, its own screens and its own Settings tab. Home is always one click away.</p>
   <div class="launch" aria-label="Example home screen for a WebStix manager">
-    <div class="app"><i class="r">Ta</i>Tasks &amp; Time</div><div class="app"><i>Cl</i>Clients</div><div class="app"><i>Pr</i>Projects</div><div class="app"><i>Ti</i>Tickets</div><div class="app"><i>SE</i>SEO</div><div class="app"><i>Sv</i>Services</div><div class="app"><i>Do</i>Domains</div><div class="app"><i class="r">Le</i>Leave</div><div class="app"><i class="r">Re</i>Reports</div><div class="app"><i class="s">Ad</i>Admin</div>
+    <div class="app"><i class="r">Ta</i>Tasks &amp; Time</div><div class="app"><i>Cl</i>Clients</div><div class="app"><i>Pr</i>Projects</div><div class="app"><i>Ti</i>Tickets</div><div class="app"><i>SE</i>SEO</div><div class="app"><i>Qu</i>Questionnaires</div><div class="app"><i>Sv</i>Services</div><div class="app"><i>Do</i>Domains</div><div class="app"><i class="r">Le</i>Leave</div><div class="app"><i class="r">Re</i>Reports</div><div class="app"><i class="s">Ad</i>Admin</div>
   </div>
   <p style="font-size:14px;color:var(--mute)">Example home screen for a WebStix manager. A Midwest sales rep would see fewer tiles; a client (WebStix or Midwest) sees Tickets, Projects, SEO and My Services.</p>
   <h3>How a module is defined</h3>
@@ -290,6 +296,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
       <tr><td><b>Domains</b></td><td>Core</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">view</td><td>Domains, registrar, DNS/hosting, expiry</td><td>Reminder days</td></tr>
       <tr><td><b>Projects</b></td><td>Operational</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td>Projects, deliverables, approvals, files</td><td>Project templates, statuses</td></tr>
       <tr><td><b>Tickets</b></td><td>Operational</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td>Inbox, ticket thread, assign, SLA</td><td>Categories, SLAs, canned replies</td></tr>
+      <tr><td><b>Questionnaires</b></td><td>Operational</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">fill in</td><td>Templates, send to client, responses, status</td><td>Question templates, reminder schedule</td></tr>
       <tr><td><b>SEO</b></td><td>Operational</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">reports</td><td>SEO subscriptions, monthly reports</td><td>Report templates</td></tr>
       <tr><td><b>Tasks &amp; Time</b></td><td>Internal</td><td class="c y">✓</td><td class="c no">–</td><td class="c no">–</td><td>My day, Task Details, timer, approvals</td><td>Task types, billable rules</td></tr>
       <tr><td><b>Leave</b></td><td>Internal</td><td class="c y">✓</td><td class="c no">–</td><td class="c no">–</td><td>Apply, approvals, balances, calendar</td><td>Leave types, holidays, year rules</td></tr>
@@ -313,7 +320,7 @@ footer{border-top:1px solid var(--line);margin-top:48px;padding-top:18px;color:v
         <text x="370" y="40" font-weight="700" font-size="14">Clients</text>
         <text x="370" y="66">organizations (brand, market)</text><text x="370" y="88">contacts (people, can log in)</text><text x="370" y="110">services (catalog per brand)</text><text x="370" y="132">client_services (plan, start, renewal)</text><text x="370" y="154">domains (registrar, expiry)</text>
         <text x="710" y="40" font-weight="700" font-size="14">Work</text>
-        <text x="710" y="66">projects · deliverables</text><text x="710" y="88">tickets · ticket_messages</text><text x="710" y="110">seo_subscriptions · seo_reports</text><text x="710" y="132">attachments</text>
+        <text x="710" y="66">projects · deliverables</text><text x="710" y="88">tickets · ticket_messages</text><text x="710" y="110">seo_subscriptions · seo_reports</text><text x="710" y="132">questionnaires · responses</text><text x="710" y="154">attachments</text>
         <text x="30" y="270" font-weight="700" font-size="14">Time (WebStix internal)</text>
         <text x="30" y="296">task_types</text><text x="30" y="318">tasks (billable minutes, link to</text><text x="30" y="336">  project / ticket / SEO / none)</text><text x="30" y="358">day_plans (task, date, minutes)</text><text x="30" y="380">time_entries (start, stop, source)</text>
         <text x="370" y="270" font-weight="700" font-size="14">Leave (WebStix internal)</text>
@@ -445,6 +452,12 @@ supabase/
       <li><b>Audit log</b> for every change, highlighting WebStix edits to Midwest data</li>
       <li>Client contacts see only fields marked customer-visible (no internal notes)</li>
     </ul></div>
+    <div class="card"><h3>Scale</h3><ul>
+      <li>Today: ~500 clients and contacts, ~800 logins. Small for Postgres.</li>
+      <li>Built to keep growing: indexes on every brand / market / organization filter, paged lists and server-side search</li>
+      <li>Reports run on database views, not in the browser</li>
+      <li>Supabase plans scale up without code changes</li>
+    </ul></div>
     <div class="card"><h3>Environments</h3><ul>
       <li>Three Supabase projects: dev, staging and production</li>
       <li>Schema changes only through migrations, reviewed in pull requests</li>
@@ -473,6 +486,7 @@ supabase/
       <tr><td><b>Renewal and expiry reminders</b></td><td>Services and domains have dates. Scheduled jobs warn the right people ahead of time.</td></tr>
       <tr><td><b>Migration from the Lovable app</b></td><td>Today's data lives in a Lovable app. About 1,100 clients, plus their domains, services and users, must move across with checks (see <a href="#migration">Data migration</a>).</td></tr>
       <tr><td><b>Files, search, offboarding, environments</b></td><td>Attachments on tickets/projects, ⌘K search across modules, reassigning work when staff leave, and safe dev/staging/prod.</td></tr>
+      <tr><td><b>Questionnaires module</b></td><td>The old app sends client questionnaires with reminder emails, so the new portal needs the same, as its own app.</td></tr>
       <tr><td><b>Room for invoicing</b></td><td>Not built now, but the services model keeps prices and renewal dates so it can be added later.</td></tr>
     </tbody>
   </table></div>
@@ -480,19 +494,31 @@ supabase/
 
 <section id="migration">
   <h2><span class="n">15</span>Data migration from the Lovable app</h2>
-  <p class="lede">Lovable apps are normally built on Supabase. If this one is, the move is database-to-database: map the old tables to the new ones and copy with SQL, with no re-typing or spreadsheets. If the data sits in Lovable Cloud without direct database access, we fall back to its export or a one-time export script.</p>
+  <p class="lede">The old app was built quickly without a planned structure, so <b>we import its data, not its tables</b>. Old records are loaded into a temporary holding area, cleaned, and then rewritten into WebOrbit's own planned structure. Nothing in the new database copies the old layout.</p>
   <ol class="steps">
-    <li><b>Inventory</b>List the old tables, row counts, files, users and automations.</li>
-    <li><b>Map</b>Old table/column → new table/column, adding the brand and market tags.</li>
-    <li><b>Dry run</b>Import into staging, then reconcile counts and spot-check records with the team.</li>
-    <li><b>Freeze</b>The old app goes read-only for the final copy (about a day).</li>
-    <li><b>Final import</b>Re-run the tested scripts on production and switch everyone over.</li>
+    <li><b>Load as-is</b>Copy the old Supabase data into a separate <code>legacy</code> holding area in staging. Nothing there is used by the app.</li>
+    <li><b>Map</b>For each old table/column, choose the new table/column, plus how brand and market are worked out.</li>
+    <li><b>Clean</b>Merge duplicates, fix broken links between records, and turn free text into proper lists.</li>
+    <li><b>Transform</b>SQL scripts write clean records into the new structure. Required links and rules are enforced, so bad data is rejected, not imported.</li>
+    <li><b>Check</b>Count and exception reports (orphans, duplicates, unmapped values), then the team spot-checks records.</li>
+    <li><b>Freeze &amp; switch</b>The old app goes read-only for about a day; the tested scripts run on production and everyone moves over.</li>
   </ol>
-  <ul>
-    <li><b>Users</b> are moved as invitations: each person sets a new password or uses a magic link. Existing passwords are carried over only if the old app uses Supabase Auth and that is agreed.</li>
-    <li><b>Files</b> (logos, attachments) are copied into the new storage, keeping their links to the right records.</li>
-    <li><b>Scripts are kept</b> in the repo, so the dry run and the final import are the same tested process.</li>
-  </ul>
+  <h3>What we know from the first review</h3>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Topic</th><th>Answer</th><th>What it means for the plan</th></tr></thead>
+    <tbody>
+      <tr><td><b>Source</b></td><td>Supabase behind the Lovable app; access available</td><td>Direct database-to-database load, with no spreadsheets or re-typing.</td></tr>
+      <tr><td><b>Structure</b></td><td>Unplanned; the new one will be similar but designed properly</td><td>Map and transform into the new structure; nothing is copied one-to-one.</td></tr>
+      <tr><td><b>Volume</b></td><td>About 300–500 clients and contacts today, ~800 logins, plus tickets and history</td><td>Small for Postgres. The design expects steady growth (see <a href="#ops">Scale</a>).</td></tr>
+      <tr><td><b>Logins</b></td><td>Email + password, one login per person</td><td>One account per person. Because the source is Supabase Auth, existing passwords can be carried over, so nobody has to reset.</td></tr>
+      <tr><td><b>Files</b></td><td>Very few</td><td>Copied in one pass; no special tooling.</td></tr>
+      <tr><td><b>WebStix vs Midwest</b></td><td>An identifier exists; details to confirm during the import</td><td>Mapping rules for brand and market are agreed in the Map step and checked in the reports.</td></tr>
+      <tr><td><b>Data quality</b></td><td>Broken links between records, which is why reporting is unreliable today</td><td>The Clean step plus strict links in the new structure, so reports are trustworthy from day one.</td></tr>
+      <tr><td><b>Automations</b></td><td>Outgoing emails and reminders for the questionnaire module</td><td>Rebuilt with the new email service and scheduled jobs; a <b>Questionnaires</b> module is added.</td></tr>
+      <tr><td><b>Switch-over</b></td><td>A read-only day is acceptable</td><td>Single cut-over: no two-way sync between old and new.</td></tr>
+    </tbody>
+  </table></div>
+  <p>All migration scripts live in the repo, so the trial runs and the final import use exactly the same tested process. The <code>legacy</code> holding area is deleted after sign-off.</p>
 </section>
 
 <section id="simpler">
@@ -516,7 +542,7 @@ supabase/
       <tr><td><span class="tag r">P0</span> Foundation</td><td>Supabase environments, login, profiles, roles &amp; permissions, app launcher, both brand themes, audit log, deploy pipeline</td><td>Dev team</td></tr>
       <tr><td><span class="tag r">P1</span> Core data</td><td>Users, Markets, Clients + contacts, Services, Domains, Lovable migration dry run, renewal reminders</td><td>Admin, WebStix managers</td></tr>
       <tr><td><span class="tag r">P2</span> Internal</td><td>Tasks &amp; Time (task types, day plan, timer, billable), Leave, Weekly Team Report</td><td>All WebStix staff</td></tr>
-      <tr><td><span class="tag r">P3</span> Operational</td><td>Projects, Tickets (incl. inbound email), SEO, branded email templates</td><td>WebStix + Midwest staff</td></tr>
+      <tr><td><span class="tag r">P3</span> Operational</td><td>Projects, Tickets (incl. inbound email), SEO, Questionnaires + reminders, branded email templates</td><td>WebStix + Midwest staff</td></tr>
       <tr><td><span class="tag r">P4</span> Reporting</td><td>Report library, filters, exports, report access per role</td><td>Managers, directors</td></tr>
       <tr><td><span class="tag r">P5</span> Customer areas</td><td>Client logins on my.webstix.com and midwestportal.com: tickets, projects, SEO reports, services</td><td>WebStix + Midwest clients</td></tr>
       <tr><td><span class="tag">Later</span></td><td>Invoicing, scheduled report emails, integrations</td><td>–</td></tr>
@@ -536,13 +562,15 @@ supabase/
     <li>Delete rights for WebStix on Midwest data: soft or permanent?<span class="rec">Recommended: soft delete for everyone; permanent purge by Super Admin only.</span></li>
     <li>Leave year and carry-forward: calendar year or April–March? Caps per leave type?<span class="rec">Recommended: configurable per country by HR.</span></li>
     <li>Is ticket creation by email (support@ address) required in v1?<span class="rec">Recommended: yes, for both companies' support addresses, since customers already email.</span></li>
-    <li>Where does today's data live? <span class="tag g">Decided</span><span class="rec">In a Lovable app. Migration is planned in <a href="#migration">section 15</a>; access details are needed before P1.</span></li>
+    <li>Where does today's data live? <span class="tag g">Decided</span><span class="rec">In a Lovable app (Supabase). Data is imported into the new structure, not copied; see <a href="#migration">section 15</a>.</span></li>
     <li>Email provider: Resend, Postmark or Amazon SES?<span class="rec">Recommended: Postmark or Resend, for simple domain setup and inbound email support.</span></li>
     <li>Address of the WebStix customer area?<span class="rec">Recommended: my.webstix.com, separate from the staff CRM at crm.webstix.com.</span></li>
+    <li>What does the <b>questionnaire module</b> do today (who fills it in, when reminders go out, what happens to the answers)?<span class="rec">Needed to design the Questionnaires app. A walkthrough of the current one is enough.</span></li>
+    <li>Carry existing passwords over, or ask everyone to set a new one?<span class="rec">Recommended: carry them over, so ~800 people can log in on day one without a reset.</span></li>
   </ol>
 </section>
 
-<footer>WebOrbit technical architecture · Draft v1.1 · prepared for the WebStix and Midwest Family leadership and development teams. Once approved, this version becomes the basis for the full project documentation.</footer>
+<footer>WebOrbit technical architecture · Draft v1.2 · prepared for the WebStix and Midwest Family leadership and development teams. Once approved, this version becomes the basis for the full project documentation.</footer>
 
 </div></main>
 </body>
