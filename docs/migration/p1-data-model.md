@@ -63,7 +63,9 @@ its contacts, estimates (Sales app, later) and history stay attached. Lists and 
 `stage = 'client'`. New Midwest clients are added here by the Midwest team as they onboard.
 
 **Unassigned.** One WebStix organization named "Unassigned" holds the old domains that have no client (247), so they
-can be moved to the right client later.
+can be moved to the right client later. Likewise the 15 organizations whose old brand marks disagree are imported
+as WebStix with no market and a `needs_review` flag (a boolean column on organizations, shown as a filter in Clients)
+until someone assigns them.
 
 ### contacts
 
@@ -165,7 +167,7 @@ dry runs, a fresh one at switch-over. Same scripts both times.
    after sign-off".
 2. Transform SQL in `supabase/import/` writes into the tables above, **keeping old UUIDs** as new ids. Midwest
    prospects are matched to existing organizations (name, contact email) before new ones are created.
-3. Exception report: orphans, duplicates, brand conflicts (the 15 under review), rows rejected by constraints.
+3. Exception report: orphans, duplicates, brand conflicts (the 15 flagged `needs_review`), rows rejected by constraints.
 4. Spot-check, fix rules, repeat.
 
 ## What approval means

@@ -1,6 +1,6 @@
 # Lovable app: data inventory
 
-Status: **answers received 2026-12-06** (see [Decisions](#decisions-2026-12-06)); one item still open (Q3).
+Status: **all questions answered 2026-12-06** (see [Decisions](#decisions-2026-12-06)).
 Source: Supabase project `portal-webstix-dev` (ref `rbgyjujtfcozisafosxw`), read on 2026-12-06 with read-only
 queries only. This file holds **counts and patterns only**, never row data. Proposed new model:
 [p1-data-model.md](p1-data-model.md). Migration method: architecture §15.
@@ -17,9 +17,11 @@ database (or the production copy of it) is live.
 | S3  | `dns_wizard_submissions`: anon can SELECT **and UPDATE** any row (`using (true)`).                                                                                                                                       | 6 rows                                                                  | Anyone can change them.                                                                                |
 | S4  | Passwords are stored in plain text (`logins.password`, `vendor_logins.password`, `emergency_client_passwords`).                                                                                                          | 1,256 + 2                                                               | One leak exposes every client system.                                                                  |
 
-**Recommended now (outside WebOrbit):** whoever owns the Lovable app removes the `anon` policies above (or makes them
-compare the token, for example through a SECURITY DEFINER function that takes the token as a parameter), then rotates
-the stored client passwords that matter most. I have **not** tested the exposure with the anon key and changed nothing.
+**Fix plan: [lovable-security-fix/](lovable-security-fix/README.md)** (agreed 2026-12-06). A closer look found the
+exposure is wider than the four rows above: 30 tables are readable without logging in, several can be changed (estimate
+approval, invites, questionnaires, DNS wizard), and all 122 privileged functions can be called anonymously. The plan
+has a lock-down that can run today, a token check that needs one small Lovable change, and follow-up (new tokens,
+password changes, function and storage audit). Steps 1-2 are tested.
 
 ## 2. The size of it
 
@@ -158,8 +160,7 @@ prefix and has users but no clients.
 
 **Proposed rule:** brand = `midwest` when `type = 'mwf'` **or** `location` is set, else `webstix`. Market = `location`.
 Domains, contacts and services take brand and market from their organization. The 15 conflicting rows go in the
-import's exception report for a person to confirm (Q3, still open: the owner reviews the list first, using the query
-in [Reviewing the 15 conflicting clients](#reviewing-the-15-conflicting-clients)).
+import's exception report. _Decided (Q3):_ they stay **unassigned for now**: WebStix, no market, flagged for review.
 
 ## 5. Draft mapping (P1 only)
 
@@ -190,7 +191,7 @@ Everything outside P1 is mapped when its phase starts (appendix).
 | --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 1   | Where are the other Midwest clients?      | Not imported. The Midwest team adds them in WebOrbit as they onboard; today's Midwest leads are prospects. |
 | 2   | Is this a copy? Can we read the live app? | A snapshot about a month old. The live app cannot be read; the import runs on a fresh snapshot.            |
-| 3   | 15 clients with conflicting Midwest marks | **Open.** The owner reviews the list first (query below).                                                  |
+| 3   | 15 clients with conflicting Midwest marks | **Unassigned for now**: WebStix, no market, flagged `needs_review`; old values kept in the archive.        |
 | 4   | `digital_team`                            | Midwest staff → `midwest_staff`.                                                                           |
 | 5   | Old `admin` users                         | One named person becomes Super Admin; the other admins do not (mapped to `employee`).                      |
 | 6   | Drop unused tables (`customers` etc.)?    | **No. Nothing is dropped**: everything goes into the legacy archive.                                       |
