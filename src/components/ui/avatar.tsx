@@ -9,7 +9,15 @@ const palette = [
   "bg-violet-600 text-white",
 ];
 
-export function Avatar({ name, size = "md", className }: { name: string; size?: "sm" | "md" | "lg"; className?: string }) {
+export function Avatar({
+  name,
+  size = "md",
+  className,
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}) {
   const idx = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % palette.length;
   return (
     <span
@@ -20,7 +28,7 @@ export function Avatar({ name, size = "md", className }: { name: string; size?: 
         size === "md" && "h-9 w-9 text-xs",
         size === "lg" && "h-12 w-12 text-sm",
         palette[idx],
-        className
+        className,
       )}
     >
       {initials(name)}

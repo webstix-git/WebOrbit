@@ -1,15 +1,30 @@
 {
   "name": "weborbit",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "dev:midwest": "VITE_BRAND=midwest vite",
+    "build": "tsc -b && npm run build:webstix && npm run build:midwest",
+    "build:webstix": "VITE_BRAND=webstix vite build --outDir dist/webstix --emptyOutDir",
+    "build:midwest": "VITE_BRAND=midwest vite build --outDir dist/midwest --emptyOutDir",
+    "build:site": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "oxlint --deny-warnings src scripts",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check:modules": "node scripts/check-modules.mjs",
+    "check": "npm run lint && npm run check:modules && npm test && npm run build",
+    "db:status": "node scripts/db.mjs status",
+    "db:push": "node scripts/db.mjs push",
+    "db:test": "node scripts/db.mjs test",
+    "db:seed": "node scripts/db.mjs seed",
+    "db:sql": "node scripts/db.mjs sql"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.87.0",
@@ -24,8 +39,11 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
