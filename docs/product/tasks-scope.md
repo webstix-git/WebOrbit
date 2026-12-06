@@ -108,7 +108,7 @@ Leave exists (later in P2).
   day (meetings, a forgotten timer); corrections are in the activity log.
 - **Total time logged** is the sum of the day logs' actual minutes.
   - **Billable** (or **Internal billable**) is the part within the billable minutes.
-  - **Overrun** is the rest.
+  - **Overrun** is the rest, and only once Billable is set: a task with no billable yet has no overrun.
   - There is no "non-billable" bucket and no "billed" flag (billing-terms.md).
 - **Plan a day:** set planned minutes for a date (one row per task, person and day; editing the same date updates it). If the day's plan goes over capacity, you get a warning, not a block.
 - **Status:**
@@ -118,7 +118,7 @@ Leave exists (later in P2).
   - Every change is logged in the activity.
 - **Recurring tasks:** a nightly job creates the next occurrence on its scheduled date. The copy has the same fields and billable, with status `not_started`, and links to the first task in the series. Stopping recurrence ends the series.
 - **Rescheduling** (changing `scheduled_on`) is logged. Overdue means `due_on < today` and the task is not completed.
-- **Deleting** a task asks for confirmation. If time was logged, it is soft deleted and the time stays in reports.
+- **Deleting** a task asks for confirmation. Tasks are always soft deleted (managers and Super Admin), so logged time stays in reports.
 - **Times:** stored in UTC. The day a minute belongs to is the logger's own day (`profiles.timezone`), so a late evening in India is never split across two days.
 
 ## 7. Import from the old planner (dry run with the P1 import)
@@ -136,9 +136,9 @@ Check report: tasks per person and week, and total, billable and overrun hours, 
 
 ## 8. Delivery steps (each ends with `npm run check`, `npm run db:test`, an e2e test on dev, and screenshots)
 
-1. **Data + security:** tables, summary view, triggers (codes, activity, billable guard, brand/market from the client),
+1. **Done (2026-12-06).** **Data + security:** tables, summary view, triggers (codes, activity, billable guard, brand/market from the client),
    timer functions, recurrence and auto-stop jobs (`pg_cron`), RLS tests.
-2. **Screens:** Tasks list (Today, My tasks, Team, All, Late work), New task, Task detail with the time log and timer,
+2. **Done (2026-12-06).** **Screens:** Tasks list (Today, My tasks, Team, All, Late work), New task, Task detail with the time log and timer,
    lists in Settings.
 3. **Import dry run** from the fresh snapshot, with the check report.
 4. Later: **Leave** (lowers capacity), **Weekly Team Report** (P4, uses `task_time_summary`), late-work emails (P3).

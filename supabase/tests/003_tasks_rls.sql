@@ -186,6 +186,8 @@ end $$;
 do $$ begin
   assert (select row(total_minutes, within_billable_minutes, overrun_minutes)::text from public.task_time_summary
           where task_id = '00000000-0000-4000-f000-000000000002') = '(180,150,30)', 'FAIL 6a: overrun maths';
+  assert (select overrun_minutes from public.task_time_summary where task_id = '00000000-0000-4000-f000-000000000001') = 0,
+    'FAIL 6b: no overrun until billable is set';
 end $$;
 
 -- ---------- 7. the manager corrects A's day log; cannot touch B's ----------

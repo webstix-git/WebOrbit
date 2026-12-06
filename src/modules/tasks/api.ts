@@ -1,0 +1,373 @@
+import { supabase } from "@/platform/supabase";
+import { unwrap } from "@/platform/data/use-query";
+import type { SettingRow } from "@/platform/settings/resolve";
+
+export type TaskStatus = "not_started" | "in_progress" | "on_hold" | "completed";
+export type TaskKind = "client" | "internal";
+export type Recurrence = "none" | "daily" | "weekly" | "monthly";
+
+export interface Task {
+  id: string;
+  code: string;
+  legacy_code: string | null;
+  name: string;
+  description: string | null;
+  type_id: string | null;
+  category_id: string | null;
+  kind: TaskKind;
+  organization_id: string | null;
+  domain_id: string | null;
+  client_service_id: string | null;
+  internal_project_id: string | null;
+  owner_id: string;
+  status: TaskStatus;
+  is_priority: boolean;
+  scheduled_on: string | null;
+  due_on: string | null;
+  billable_minutes: number;
+  billable_set_by: string | null;
+  billable_set_at: string | null;
+  recurrence: Recurrence;
+  recurrence_every: number;
+  recurrence_until: string | null;
+  recurrence_parent_id: string | null;
+  tags: string[];
+  completed_at: string | null;
+  deleted_at: string | null;
+  created_at: string;
+  created_by: string | null;
+  task_assignees: { profile_id: string }[];
+}
+
+/** Fields the task form edits (billable is edited separately, by managers). */
+export interface TaskInput {
+  name: string;
+  description: string | null;
+  type_id: string | null;
+  category_id: string | null;
+  kind: TaskKind;
+  organization_id: string | null;
+  domain_id: string | null;
+  client_service_id: string | null;
+  internal_project_id: string | null;
+  owner_id: string;
+  status: TaskStatus;
+  is_priority: boolean;
+  scheduled_on: string | null;
+  due_on: string | null;
+  recurrence: Recurrence;
+  recurrence_every: number;
+  recurrence_until: string | null;
+  assignees: string[];
+}
+
+export interface TimeSummary {
+  task_id: string;
+  billable_minutes: number;
+  planned_minutes: number;
+  total_minutes: number;
+  within_billable_minutes: number;
+  overrun_minutes: number;
+}
+export interface DayLog {
+  id: string;
+  task_id: string;
+  profile_id: string;
+  work_date: string;
+  planned_minutes: number;
+  actual_minutes: number;
+  note: string | null;
+}
+export interface TimeEntry {
+  id: string;
+  task_id: string;
+  profile_id: string;
+  started_at: string;
+  ended_at: string | null;
+  minutes: number | null;
+  auto_stopped: boolean;
+}
+export interface Comment {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+}
+export interface Activity {
+  id: number;
+  actor_id: string | null;
+  event: string;
+  from_value: unknown;
+  to_value: unknown;
+  created_at: string;
+}
+export interface ListItem {
+  id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}
+export type ListTable = "task_types" | "task_categories" | "internal_projects";
+export interface Person {
+  id: string;
+  name: string;
+  manager_id: string | null;
+  timezone: string;
+}
+export interface Option {
+  id: string;
+  name: string;
+  organization_id?: string;
+}
+export interface LateSession {
+  id: string;
+  profile_id: string;
+  work_date: string;
+  estimated_minutes: number;
+  note: string | null;
+  started_at: string;
+  ended_at: string | null;
+  closing_note: string | null;
+  status: "active" | "completed";
+  late_work_items: LateItem[];
+}
+export interface LateItem {
+  id: string;
+  session_id: string;
+  task_id: string | null;
+  title: string;
+  done: boolean;
+  position: number;
+}
+
+const TASK_COLS =
+  "id, code, legacy_code, name, description, type_id, category_id, kind, organization_id, domain_id, client_service_id, " +
+  "internal_project_id, owner_id, status, is_priority, scheduled_on, due_on, billable_minutes, billable_set_by, " +
+  "billable_set_at, recurrence, recurrence_every, recurrence_until, recurrence_parent_id, tags, completed_at, deleted_at, " +
+  "created_at, created_by, task_assignees(profile_id)";
+const LOG_COLS = "id, task_id, profile_id, work_date, planned_minutes, actual_minutes, note";
+const LIST_COLS = "id, name, sort_order, is_active";
+
+type Res = { error: { message: string } | null };
+const done = async (q: PromiseLike<Res>) => {
+  const res = await q;
+  if (res.error) throw new Error(res.error.message);
+};
+
+function taskRow(input: TaskInput) {
+  const { assignees: _a, ...row } = input;
+  const client = row.kind === "client";
+  return {
+    ...row,
+    description: row.description?.trim() || null,
+    organization_id: client ? row.organization_id : null,
+    domain_id: client ? row.domain_id : null,
+    client_service_id: client ? row.client_service_id : null,
+    internal_project_id: client ? null : row.internal_project_id,
+    recurrence_until: row.recurrence === "none" ? null : row.recurrence_until,
+  };
+}
+
+async function setAssignees(taskId: string, wanted: string[], current: string[]) {
+  const add = wanted.filter((p) => !current.includes(p));
+  const remove = current.filter((p) => !wanted.includes(p));
+  if (add.length)
+    await done(supabase.from("task_assignees").insert(add.map((profile_id) => ({ task_id: taskId, profile_id }))));
+  if (remove.length)
+    await done(supabase.from("task_assignees").delete().eq("task_id", taskId).in("profile_id", remove));
+}
+
+export const api = {
+  tasks: () =>
+    supabase
+      .from("tasks")
+      .select(TASK_COLS)
+      .is("deleted_at", null)
+      .order("scheduled_on", { ascending: false, nullsFirst: false })
+      .limit(5000)
+      .then(unwrap) as unknown as Promise<Task[]>,
+  task: async (id: string) => {
+    const row = (await supabase.from("tasks").select(TASK_COLS).eq("id", id).maybeSingle().then(unwrap)) as unknown;
+    if (!row) throw new Error("This task does not exist, or it is not shared with you.");
+    return row as Task;
+  },
+  summaries: () =>
+    supabase
+      .from("task_time_summary")
+      .select("task_id, billable_minutes, planned_minutes, total_minutes, within_billable_minutes, overrun_minutes")
+      .then(unwrap) as Promise<TimeSummary[]>,
+  create: async (input: TaskInput, billableMinutes: number) => {
+    const { id } = (await supabase
+      .from("tasks")
+      .insert({ ...taskRow(input), billable_minutes: billableMinutes })
+      .select("id")
+      .single()
+      .then(unwrap)) as { id: string };
+    await setAssignees(id, input.assignees, []);
+    return { id };
+  },
+  update: async (id: string, input: TaskInput, currentAssignees: string[]) => {
+    await done(supabase.from("tasks").update(taskRow(input)).eq("id", id));
+    await setAssignees(id, input.assignees, currentAssignees);
+  },
+  setStatus: (id: string, status: TaskStatus) => done(supabase.from("tasks").update({ status }).eq("id", id)),
+  setBillable: (id: string, minutes: number) =>
+    done(supabase.from("tasks").update({ billable_minutes: minutes }).eq("id", id)),
+  remove: (id: string) => done(supabase.from("tasks").update({ deleted_at: new Date().toISOString() }).eq("id", id)),
+
+  dayLogs: (taskId: string) =>
+    supabase
+      .from("task_day_logs")
+      .select(LOG_COLS)
+      .eq("task_id", taskId)
+      .order("work_date", { ascending: false })
+      .then(unwrap) as Promise<DayLog[]>,
+  myDayLogs: (profileId: string, date: string) =>
+    supabase
+      .from("task_day_logs")
+      .select(LOG_COLS)
+      .eq("profile_id", profileId)
+      .eq("work_date", date)
+      .then(unwrap) as Promise<DayLog[]>,
+  /** Plan a day: sets the plan, keeps the actual. */
+  planDay: async (taskId: string, profileId: string, date: string, minutes: number) => {
+    const existing = (await supabase
+      .from("task_day_logs")
+      .select("id")
+      .eq("task_id", taskId)
+      .eq("profile_id", profileId)
+      .eq("work_date", date)
+      .maybeSingle()
+      .then(unwrap)) as { id: string } | null;
+    if (existing)
+      return done(supabase.from("task_day_logs").update({ planned_minutes: minutes }).eq("id", existing.id));
+    return done(
+      supabase
+        .from("task_day_logs")
+        .insert({ task_id: taskId, profile_id: profileId, work_date: date, planned_minutes: minutes }),
+    );
+  },
+  /** Correct a day (manual fix). */
+  updateDay: (id: string, patch: { planned_minutes: number; actual_minutes: number; note: string | null }) =>
+    done(supabase.from("task_day_logs").update(patch).eq("id", id)),
+  removeDay: (id: string) => done(supabase.from("task_day_logs").delete().eq("id", id)),
+
+  runningTimer: (profileId: string) =>
+    supabase
+      .from("task_time_entries")
+      .select("id, task_id, profile_id, started_at, ended_at, minutes, auto_stopped")
+      .eq("profile_id", profileId)
+      .is("ended_at", null)
+      .maybeSingle()
+      .then(unwrap) as Promise<TimeEntry | null>,
+  startTimer: (taskId: string) => done(supabase.rpc("tasks_timer_start", { p_task: taskId })),
+  stopTimer: async () => {
+    const res = await supabase.rpc("tasks_timer_stop");
+    return unwrap(res) as number;
+  },
+
+  comments: (taskId: string) =>
+    supabase
+      .from("task_comments")
+      .select("id, author_id, body, created_at")
+      .eq("task_id", taskId)
+      .order("created_at")
+      .then(unwrap) as Promise<Comment[]>,
+  addComment: (taskId: string, body: string) =>
+    done(supabase.from("task_comments").insert({ task_id: taskId, body: body.trim() })),
+  removeComment: (id: string) => done(supabase.from("task_comments").delete().eq("id", id)),
+  activity: (taskId: string) =>
+    supabase
+      .from("task_activity")
+      .select("id, actor_id, event, from_value, to_value, created_at")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: false })
+      .limit(200)
+      .then(unwrap) as Promise<Activity[]>,
+
+  list: (table: ListTable) =>
+    supabase.from(table).select(LIST_COLS).order("sort_order").order("name").then(unwrap) as Promise<ListItem[]>,
+  saveListItem: (table: ListTable, id: string | null, input: Omit<ListItem, "id">) =>
+    done(id ? supabase.from(table).update(input).eq("id", id) : supabase.from(table).insert(input)),
+  removeListItem: (table: ListTable, id: string) => done(supabase.from(table).delete().eq("id", id)),
+
+  /** WebStix staff (anyone can be assigned). Staff-only module, so names are fine. */
+  people: async () => {
+    const rows = (await supabase
+      .from("profiles")
+      .select("id, full_name, display_name, manager_id, timezone")
+      .eq("kind", "staff")
+      .eq("brand_id", "webstix")
+      .eq("status", "active")
+      .order("full_name")
+      .then(unwrap)) as {
+      id: string;
+      full_name: string;
+      display_name: string | null;
+      manager_id: string | null;
+      timezone: string;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.display_name || r.full_name || "Unnamed",
+      manager_id: r.manager_id,
+      timezone: r.timezone,
+    })) as Person[];
+  },
+  organizations: () =>
+    supabase.from("organization_options").select("id, name").order("name").then(unwrap) as Promise<Option[]>,
+  domains: () =>
+    supabase.from("domain_options").select("id, name, organization_id").order("name").then(unwrap) as Promise<Option[]>,
+  clientServices: () =>
+    supabase.from("client_service_options").select("id, name, organization_id").order("name").then(unwrap) as Promise<
+      Option[]
+    >,
+
+  /** Module settings rows for tasks (resolved with resolveSetting). */
+  settings: () =>
+    supabase
+      .from("module_settings")
+      .select("module_id, key, scope_type, brand_id, market_id, value")
+      .eq("module_id", "tasks")
+      .then(unwrap) as Promise<SettingRow[]>,
+
+  lateSessions: () =>
+    supabase
+      .from("late_work_sessions")
+      .select(
+        "id, profile_id, work_date, estimated_minutes, note, started_at, ended_at, closing_note, status, " +
+          "late_work_items(id, session_id, task_id, title, done, position)",
+      )
+      .order("started_at", { ascending: false })
+      .limit(500)
+      .then(unwrap) as unknown as Promise<LateSession[]>,
+  startLate: async (
+    input: { work_date: string; estimated_minutes: number; note: string | null },
+    items: LateDraft[],
+  ) => {
+    const { id } = (await supabase.from("late_work_sessions").insert(input).select("id").single().then(unwrap)) as {
+      id: string;
+    };
+    if (items.length)
+      await done(
+        supabase
+          .from("late_work_items")
+          .insert(items.map((i, position) => ({ session_id: id, title: i.title, task_id: i.task_id, position }))),
+      );
+  },
+  tickLate: (id: string, isDone: boolean) =>
+    done(supabase.from("late_work_items").update({ done: isDone }).eq("id", id)),
+  endLate: (id: string, closingNote: string | null) =>
+    done(
+      supabase
+        .from("late_work_sessions")
+        .update({ status: "completed", ended_at: new Date().toISOString(), closing_note: closingNote })
+        .eq("id", id),
+    ),
+  removeLate: (id: string) => done(supabase.from("late_work_sessions").delete().eq("id", id)),
+};
+
+export interface LateDraft {
+  title: string;
+  task_id: string | null;
+}

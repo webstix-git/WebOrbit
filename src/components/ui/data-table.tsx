@@ -90,6 +90,7 @@ export function DataTable<T>({
   columns,
   rowKey,
   rowHref,
+  onRowClick,
   searchText,
   searchPlaceholder = "Search",
   filters = [],
@@ -105,6 +106,8 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   /** Clicking a row opens this link. */
   rowHref?: (row: T) => string;
+  /** Clicking a row runs this (e.g. opens a side panel for a child item). */
+  onRowClick?: (row: T) => void;
   /** Text the search box matches against. Omit to hide the search box. */
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
@@ -265,18 +268,20 @@ export function DataTable<T>({
             ) : (
               paged.rows.map((r) => {
                 const href = rowHref?.(r);
+                const clickable = !!href || !!onRowClick;
                 return (
                   <tr
                     key={rowKey(r)}
                     onClick={
-                      href
+                      clickable
                         ? (e) => {
                             if ((e.target as HTMLElement).closest("a,button,input,label")) return;
-                            navigate(href);
+                            if (href) navigate(href);
+                            else onRowClick?.(r);
                           }
                         : undefined
                     }
-                    className={cn("hover:bg-ink-50/60", href && "cursor-pointer")}
+                    className={cn("hover:bg-ink-50/60", clickable && "cursor-pointer")}
                   >
                     {visibleColumns.map((c) => (
                       <td
