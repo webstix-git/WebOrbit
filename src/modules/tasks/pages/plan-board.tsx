@@ -194,7 +194,7 @@ export default function PlanBoardPage() {
 
       <Board onDrop={drop}>
         <div className="flex items-start gap-4">
-          <Card className="sticky top-4 w-72 shrink-0">
+          <Card className="sticky top-4 w-64 shrink-0">
             <div className="border-b border-ink-100 p-3">
               <p className="mb-2 text-sm font-semibold text-ink-900">
                 To plan <span className="font-normal text-ink-500">({toPlan.length})</span>
@@ -247,7 +247,7 @@ export default function PlanBoardPage() {
 
           <div
             className="grid min-w-0 flex-1 gap-3 overflow-x-auto"
-            style={{ gridTemplateColumns: `repeat(${days.length}, minmax(11rem, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(${days.length}, minmax(9.5rem, 1fr))` }}
           >
             {days.map((d) => {
               const items = dayLogs(d);

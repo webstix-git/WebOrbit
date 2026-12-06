@@ -4,12 +4,21 @@ import {
   DndContext,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
+  rectIntersection,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
+
+/** Drop where the pointer is (not where most of the card overlaps); keyboard drags fall back to overlap. */
+const dropAtPointer: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length > 0 ? hits : rectIntersection(args);
+};
 import { GripVertical, MoreHorizontal, Star, Timer } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatDate, formatShort } from "@/lib/utils";
@@ -31,7 +40,7 @@ export function Board({
       onDrop(String(e.active.id), String(e.over.id));
   }
   return (
-    <DndContext sensors={sensors} onDragEnd={end}>
+    <DndContext sensors={sensors} collisionDetection={dropAtPointer} onDragEnd={end}>
       {children}
     </DndContext>
   );
@@ -202,7 +211,7 @@ export function TaskCard({
       }}
     >
       <div className="flex items-start gap-1.5">
-        <GripVertical className="mt-0.5 size-3.5 shrink-0 text-ink-300" aria-hidden />
+        {!compact && <GripVertical className="mt-0.5 size-3.5 shrink-0 text-ink-300" aria-hidden />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[11px] text-ink-400">
             <span className="font-mono">{code}</span>

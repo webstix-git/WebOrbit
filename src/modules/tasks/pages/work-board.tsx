@@ -120,7 +120,11 @@ function MyBoard() {
     const t = byId.get(taskId);
     if (!t || busy || t.status === to) return;
     const from = t.status;
-    const back = () => (from === "in_progress" ? api.startTimer(t.id) : api.setStatus(t.id, from));
+    const back = async () => {
+      if (from !== "in_progress") return api.setStatus(t.id, from);
+      if (to === "completed") await api.setStatus(t.id, "in_progress"); // reopen before the timer can start
+      return api.startTimer(t.id);
+    };
     if (to === "in_progress") {
       const other = timer && timer.task_id !== t.id ? byId.get(timer.task_id) : null;
       void act(
@@ -268,7 +272,8 @@ function TeamBoard() {
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-ink-500">
-          {team.length} {all ? "people" : "people in your team"} · read-only · refreshes every minute
+          {team.length} {team.length === 1 ? "person" : "people"}
+          {all ? "" : " in your team"} · read-only · refreshes every minute
         </p>
         <Combobox
           className="w-56"
@@ -361,7 +366,7 @@ function TeamRow({
                     code={t.code}
                     name={t.name}
                     priority={t.is_priority}
-                    planned={logBy.get(t.id)?.planned_minutes ?? 0}
+                    planned={logBy.get(t.id)?.planned_minutes || undefined}
                     actual={logBy.get(t.id)?.actual_minutes ?? 0}
                     runningSince={timer?.task_id === t.id ? timer.started_at : null}
                     link={linkOf(t, n)}

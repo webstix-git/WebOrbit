@@ -96,8 +96,8 @@ Tasks                                   [View as: teammate ▾]  (admins; read-o
 
 | Old feature                                       | WebOrbit today                                                    | Gap                                                                                           |
 | ------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Board by status with drag and drop                | List with tabs (Today, My tasks, Team, All, Late work)            | **Board view** (status columns, drag to change status, cards as above).                       |
-| Timer = status, several at once, per person       | Start/Stop separate from status; **one running timer per person** | Decide: keep one-at-a-time, or allow several like today's data shows.                         |
+| Board by status with drag and drop                | **Built:** Work board (today by status, drag) + Plan board (week) | Done. Team rows show each person's board read-only.                                           |
+| Timer = status, several at once, per person       | **Timer = status**, one running timer per person                  | Decided: one at a time; starting another puts the first On hold.                              |
 | Idle guard (15 min idle, sleep, heartbeat)        | Auto-stop at 21:00 local or after 12 h                            | **Idle and sleep auto-pause** with "Resume".                                                  |
 | Session logs with start / end                     | One row per person per day (timer adds to Actual)                 | Optional: keep sessions with start/end for the log table.                                     |
 | Developer estimate + manager-approved estimate    | Billable only (manager)                                           | Decide whether the developer's own estimate comes back (as the day plan, or a task estimate). |
