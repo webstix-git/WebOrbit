@@ -226,6 +226,45 @@ function TaskRecord({
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
+        {/* Left: time (as in the approved prototype). Right: the task itself. */}
+        <div className="space-y-6">
+          <TimeLogCard
+            task={task}
+            logs={logs}
+            people={people}
+            canBill={canBill}
+            canLog={!task.deleted_at}
+            reload={reload}
+          />
+          <Card>
+            <CardHeader title="Time & schedule" icon={<CalendarClock className="size-4" />} />
+            <div className="p-5">
+              {edit.editing ? (
+                <TaskTimeFields value={edit.draft!} onChange={edit.setDraft} />
+              ) : (
+                <ViewFields
+                  items={[
+                    { label: "Scheduled on", value: task.scheduled_on && formatDate(task.scheduled_on) },
+                    {
+                      label: "Due date",
+                      value: task.due_on && <DueText date={task.due_on} done={!!task.completed_at} />,
+                    },
+                    {
+                      label: "Repeats",
+                      wide: true,
+                      value:
+                        task.recurrence === "none"
+                          ? "Does not repeat"
+                          : `${RECURRENCE[task.recurrence]}${task.recurrence_every > 1 ? ` (every ${task.recurrence_every})` : ""}${
+                              task.recurrence_until ? ` until ${formatDate(task.recurrence_until)}` : ""
+                            }`,
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </Card>
+        </div>
         <Card>
           <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
           <div className="p-5">
@@ -272,45 +311,6 @@ function TaskRecord({
             )}
           </div>
         </Card>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader title="Time & schedule" icon={<CalendarClock className="size-4" />} />
-            <div className="p-5">
-              {edit.editing ? (
-                <TaskTimeFields value={edit.draft!} onChange={edit.setDraft} />
-              ) : (
-                <ViewFields
-                  items={[
-                    { label: "Scheduled on", value: task.scheduled_on && formatDate(task.scheduled_on) },
-                    {
-                      label: "Due date",
-                      value: task.due_on && <DueText date={task.due_on} done={!!task.completed_at} />,
-                    },
-                    {
-                      label: "Repeats",
-                      wide: true,
-                      value:
-                        task.recurrence === "none"
-                          ? "Does not repeat"
-                          : `${RECURRENCE[task.recurrence]}${task.recurrence_every > 1 ? ` (every ${task.recurrence_every})` : ""}${
-                              task.recurrence_until ? ` until ${formatDate(task.recurrence_until)}` : ""
-                            }`,
-                    },
-                  ]}
-                />
-              )}
-            </div>
-          </Card>
-          <TimeLogCard
-            task={task}
-            logs={logs}
-            people={people}
-            canBill={canBill}
-            canLog={!task.deleted_at}
-            reload={reload}
-          />
-        </div>
       </div>
 
       <div>

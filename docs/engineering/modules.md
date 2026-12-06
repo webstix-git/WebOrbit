@@ -49,7 +49,8 @@ What the platform does with it:
 
 | Field                              | Platform does                                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `name`, `icon`, `sort`, `hideTile` | Launcher tile and sidebar entry, for people who hold the area permission                                                       |
+| `name`, `icon`, `sort`, `hideTile` | Launcher tile and the app's link in the left nav on Home, for people who hold the area permission                              |
+| `pages[].nav` (`label`, `icon`)    | Inside the app the left nav shows only that app: "← All apps", the app name, then its `nav` pages (index first) and Settings   |
 | `areas.admin` / `areas.portal`     | Mounts pages at `/admin/<id>/<path>` / `/portal/<id>/<path>`, lazy-loaded; checks `permission` (and a page's own `permission`) |
 | `permissions`                      | Must equal the migration's `app.register_module(...)` list (`npm run check:modules`); they appear in Admin → Roles             |
 | `settings`                         | Builds `/admin/<id>/settings`; values in `module_settings`, looked up market → brand → default                                 |

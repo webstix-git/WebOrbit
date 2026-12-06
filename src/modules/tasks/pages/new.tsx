@@ -95,13 +95,7 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
         onSave={() => void save()}
       />
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
-          <div className="p-5">
-            <TaskDetailsFields value={value} onChange={setValue} lookups={lookups} />
-          </div>
-        </Card>
-
+        {/* Left: time (as in the approved prototype). Right: the task itself. */}
         <div className="space-y-6">
           <Card>
             <CardHeader title="Time & schedule" icon={<CalendarClock className="size-4" />} />
@@ -172,6 +166,12 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
             </Card>
           )}
         </div>
+        <Card>
+          <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
+          <div className="p-5">
+            <TaskDetailsFields value={value} onChange={setValue} lookups={lookups} />
+          </div>
+        </Card>
       </div>
     </div>
   );

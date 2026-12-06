@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Home, Menu, Settings, X } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { ArrowLeft, Home, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
 import { modules, getModule } from "@/platform/modules/registry";
-import { launcherTiles } from "@/platform/modules/visible";
-import { can } from "@/platform/permissions/can";
+import { activeNavPath, appNav, launcherTiles } from "@/platform/modules/visible";
 import { UserMenu } from "./user-menu";
 
 const link = ({ isActive }: { isActive: boolean }) =>
@@ -23,43 +22,53 @@ export function AdminShell() {
   const current = getModule(pathname.split("/")[2] ?? "");
   const tiles = launcherTiles(modules, me, "admin");
 
+  const items = current && current.id !== "home" && tiles.some((t) => t.id === current.id) ? appNav(current, me) : null;
+  const active = items ? activeNavPath(items, pathname.split("/").slice(3).join("/")) : null;
+
+  // Home: one link per app. Inside an app: that app's own links (the nav changes with the app).
   const nav = (
-    <nav className="flex flex-col gap-0.5 p-3" onClick={() => setOpen(false)}>
-      <NavLink to="/admin" end className={link}>
-        <Home />
-        Home
-      </NavLink>
-      {tiles.map((m) => (
-        <div key={m.id}>
-          <NavLink to={`/admin/${m.id}`} end={current?.id === m.id} className={link}>
-            <m.icon />
-            {m.name}
+    <nav className="flex flex-col gap-0.5 p-3" onClick={() => setOpen(false)} aria-label={current?.name ?? "Apps"}>
+      {items && current ? (
+        <>
+          <Link
+            to="/admin"
+            className="mb-2 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink-400 hover:text-white"
+          >
+            <ArrowLeft className="size-3.5" />
+            All apps
+          </Link>
+          <div className="mb-2 flex items-center gap-2.5 px-3 text-sm font-semibold text-white" data-app-title>
+            <span className="grid size-7 place-items-center rounded-md bg-brand-600 [&_svg]:size-4">
+              <current.icon />
+            </span>
+            {current.name}
+          </div>
+          {items.map((i) => (
+            <Link
+              key={i.path}
+              to={i.path ? `/admin/${current.id}/${i.path}` : `/admin/${current.id}`}
+              aria-current={active === i.path ? "page" : undefined}
+              className={link({ isActive: active === i.path })}
+            >
+              <i.icon />
+              {i.label}
+            </Link>
+          ))}
+        </>
+      ) : (
+        <>
+          <NavLink to="/admin" end className={link}>
+            <Home />
+            Home
           </NavLink>
-          {current?.id === m.id && (
-            <div className="ml-6 mt-0.5 flex flex-col gap-0.5 border-l border-white/10 pl-2">
-              {m.areas
-                .admin!.pages.filter(
-                  (p) =>
-                    p.nav &&
-                    p.path !== "" &&
-                    (!p.nav.permission || can(me, p.nav.permission)) &&
-                    (!p.permission || can(me, p.permission)),
-                )
-                .map((p) => (
-                  <NavLink key={p.path} to={`/admin/${m.id}/${p.path}`} className={link}>
-                    {p.nav!.label}
-                  </NavLink>
-                ))}
-              {m.settings && can(me, `${m.id}.manage_settings`) && (
-                <NavLink to={`/admin/${m.id}/settings`} className={link}>
-                  <Settings />
-                  Settings
-                </NavLink>
-              )}
-            </div>
-          )}
-        </div>
-      ))}
+          {tiles.map((m) => (
+            <NavLink key={m.id} to={`/admin/${m.id}`} className={link}>
+              <m.icon />
+              {m.name}
+            </NavLink>
+          ))}
+        </>
+      )}
     </nav>
   );
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { can, scopeOf } from "./permissions/can";
 import { canEnterArea, resolveLanding } from "./auth/landing";
 import { resolveSetting, type SettingRow } from "./settings/resolve";
-import { launcherTiles } from "./modules/visible";
+import { activeNavPath, appNav, launcherTiles } from "./modules/visible";
 import { defineModule } from "./modules/define";
 import type { Me } from "./types";
-import { House } from "lucide-react";
+import { CalendarRange, House } from "lucide-react";
 import { lazy } from "react";
 
 const me = (over: Partial<Me> = {}): Me => ({
@@ -119,5 +119,39 @@ describe("modules", () => {
       "admin",
     );
     expect(tiles.map((t) => t.id)).toEqual(["admin"]);
+  });
+  it("app nav: index first, permission-filtered pages, Settings only for managers", () => {
+    const tasks = defineModule({
+      id: "tasks",
+      name: "Tasks",
+      description: "",
+      icon: House,
+      layer: "internal",
+      sort: 1,
+      permissions: ["view", "manage_settings"],
+      areas: {
+        admin: {
+          permission: "tasks.view",
+          pages: [
+            { path: "plan", component: Page, nav: { label: "Plan", icon: CalendarRange } },
+            { path: "", component: Page, nav: { label: "Tasks" } },
+            { path: "new", component: Page },
+            { path: "lists", component: Page, permission: "tasks.manage_settings", nav: { label: "Lists" } },
+            { path: ":id", component: Page },
+          ],
+        },
+      },
+      settings: { x: { type: "text", label: "x", default: "", scope: "default" } },
+    });
+    const staff = me({ permissions: { "tasks.view": "own" }, modules: ["tasks"] });
+    const boss = me({ permissions: { "tasks.view": "all", "tasks.manage_settings": "all" }, modules: ["tasks"] });
+    expect(appNav(tasks, staff).map((i) => i.label)).toEqual(["Tasks", "Plan"]);
+    expect(appNav(tasks, staff)[0].icon).toBe(House); // falls back to the app icon
+    expect(appNav(tasks, boss).map((i) => i.path)).toEqual(["", "plan", "lists", "settings"]);
+    const items = appNav(tasks, boss);
+    expect(activeNavPath(items, "")).toBe("");
+    expect(activeNavPath(items, "8c1f-uuid")).toBe(""); // a detail page keeps the list highlighted
+    expect(activeNavPath(items, "plan")).toBe("plan");
+    expect(activeNavPath(items, "settings")).toBe("settings");
   });
 });

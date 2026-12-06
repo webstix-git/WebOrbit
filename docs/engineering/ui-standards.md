@@ -15,6 +15,13 @@ implements each one. Use the components; do not hand-build a table, dropdown, to
 | 7   | **Every delete asks for confirmation** (including removing a link or a child item).       | `const confirm = useConfirm(); if (await confirm({ title: "Delete X?", confirmLabel: "Delete X" }))` (`src/components/ui/confirm.tsx`).                                                                  |
 | 8   | Messages show as a **toast at the top** that **hides after 6 seconds** (hover pauses it). | `const toast = useToast(); toast.success("Saved.") / toast.error(message)` (`src/components/ui/toast.tsx`). `ErrorNote` is only for a page that cannot load.                                             |
 
+## Left nav
+
+The left nav on Home lists the apps only. Opening an app switches the nav to **that app's own links** ("← All apps",
+the app name, then its pages and Settings), built from the manifest's `pages[].nav` by `appNav()`
+(`src/platform/modules/visible.ts`). Give every nav page a `nav.label` and a `nav.icon`; the index page's label is its
+first link (e.g. "Tasks", "All clients"). Detail and New pages keep the index link highlighted.
+
 ## Page shapes
 
 ```
