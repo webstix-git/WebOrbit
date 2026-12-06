@@ -13,6 +13,8 @@ same pull request, and add a decision record if it is a big one.
 | [brands.md](brands.md) | Anything shown to users that differs between WebStix and Midwest |
 | [deploy.md](deploy.md) | Environments, Supabase, Vercel, first Super Admin |
 | [p0-foundation.md](p0-foundation.md) | What P0 delivered and what is still open |
+| [../migration/lovable-inventory.md](../migration/lovable-inventory.md) | What the old Lovable app holds (counts only), security findings, draft mapping |
+| [../migration/p1-data-model.md](../migration/p1-data-model.md) | Proposed P1 model: clients, contacts, services, domains, vault (awaiting approval) |
 | [decisions/](decisions/) | Why the big choices were made |
 
 Product rules agreed with the business (billing terms etc.): [../product/](../product/).
