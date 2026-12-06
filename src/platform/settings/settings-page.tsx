@@ -144,16 +144,14 @@ function SettingField({
       const value = fromText(draft, def);
       const res = own
         ? await supabase.from("module_settings").update({ value }).eq("id", own.id)
-        : await supabase
-            .from("module_settings")
-            .insert({
-              module_id: module,
-              key: settingKey,
-              scope_type: level.scope_type,
-              brand_id: level.scope_type === "market" ? null : level.brand_id,
-              market_id: level.market_id,
-              value,
-            });
+        : await supabase.from("module_settings").insert({
+            module_id: module,
+            key: settingKey,
+            scope_type: level.scope_type,
+            brand_id: level.scope_type === "market" ? null : level.brand_id,
+            market_id: level.market_id,
+            value,
+          });
       if (res.error) throw new Error(res.error.message);
       onSaved();
     } catch (e) {

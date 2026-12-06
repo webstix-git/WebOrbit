@@ -41,3 +41,11 @@ export function formatDate(
 ) {
   return new Date(iso + "T00:00:00").toLocaleDateString("en-US", opts);
 }
+
+/** Whole days from today (local) to a "YYYY-MM-DD" date; negative when past. */
+export function daysUntil(isoDate: string): number {
+  const today = new Date();
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - start) / 86_400_000);
+}

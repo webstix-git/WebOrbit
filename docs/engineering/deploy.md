@@ -1,10 +1,10 @@
 # Environments and deployment
 
-| Environment | Supabase | Sites |
-| --- | --- | --- |
-| Local | the dev project | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173 |
-| Dev | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
-| Production | `weborbit-prod` (later) | crm.webstix.com, midwestportal.com |
+| Environment | Supabase                          | Sites                                                                                  |
+| ----------- | --------------------------------- | -------------------------------------------------------------------------------------- |
+| Local       | the dev project                   | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173                      |
+| Dev         | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
+| Production  | `weborbit-prod` (later)           | crm.webstix.com, midwestportal.com                                                     |
 
 ## Supabase
 
@@ -23,10 +23,10 @@
 
 ## Vercel: two projects, one repo
 
-| Project | Env vars | Domain |
-| --- | --- | --- |
-| `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com |
-| `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars | midwestportal.com |
+| Project            | Env vars                                                            | Domain            |
+| ------------------ | ------------------------------------------------------------------- | ----------------- |
+| `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com   |
+| `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars                            | midwestportal.com |
 
 Both use `vercel.json` (build `npm run build:site`, output `dist`, SPA rewrite).
 

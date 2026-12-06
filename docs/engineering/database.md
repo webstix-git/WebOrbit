@@ -30,15 +30,15 @@ select app.enable_audit('public.<t>');
 Every table in `public` has RLS enabled and policies for each operation. Policies call the helpers in the
 `app` schema (all `security definer`, `stable`, empty `search_path`):
 
-| Helper | Meaning |
-| --- | --- |
-| `app.has_perm(module, action, brand?, market?)` | The core check: active user, MFA ok, can see the brand, module on for their site, holds the permission (market scope limited to their markets). Super Admin passes. |
-| `app.perm_scope(module, action)` | Widest scope held: `all` › `market` › `team` › `own` |
-| `app.is_my_team(profile_id)` | The profile is the user or reports to them |
-| `app.can_see_brand(brand)` | WebStix staff: both; Midwest staff: midwest; clients: their own |
-| `app.my_markets()`, `app.my_role_ids()` | Sets for `in (...)` checks |
-| `app.is_staff()`, `app.is_super_admin()`, `app.my_brand()`, `app.me()` | About the signed-in user |
-| `app.setting(module, key, brand?, market?)` | Setting lookup market → brand → default |
+| Helper                                                                 | Meaning                                                                                                                                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app.has_perm(module, action, brand?, market?)`                        | The core check: active user, MFA ok, can see the brand, module on for their site, holds the permission (market scope limited to their markets). Super Admin passes. |
+| `app.perm_scope(module, action)`                                       | Widest scope held: `all` › `market` › `team` › `own`                                                                                                                |
+| `app.is_my_team(profile_id)`                                           | The profile is the user or reports to them                                                                                                                          |
+| `app.can_see_brand(brand)`                                             | WebStix staff: both; Midwest staff: midwest; clients: their own                                                                                                     |
+| `app.my_markets()`, `app.my_role_ids()`                                | Sets for `in (...)` checks                                                                                                                                          |
+| `app.is_staff()`, `app.is_super_admin()`, `app.my_brand()`, `app.me()` | About the signed-in user                                                                                                                                            |
+| `app.setting(module, key, brand?, market?)`                            | Setting lookup market → brand → default                                                                                                                             |
 
 Patterns:
 
@@ -60,6 +60,23 @@ Policy rules (checked by the Supabase advisors; run them after every migration):
 - Index every foreign key.
 - Avoid policies that query another RLS table directly (it can recurse); use an `app.*` helper instead.
 
+Patterns added in P1 (see `202612060007`–`202612060012`):
+
+- **Child rows copy brand/market from their organization.** A `before insert or update of organization_id, brand_id,
+market_id` trigger calls `app.inherit_org_tags()`; each module adds its own `after update` trigger on
+  `organizations` that re-syncs its table when the organization moves. RLS then uses the same
+  `app.has_perm(module, action, brand_id, market_id)` call on every table.
+- **Soft delete** (`deleted_at`): guard the column with `app.guard_soft_delete('<module>')` (needs the module's
+  `delete` permission); hard `delete` is Super Admin only. The read policy must be
+  `(deleted_at is null or app.has_perm('<module>','delete', brand_id, market_id)) and ...`: Postgres checks an
+  UPDATE's new row against the SELECT policy, so hiding deleted rows from everyone makes "set deleted_at" fail.
+  Screens filter `deleted_at is null` themselves.
+- **Clients see only their organization:** `(app.is_staff() or organization_id = (select app.my_organization()))`.
+  Inserts and updates also require `app.is_staff()`.
+- **Pickers across modules** read a `security_invoker` view owned by the other module (`organization_options`,
+  `contact_options`, `domain_options`), never its table, so RLS still applies and the module keeps its columns
+  private.
+
 Advisors: `curl https://api.supabase.com/v1/projects/<ref>/advisors/security` (and `/performance`) with the access
 token. Security must be empty; performance may only show INFO items.
 
@@ -80,6 +97,8 @@ End with `select '... PASSED'`. `npm run db:test` runs every file against the de
 ## Rules
 
 - Never `select("*")` from the app; list columns.
-- Never disable RLS, never grant to `anon` (the login page needs nothing from the database).
+- Never disable RLS, never grant to `anon` (the login page needs nothing from the database). Supabase's default
+  privileges grant `anon` access to every new table; `202612060010` revokes that platform-wide, so new tables need
+  only `grant ... to authenticated`.
 - Functions that bypass RLS (`security definer`) live in `app`, set `search_path = ''`, and qualify every name.
 - Anything that needs the service role runs in an Edge Function, never in the browser.

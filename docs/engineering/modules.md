@@ -20,17 +20,22 @@ supabase/functions/<id>-<job>/                       optional Edge Functions
 
 ```ts
 export default defineModule({
-  id: "tickets",                 // = folder name = modules.id in the database
+  id: "tickets", // = folder name = modules.id in the database
   name: "Tickets",
   description: "Support tickets for clients",
-  icon: LifeBuoy,                // lucide-react
-  layer: "operational",          // platform | core | operational | internal | reporting
-  sort: 40,                      // launcher order
+  icon: LifeBuoy, // lucide-react
+  layer: "operational", // platform | core | operational | internal | reporting
+  sort: 40, // launcher order
   permissions: ["view", "reply", "assign", "close", "manage_settings"],
   areas: {
-    admin:  { permission: "tickets.view", pages: [ { path: "", component: Inbox, nav: { label: "Inbox" } },
-                                                    { path: ":id", component: Ticket } ] },
-    portal: { permission: "tickets.view", pages: [ { path: "", component: MyTickets } ] },
+    admin: {
+      permission: "tickets.view",
+      pages: [
+        { path: "", component: Inbox, nav: { label: "Inbox" } },
+        { path: ":id", component: Ticket },
+      ],
+    },
+    portal: { permission: "tickets.view", pages: [{ path: "", component: MyTickets }] },
   },
   settings: {
     sla_hours: { type: "number", label: "First reply within (hours)", default: 24, scope: "brand" },
@@ -42,13 +47,13 @@ export default defineModule({
 
 What the platform does with it:
 
-| Field | Platform does |
-| --- | --- |
-| `name`, `icon`, `sort`, `hideTile` | Launcher tile and sidebar entry, for people who hold the area permission |
-| `areas.admin` / `areas.portal` | Mounts pages at `/admin/<id>/<path>` / `/portal/<id>/<path>`, lazy-loaded; checks `permission` (and a page's own `permission`) |
-| `permissions` | Must equal the migration's `app.register_module(...)` list (`npm run check:modules`); they appear in Admin → Roles |
-| `settings` | Builds `/admin/<id>/settings`; values in `module_settings`, looked up market → brand → default |
-| `emails`, `jobs` | Listed in Admin (P3); jobs are scheduled Edge Functions |
+| Field                              | Platform does                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `name`, `icon`, `sort`, `hideTile` | Launcher tile and sidebar entry, for people who hold the area permission                                                       |
+| `areas.admin` / `areas.portal`     | Mounts pages at `/admin/<id>/<path>` / `/portal/<id>/<path>`, lazy-loaded; checks `permission` (and a page's own `permission`) |
+| `permissions`                      | Must equal the migration's `app.register_module(...)` list (`npm run check:modules`); they appear in Admin → Roles             |
+| `settings`                         | Builds `/admin/<id>/settings`; values in `module_settings`, looked up market → brand → default                                 |
+| `emails`, `jobs`                   | Listed in Admin (P3); jobs are scheduled Edge Functions                                                                        |
 
 `defineModule()` refuses a manifest whose area permission is not its own, or that has settings without a
 `manage_settings` permission.
@@ -68,7 +73,7 @@ What the platform does with it:
 ## Rules every module follows
 
 - Owns its tables; never writes another module's tables. Reads another module's data through that module's
-  views or functions (e.g. a `clients_public` view), and reacts to changes through events (P3).
+  views or functions (e.g. the `organization_options` view), and reacts to changes through events (P3).
 - Every table: `brand_id`, `market_id` where relevant, `created_at/by`, `updated_at/by`, `app.touch()`,
   `app.enable_audit()`, RLS for select/insert/update/delete via `app.has_perm()` and `app.perm_scope()`.
 - No brand strings, colours or domains in the module: use `brand` from `@/platform/brand/brand`.

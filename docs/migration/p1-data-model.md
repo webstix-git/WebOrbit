@@ -1,6 +1,8 @@
 # P1 Core data: proposed data model
 
-Status: **proposal, updated with the 2026-12-06 answers, waiting for approval.** No migration or module code is written until this is approved.
+Status: **approved and built on dev (2026-12-06)**: migrations `202612060007`–`202612060012`, modules `clients`, `domains`,
+`services`. What was built and what is left: [p1-status.md](p1-status.md). **Prospects are not in P1**: they move to the
+Midwest portal phase (decided 2026-12-06).
 Built on architecture §4 and §7, adjusted to what the old data really holds ([lovable-inventory.md](lovable-inventory.md)).
 
 ## Shape
@@ -8,7 +10,7 @@ Built on architecture §4 and §7, adjusted to what the old data really holds ([
 ```
 brands ─┬─ markets
         │
-organizations (brand, market, stage) ──┬── contacts ──── profiles (portal login, optional)
+organizations (brand, market) ─────────┬── contacts ──── profiles (portal login, optional)
         │                       │
         ├── domains ────────────┴── domain_contacts (role on the domain)
         │      │
@@ -40,27 +42,24 @@ archive until then.
 
 ### organizations
 
-| Column                                   | Type                           | Notes                                                                           |
-| ---------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| name                                     | text not null                  | unique per brand among non-deleted rows (case-insensitive)                      |
-| stage                                    | text not null default `client` | `prospect` \| `client`: a Midwest lead and the client it becomes are one record |
-| converted_at                             | timestamptz                    | when the stage changed to `client`                                              |
-| kind                                     | text not null                  | `direct` \| `partner` (check constraint; a list, not free text)                 |
-| status                                   | text not null default `active` | `active` \| `inactive`                                                          |
-| phone, website                           | text                           |                                                                                 |
-| address_line1, city, region, postal_code | text                           | old `address`, `state`, `zip_code`                                              |
-| country                                  | text not null default `US`     |                                                                                 |
-| social_links                             | jsonb not null default `{}`    |                                                                                 |
-| notes                                    | text                           | staff only                                                                      |
-| brand_id, market_id                      |                                | market required when brand = midwest (check)                                    |
+| Column                                   | Type                           | Notes                                                           |
+| ---------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
+| name                                     | text not null                  | unique per brand among non-deleted rows (case-insensitive)      |
+| kind                                     | text not null                  | `direct` \| `partner` (check constraint; a list, not free text) |
+| status                                   | text not null default `active` | `active` \| `inactive`                                          |
+| phone, website                           | text                           |                                                                 |
+| address_line1, city, region, postal_code | text                           | old `address`, `state`, `zip_code`                              |
+| country                                  | text not null default `US`     |                                                                 |
+| social_links                             | jsonb not null default `{}`    |                                                                 |
+| notes                                    | text                           | staff only                                                      |
+| brand_id, market_id                      |                                | market required when brand = midwest (check)                    |
 
 `profiles.organization_id` (already in the platform) gets its foreign key here: a client login belongs to one
 organization.
 
-**Prospects.** Midwest sales leads (43 today, in the old `prospects` table) are organizations at stage `prospect`,
-with their person as a contact. When one signs, staff convert it: the stage flips to `client`, nothing is copied, and
-its contacts, estimates (Sales app, later) and history stay attached. Lists and reminders for clients filter on
-`stage = 'client'`. New Midwest clients are added here by the Midwest team as they onboard.
+**Prospects** (Midwest sales leads, 43 in the old `prospects` table) are **not part of P1**. They are designed with the
+Midwest portal phase; until then the old rows stay in the legacy archive. New Midwest clients are added in Clients by
+the Midwest team as they onboard.
 
 **Unassigned.** One WebStix organization named "Unassigned" holds the old domains that have no client (247), so they
 can be moved to the right client later. Likewise the 15 organizations whose old brand marks disagree are imported
@@ -145,7 +144,7 @@ Not in P1. When it is built: its own module `vault`, secrets encrypted with Supa
 | Midwest manager | all Midwest                                       | read                             |
 | Client          | **own organization only**; no `notes`             | only the services they have      |
 
-Prospects follow the same rules as clients (same table). Client-hidden fields (`notes`) are kept out with a
+Client-hidden fields (`notes`) are kept out with a
 column-limited view for the portal, not by trusting the UI. Each policy gets a test in `supabase/tests/` (golden
 rule 2).
 
@@ -153,7 +152,7 @@ rule 2).
 
 - A daily `pg_cron` job finds `client_services.next_renewal_on` and `domains.expires_on` inside the reminder window
   (module settings: e.g. 60/30/7 days, per brand) and writes one row per reminder to `renewal_reminders`
-  (unique per item and window, so nothing is sent twice). Prospects are skipped.
+  (unique per item and window, so nothing is sent twice).
 - A staff dashboard lists what is due. Emails are queued and sent once the P3 email service exists.
 
 ## Import (dry run in P1)
@@ -165,17 +164,15 @@ dry runs, a fresh one at switch-over. Same scripts both times.
    dev). **Nothing is dropped:** `legacy` is a permanent, read-only archive (Super Admin only), so data with no new
    home yet (Vault, Sales, chat, `customers`, ...) is kept for later phases. This replaces architecture §15's "deleted
    after sign-off".
-2. Transform SQL in `supabase/import/` writes into the tables above, **keeping old UUIDs** as new ids. Midwest
-   prospects are matched to existing organizations (name, contact email) before new ones are created.
+2. Transform SQL in `supabase/import/` writes into the tables above, **keeping old UUIDs** as new ids. Old
+   prospects are not imported in P1 (they stay in `legacy`).
 3. Exception report: orphans, duplicates, brand conflicts (the 15 flagged `needs_review`), rows rejected by constraints.
 4. Spot-check, fix rules, repeat.
 
-## What approval means
+## Built (2026-12-06)
 
-Approving this model starts:
+1. Migrations + RLS tests for `clients`, `services`, `domains` (`supabase/tests/002_core_data_rls.sql`). Done.
+2. The three modules in `src/modules/`, enabled for both brands on dev. Done.
+3. Next: the import dry run on dev (waits for the fresh Lovable snapshot), then renewal reminders.
 
-1. Migrations + RLS tests for `clients`, `services`, `domains`.
-2. The three modules in `src/modules/`, following [modules.md](../engineering/modules.md).
-3. The import dry run on dev, then renewal reminders.
-
-The Vault and Sales apps come later, each with its own plan.
+The Vault, Sales and Midwest prospects come later, each with its own plan.

@@ -8,15 +8,15 @@ SQL tests (database). Formatting: Prettier, 120 columns.
 
 ## Folders
 
-| Folder | Holds | Rule |
-| --- | --- | --- |
-| `src/app/` | Router only | No feature code |
-| `src/platform/` | The platform: auth, brand, module contract, permissions, settings, layout, data hook | Changes here affect every module: keep them small and documented |
-| `src/modules/<id>/` | One feature | `module.ts`, `pages/`, `api.ts` (queries), nothing outside the folder except the registry line |
-| `src/brands/<brand>/` | Brand config | Only `brand.ts` (+ logo in `public/brands/`) |
-| `src/components/ui/` | Shared, brand-neutral UI kit | Used by modules; no data fetching |
-| `src/lib/` | Pure helpers (`cn`, formatting, time zones) | No React state, no Supabase |
-| `supabase/` | Migrations, SQL tests, Edge Functions, dev seed | See database.md |
+| Folder                | Holds                                                                                | Rule                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `src/app/`            | Router only                                                                          | No feature code                                                                                |
+| `src/platform/`       | The platform: auth, brand, module contract, permissions, settings, layout, data hook | Changes here affect every module: keep them small and documented                               |
+| `src/modules/<id>/`   | One feature                                                                          | `module.ts`, `pages/`, `api.ts` (queries), nothing outside the folder except the registry line |
+| `src/brands/<brand>/` | Brand config                                                                         | Only `brand.ts` (+ logo in `public/brands/`)                                                   |
+| `src/components/ui/`  | Shared, brand-neutral UI kit                                                         | Used by modules; no data fetching                                                              |
+| `src/lib/`            | Pure helpers (`cn`, formatting, time zones)                                          | No React state, no Supabase                                                                    |
+| `supabase/`           | Migrations, SQL tests, Edge Functions, dev seed                                      | See database.md                                                                                |
 
 A module never imports from another module. Shared needs go through the platform or through the
 database (views, events).
