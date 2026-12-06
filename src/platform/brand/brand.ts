@@ -12,7 +12,12 @@ export function applyBrand(b: BrandConfig = brand) {
   const root = document.documentElement;
   root.dataset.brand = b.id;
   for (const [shade, hex] of Object.entries(b.colors)) root.style.setProperty(`--color-brand-${shade}`, hex);
+  root.style.setProperty("--color-accent", b.accent);
   document.title = b.productName;
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (icon && b.logo) icon.href = b.logo;
+  const favicon = b.mark ?? b.logo;
+  if (icon && favicon) {
+    icon.href = favicon;
+    icon.type = favicon.endsWith(".svg") ? "image/svg+xml" : "image/png";
+  }
 }

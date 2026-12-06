@@ -3,7 +3,7 @@
 | Environment | Supabase | Sites |
 | --- | --- | --- |
 | Local | the dev project | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173 |
-| Dev | `weborbit-dev` | Vercel preview deployments |
+| Dev | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit.vercel.app (Vercel project webstix-projects/weborbit) + previews |
 | Production | `weborbit-prod` (later) | crm.webstix.com, midwestportal.com |
 
 ## Supabase
@@ -18,7 +18,8 @@
 - Auth settings: email + password on, **sign-ups off** (invite only), Site URL = the site, redirect URLs
   include `/set-password` and `/reset-password` for every site and `http://localhost:5173`.
 - Edge Functions: `npx supabase functions deploy invite-user --remote=<ref> --use-api` (Supabase CLI, same token; no Docker needed).
-- Built-in Supabase email is used in dev. Branded email (Resend/Postmark) arrives in P3.
+- Built-in Supabase email is used in dev. It only delivers to members of the Supabase project team and is
+  rate-limited, so inviting other people needs custom SMTP (Resend/Postmark, P3) or adding them to the team. Branded email (Resend/Postmark) arrives in P3.
 
 ## Vercel: two projects, one repo
 

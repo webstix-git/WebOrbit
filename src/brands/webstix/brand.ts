@@ -8,6 +8,7 @@ const brand: BrandConfig = {
   logo: "/brands/webstix-logo.svg",
   logoOnDark: true,
   supportEmail: "support@mail.webstix.com",
+  accent: "#231f20",
   // WSX red #a51e22 + charcoal #231f20 (index.css has the same values as the default theme)
   colors: {
     50: "#fdf3f3",

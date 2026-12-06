@@ -26,6 +26,9 @@
   --color-ink-800: #2f2a2b;
   --color-ink-900: #231f20;
   --color-ink-950: #171415;
+
+  /* Second brand colour; set per brand by applyBrand() */
+  --color-accent: #231f20;
 }
 
 @layer base {

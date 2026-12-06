@@ -17,7 +17,7 @@ export function AuthLayout({
         <div className="mb-6 flex justify-center">
           <BrandLogo className="h-14 text-2xl" />
         </div>
-        <div className="rounded-xl border border-ink-200/80 bg-white p-6 shadow-sm">
+        <div className="rounded-xl border border-ink-200/80 border-t-4 border-t-accent bg-white p-6 shadow-sm">
           <h1 className="text-lg font-semibold tracking-tight text-ink-900">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-ink-500">{subtitle}</p>}
           <div className="mt-5">{children}</div>
