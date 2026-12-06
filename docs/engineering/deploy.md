@@ -8,13 +8,16 @@
 
 ## Supabase
 
-- The project ref (not secret) is in `supabase/project-ref`. Scripts read `SUPABASE_PROJECT_REF` first.
+- Dev project: **WebOrbit** (`bkfonflnuyfbcndzvctk`, us-east-2), URL `https://bkfonflnuyfbcndzvctk.supabase.co`.
+  The ref (not secret) is in `supabase/project-ref`; scripts read `SUPABASE_PROJECT_REF` first.
+- In Claude cloud sessions the access token is a network secret injected by the proxy: run the scripts with
+  `SUPABASE_ACCESS_TOKEN=proxy-injected` (any placeholder). The npm scripts set `NODE_USE_ENV_PROXY=1`.
 - `scripts/db.mjs` talks to the Supabase Management API over HTTPS with a personal access token
   (`SUPABASE_ACCESS_TOKEN`), so it works from any machine, cloud agent session or CI:
   `npm run db:status | db:push | db:test | db:seed`, `npm run db:sql -- "select 1"`.
 - Auth settings: email + password on, **sign-ups off** (invite only), Site URL = the site, redirect URLs
   include `/set-password` and `/reset-password` for every site and `http://localhost:5173`.
-- Edge Functions: `supabase functions deploy invite-user --project-ref <ref>` (Supabase CLI, uses the same token).
+- Edge Functions: `npx supabase functions deploy invite-user --remote=<ref> --use-api` (Supabase CLI, same token; no Docker needed).
 - Built-in Supabase email is used in dev. Branded email (Resend/Postmark) arrives in P3.
 
 ## Vercel: two projects, one repo

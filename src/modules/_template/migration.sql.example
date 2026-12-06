@@ -28,7 +28,7 @@ create policy template_items_read on public.template_items for select to authent
   using (app.has_perm('template_items', 'view', brand_id, market_id)
          and (app.perm_scope('template_items', 'view') in ('all', 'market')
               or (app.perm_scope('template_items', 'view') = 'team' and app.is_my_team(owner_id))
-              or owner_id = auth.uid()));
+              or owner_id = (select auth.uid())));
 create policy template_items_insert on public.template_items for insert to authenticated
   with check (app.has_perm('template_items', 'create', brand_id, market_id));
 create policy template_items_update on public.template_items for update to authenticated

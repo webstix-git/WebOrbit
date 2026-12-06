@@ -20,7 +20,7 @@ Goal (architecture §17): the platform every module plugs into. Status key: ✅ 
 | Module template | ✅ | `src/modules/_template/` |
 | Brand themes | ✅ WebStix · ⬜ Midwest logo/colours | `src/brands/` |
 | CI | ✅ | `.github/workflows/ci.yml` |
-| Migrations applied to `weborbit-dev`, RLS tests green there | ⏳ project ref + token | `npm run db:push`, `npm run db:test` |
+| Migrations applied to dev (WebOrbit project), RLS tests green there, advisors clean | ✅ | `npm run db:push`, `npm run db:test` |
 | `invite-user` Edge Function deployed | ⏳ | `supabase/functions/invite-user` |
 | Auth settings (invite-only, redirect URLs) | ⏳ | deploy.md |
 | First Super Admin | ⏳ | deploy.md |

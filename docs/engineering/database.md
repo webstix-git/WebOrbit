@@ -52,7 +52,16 @@ using (app.has_perm('tickets','view', brand_id, market_id)
 using (organization_id = (app.me()).organization_id and app.has_perm('tickets','view', brand_id))
 ```
 
-Avoid policies that query another RLS table directly (it can recurse); use an `app.*` helper instead.
+Policy rules (checked by the Supabase advisors; run them after every migration):
+
+- **One policy per operation.** A `select` policy plus separate `insert`/`update`/`delete` policies; never
+  `for all` (it adds a second SELECT policy). `app.policy_write(table, check)` creates the three write policies.
+- Write `(select auth.uid())`, not `auth.uid()`, so it runs once per query, not once per row.
+- Index every foreign key.
+- Avoid policies that query another RLS table directly (it can recurse); use an `app.*` helper instead.
+
+Advisors: `curl https://api.supabase.com/v1/projects/<ref>/advisors/security` (and `/performance`) with the access
+token. Security must be empty; performance may only show INFO items.
 
 ## Tests
 
