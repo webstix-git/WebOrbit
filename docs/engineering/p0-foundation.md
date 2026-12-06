@@ -22,8 +22,8 @@ Goal (architecture §17): the platform every module plugs into. Status key: ✅ 
 | CI | ✅ | `.github/workflows/ci.yml` |
 | Migrations applied to dev (WebOrbit project), RLS tests green there, advisors clean | ✅ | `npm run db:push`, `npm run db:test` |
 | `invite-user` Edge Function deployed (dev) and reachable from the browser | ✅ | `supabase/functions/invite-user` |
-| Auth settings: invite-only, site https://weborbit.vercel.app, redirects for previews + localhost | ✅ | deploy.md |
-| First Super Admin | ⏳ | deploy.md |
+| Auth settings: invite-only, site https://weborbit-nine.vercel.app, redirects for previews + localhost | ✅ | deploy.md |
+| First Super Admin (dev) | ✅ | deploy.md |
 | End-to-end check on dev: login, staff → /admin, client → /portal, client blocked from /admin, Midwest user refused on WebStix site, launcher, users list, audit entry for an admin edit, settings page, staff preview banner | ✅ 15/15 (2026-12-06), both brands | Playwright run against dev; test users removed |
 | Vercel projects for both sites | ⏳ Vercel access | deploy.md |
 | Production project | ⬜ later | — |

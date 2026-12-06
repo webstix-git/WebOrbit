@@ -3,7 +3,7 @@
 | Environment | Supabase | Sites |
 | --- | --- | --- |
 | Local | the dev project | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173 |
-| Dev | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit.vercel.app (Vercel project webstix-projects/weborbit) + previews |
+| Dev | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
 | Production | `weborbit-prod` (later) | crm.webstix.com, midwestportal.com |
 
 ## Supabase
@@ -32,10 +32,10 @@ Both use `vercel.json` (build `npm run build:site`, output `dist`, SPA rewrite).
 
 ## First Super Admin (once per environment)
 
-1. Invite yourself: Supabase dashboard → Authentication → Users → Invite (or ask the agent to do it).
-2. Open the invite email, choose a password on `/set-password`.
-3. Run: `npm run db:sql -- "select app.grant_super_admin('<your email>')"`.
-4. Sign in again: you land on `/admin` with every app. Invite everyone else from Admin → Users.
+1. Create yourself: Supabase dashboard → Authentication → Users → Add user (with a password), or Invite
+   and choose a password on `/set-password` from the email.
+2. Run: `npm run db:sql -- "select app.grant_super_admin('<your email>')"`.
+3. Sign in: you land on `/admin` with every app. Invite everyone else from Admin → Users.
 
 The email is typed at the command line only; it is never written to the repository.
 
