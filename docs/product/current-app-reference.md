@@ -108,4 +108,11 @@ Tasks                                   [View as: teammate ▾]  (admins; read-o
 | View as teammate, bulk actions, CSV, date presets | Team tab, filters                                                 | Bulk actions, CSV export, date-range presets.                                                 |
 | Dashboard tiles and reports                       | Today stats                                                       | Reports are P4 (Weekly Team Report first).                                                    |
 | Late working: header toggle, countdown, prompt    | Late work tab and side panel                                      | Header toggle and countdown; emails in P3.                                                    |
-| Project / deliverable / ticket links              | Client (+ domain, service) or internal project                    | Projects arrive in P3.                                                                        |
+| Project / deliverable / ticket links              | Client (+ domain, service) or internal project                    | Projects arrive in P3: see [projects-scope.md](projects-scope.md).                            |
+
+## 4. Projects (old app)
+
+The old Projects feature (list and kanban by status, a 4-step create wizard, the Classic / Sheet / Threads detail views,
+templates, stage categories, statuses, 7 reports, the portal timeline and the email pipe) is described, with counts, in
+[projects-scope.md](projects-scope.md) §2. In short: 90 projects, 726 deliverables, 1,267 comments (268 from clients);
+the Classic view is used by 88 of 90 projects.
