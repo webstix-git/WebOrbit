@@ -323,6 +323,16 @@ export default function TasksPage() {
       <PageHeader
         title="Tasks"
         description="Plan the day, log time with the timer, and keep billable work on budget."
+        actions={
+          <>
+            <LinkButton variant="outline" to="plan">
+              Plan week
+            </LinkButton>
+            <LinkButton variant="outline" to="board">
+              Board
+            </LinkButton>
+          </>
+        }
         primaryAction={
           <Can perm="tasks.create">
             <LinkButton to="new">

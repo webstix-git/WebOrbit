@@ -1,11 +1,13 @@
 import { lazy } from "react";
-import { CalendarCheck, ListChecks, ListTodo } from "lucide-react";
+import { CalendarCheck, CalendarRange, Columns3, ListChecks, ListTodo } from "lucide-react";
 import { defineModule } from "@/platform/modules/define";
 
 const TasksPage = lazy(() => import("./pages/list"));
 const NewTask = lazy(() => import("./pages/new"));
 const TaskDetail = lazy(() => import("./pages/detail"));
 const TaskLists = lazy(() => import("./pages/lists"));
+const PlanBoard = lazy(() => import("./pages/plan-board"));
+const WorkBoard = lazy(() => import("./pages/work-board"));
 
 /** Tasks & Time (P2, docs/product/tasks-scope.md): tasks, day plans, timer, billable and overrun, late work. */
 export default defineModule({
@@ -21,6 +23,8 @@ export default defineModule({
       permission: "tasks.view",
       pages: [
         { path: "", component: TasksPage, nav: { label: "Tasks", icon: CalendarCheck } },
+        { path: "plan", component: PlanBoard, nav: { label: "Plan", icon: CalendarRange } },
+        { path: "board", component: WorkBoard, nav: { label: "Board", icon: Columns3 } },
         { path: "new", component: NewTask, permission: "tasks.create" },
         {
           path: "lists",

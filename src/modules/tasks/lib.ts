@@ -83,3 +83,58 @@ export function parseDuration(raw: string): number | null {
 export function elapsedMinutes(startedAt: string, now: number = Date.now()): number {
   return Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 60_000));
 }
+
+/** Owner or assignee: the person works on this task. */
+export function worksOn(t: { owner_id: string; task_assignees: { profile_id: string }[] }, personId: string): boolean {
+  return t.owner_id === personId || t.task_assignees.some((a) => a.profile_id === personId);
+}
+
+/**
+ * The tasks on a person's day (Today tab, Work board): anything they have a day log for, plus their tasks
+ * scheduled up to that day and still open, plus their tasks completed that day.
+ */
+export function isOnDay(
+  t: {
+    status: TaskStatus;
+    scheduled_on: string | null;
+    completed_at: string | null;
+    owner_id: string;
+    task_assignees: { profile_id: string }[];
+  },
+  personId: string,
+  day: string,
+  hasLog: boolean,
+): boolean {
+  if (hasLog) return true;
+  if (!worksOn(t, personId)) return false;
+  if (t.status === "completed") return t.completed_at?.slice(0, 10) === day;
+  return !!t.scheduled_on && t.scheduled_on <= day;
+}
+
+/** The days of a week starting on Monday `start` (5 or 7). */
+export function weekDays(start: string, weekend: boolean): string[] {
+  return Array.from({ length: weekend ? 7 : 5 }, (_, i) => addDays(start, i));
+}
+
+/** A day's load against capacity. */
+export function dayLoad(logs: readonly Pick<DayLog, "planned_minutes" | "actual_minutes">[], capacity: number) {
+  const planned = logs.reduce((a, l) => a + l.planned_minutes, 0);
+  const actual = logs.reduce((a, l) => a + l.actual_minutes, 0);
+  return {
+    planned,
+    actual,
+    free: Math.max(capacity - planned, 0),
+    over: Math.max(planned - capacity, 0),
+    pct: capacity > 0 ? Math.min((planned / capacity) * 100, 100) : 0,
+  };
+}
+
+/**
+ * Hours suggested when a task is dropped on a day: what is left of its billable time (else 1h),
+ * no more than the day's free time (unless the day is full), rounded up to 15 minutes, at least 15.
+ */
+export function suggestedPlan(remainingBillable: number, free: number): number {
+  const want = remainingBillable > 0 ? remainingBillable : 60;
+  const m = free > 0 ? Math.min(want, free) : want;
+  return Math.max(15, Math.ceil(m / 15) * 15);
+}

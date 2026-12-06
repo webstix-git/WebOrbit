@@ -10,11 +10,17 @@ interface ToastItem {
   id: number;
   tone: ToastTone;
   message: string;
+  action?: ToastAction;
+}
+/** One button on a toast, e.g. Undo. Clicking it runs `run` and closes the toast. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 export interface Toaster {
-  success: (message: string) => void;
-  error: (message: string) => void;
-  info: (message: string) => void;
+  success: (message: string, action?: ToastAction) => void;
+  error: (message: string, action?: ToastAction) => void;
+  info: (message: string, action?: ToastAction) => void;
 }
 
 const ToastContext = React.createContext<Toaster | null>(null);
@@ -25,8 +31,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const nextId = React.useRef(1);
   const dismiss = React.useCallback((id: number) => setItems((all) => all.filter((t) => t.id !== id)), []);
   const toaster = React.useMemo<Toaster>(() => {
-    const push = (tone: ToastTone) => (message: string) =>
-      setItems((all) => [...all.slice(-3), { id: nextId.current++, tone, message }]);
+    const push = (tone: ToastTone) => (message: string, action?: ToastAction) =>
+      setItems((all) => [...all.slice(-3), { id: nextId.current++, tone, message, action }]);
     return { success: push("success"), error: push("error"), info: push("info") };
   }, []);
   return (
@@ -68,6 +74,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", cls)} />
       <span className="flex-1">{item.message}</span>
+      {item.action && (
+        <button
+          type="button"
+          className="rounded px-1.5 text-sm font-semibold text-white underline underline-offset-2 hover:text-ink-200"
+          onClick={() => {
+            item.action!.run();
+            onDismiss(item.id);
+          }}
+        >
+          {item.action.label}
+        </button>
+      )}
       <button
         type="button"
         aria-label="Dismiss"

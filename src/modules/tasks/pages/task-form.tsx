@@ -82,18 +82,10 @@ export function taskProblem(v: TaskInput): string | null {
 const opts = (rows: { id: string; name: string; is_active?: boolean }[], keep?: string | null): ComboOption[] =>
   rows.filter((r) => r.is_active !== false || r.id === keep).map((r) => ({ value: r.id, label: r.name }));
 
-export function TaskFields({
-  value,
-  onChange,
-  lookups,
-  children,
-}: {
-  value: TaskInput;
-  onChange: (v: TaskInput) => void;
-  lookups: Lookups;
-  /** Extra fields (e.g. billable on the New page for managers). */
-  children?: React.ReactNode;
-}) {
+type FieldProps = { value: TaskInput; onChange: (v: TaskInput) => void };
+
+/** Left card: what the task is and who does it (same on New and Edit). */
+export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => onChange({ ...value, [k]: v });
   const people = lookups.people.map((p) => ({ value: p.id, label: p.name }));
   const orgDomains = lookups.domains.filter((d) => d.organization_id === value.organization_id);
@@ -221,22 +213,6 @@ export function TaskFields({
           onChange={(v) => set("assignees", v)}
         />
       </FormField>
-      <FormField label="Scheduled on" htmlFor="tk-scheduled">
-        <Input
-          id="tk-scheduled"
-          type="date"
-          value={value.scheduled_on ?? ""}
-          onChange={(e) => set("scheduled_on", e.target.value || null)}
-        />
-      </FormField>
-      <FormField label="Due date" htmlFor="tk-due">
-        <Input
-          id="tk-due"
-          type="date"
-          value={value.due_on ?? ""}
-          onChange={(e) => set("due_on", e.target.value || null)}
-        />
-      </FormField>
       <FormField label="Status">
         <RadioGroup
           name="tk-status"
@@ -252,6 +228,31 @@ export function TaskFields({
           checked={value.is_priority}
           onChange={(on) => set("is_priority", on)}
           label="Priority task"
+        />
+      </FormField>
+    </div>
+  );
+}
+
+/** Right card: dates and repeats; `children` adds billable (managers, on New). */
+export function TaskTimeFields({ value, onChange, children }: FieldProps & { children?: React.ReactNode }) {
+  const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => onChange({ ...value, [k]: v });
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <FormField label="Scheduled on" htmlFor="tk-scheduled">
+        <Input
+          id="tk-scheduled"
+          type="date"
+          value={value.scheduled_on ?? ""}
+          onChange={(e) => set("scheduled_on", e.target.value || null)}
+        />
+      </FormField>
+      <FormField label="Due date" htmlFor="tk-due">
+        <Input
+          id="tk-due"
+          type="date"
+          value={value.due_on ?? ""}
+          onChange={(e) => set("due_on", e.target.value || null)}
         />
       </FormField>
       <FormField label="Repeats" htmlFor="tk-recur">

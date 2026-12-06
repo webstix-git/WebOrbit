@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CheckCircle2, Pause, Play, RotateCcw, Square, Star, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, ClipboardList, Pause, Play, RotateCcw, Square, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { daysUntil, formatDate, formatShort } from "@/lib/utils";
 import { api, type Activity, type Comment, type Task, type TaskInput, type TaskStatus, type TimeEntry } from "../api";
 import { elapsedMinutes, RECURRENCE, STATUS } from "../lib";
-import { loadLookups, type Lookups, nameMaps, TaskFields, taskProblem } from "./task-form";
+import { loadLookups, type Lookups, nameMaps, TaskDetailsFields, taskProblem, TaskTimeFields } from "./task-form";
 import { TimeLogCard } from "./time-log";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -226,66 +226,91 @@ function TaskRecord({
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <TimeLogCard
-          task={task}
-          logs={logs}
-          people={people}
-          canBill={canBill}
-          canLog={!task.deleted_at}
-          reload={reload}
-        />
-        <Card className="p-5">
-          {edit.editing ? (
-            <TaskFields value={edit.draft!} onChange={edit.setDraft} lookups={lookups} />
-          ) : (
-            <ViewFields
-              items={[
-                { label: "Task name", value: task.name, wide: true },
-                { label: "Task description", value: task.description, wide: true },
-                { label: "Project type", value: task.kind === "client" ? "Client" : "Internal" },
-                task.kind === "client"
-                  ? { label: "Which client?", value: client }
-                  : { label: "Which internal project?", value: names.project.get(task.internal_project_id ?? "") },
-                { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
-                {
-                  label: "Service",
-                  value: names.service.get(task.client_service_id ?? ""),
-                  hidden: !task.client_service_id,
-                },
-                { label: "Type", value: names.type.get(task.type_id ?? "") },
-                { label: "Category", value: names.category.get(task.category_id ?? "") },
-                { label: "Owner", value: <PersonChip name={names.person.get(task.owner_id)} /> },
-                {
-                  label: "Assigned to",
-                  value: assignees.length ? (
-                    <span className="flex flex-col gap-1.5">
-                      {assignees.map((p) => (
-                        <PersonChip key={p} name={names.person.get(p)} />
-                      ))}
-                    </span>
-                  ) : null,
-                },
-                { label: "Scheduled on", value: task.scheduled_on && formatDate(task.scheduled_on) },
-                { label: "Due date", value: task.due_on && <DueText date={task.due_on} done={!!task.completed_at} /> },
-                {
-                  label: "Repeats",
-                  value:
-                    task.recurrence === "none"
-                      ? null
-                      : `${RECURRENCE[task.recurrence]}${task.recurrence_every > 1 ? ` (every ${task.recurrence_every})` : ""}${
-                          task.recurrence_until ? ` until ${formatDate(task.recurrence_until)}` : ""
-                        }`,
-                },
-                {
-                  label: "Completed",
-                  value: task.completed_at && new Date(task.completed_at).toLocaleString(),
-                  hidden: !task.completed_at,
-                },
-                { label: "Created by", value: names.person.get(task.created_by ?? "") },
-              ]}
-            />
-          )}
+        <Card>
+          <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
+          <div className="p-5">
+            {edit.editing ? (
+              <TaskDetailsFields value={edit.draft!} onChange={edit.setDraft} lookups={lookups} />
+            ) : (
+              <ViewFields
+                items={[
+                  { label: "Task name", value: task.name, wide: true },
+                  { label: "Task description", value: task.description, wide: true },
+                  { label: "Project type", value: task.kind === "client" ? "Client" : "Internal" },
+                  task.kind === "client"
+                    ? { label: "Which client?", value: client }
+                    : { label: "Which internal project?", value: names.project.get(task.internal_project_id ?? "") },
+                  { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
+                  {
+                    label: "Service",
+                    value: names.service.get(task.client_service_id ?? ""),
+                    hidden: !task.client_service_id,
+                  },
+                  { label: "Type", value: names.type.get(task.type_id ?? "") },
+                  { label: "Category", value: names.category.get(task.category_id ?? "") },
+                  { label: "Owner", value: <PersonChip name={names.person.get(task.owner_id)} /> },
+                  {
+                    label: "Assigned to",
+                    value: assignees.length ? (
+                      <span className="flex flex-col gap-1.5">
+                        {assignees.map((p) => (
+                          <PersonChip key={p} name={names.person.get(p)} />
+                        ))}
+                      </span>
+                    ) : null,
+                  },
+                  { label: "Status", value: STATUS[task.status].label },
+                  { label: "Priority", value: task.is_priority ? "Priority task" : "Normal" },
+                  { label: "Created by", value: names.person.get(task.created_by ?? "") },
+                  {
+                    label: "Completed",
+                    value: task.completed_at && new Date(task.completed_at).toLocaleString(),
+                    hidden: !task.completed_at,
+                  },
+                ]}
+              />
+            )}
+          </div>
         </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Time & schedule" icon={<CalendarClock className="size-4" />} />
+            <div className="p-5">
+              {edit.editing ? (
+                <TaskTimeFields value={edit.draft!} onChange={edit.setDraft} />
+              ) : (
+                <ViewFields
+                  items={[
+                    { label: "Scheduled on", value: task.scheduled_on && formatDate(task.scheduled_on) },
+                    {
+                      label: "Due date",
+                      value: task.due_on && <DueText date={task.due_on} done={!!task.completed_at} />,
+                    },
+                    {
+                      label: "Repeats",
+                      wide: true,
+                      value:
+                        task.recurrence === "none"
+                          ? "Does not repeat"
+                          : `${RECURRENCE[task.recurrence]}${task.recurrence_every > 1 ? ` (every ${task.recurrence_every})` : ""}${
+                              task.recurrence_until ? ` until ${formatDate(task.recurrence_until)}` : ""
+                            }`,
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </Card>
+          <TimeLogCard
+            task={task}
+            logs={logs}
+            people={people}
+            canBill={canBill}
+            canLog={!task.deleted_at}
+            reload={reload}
+          />
+        </div>
       </div>
 
       <div>

@@ -229,6 +229,26 @@ export const api = {
       .eq("profile_id", profileId)
       .eq("work_date", date)
       .then(unwrap) as Promise<DayLog[]>,
+  /** Day logs of some people between two dates (plan board, team board). */
+  dayLogsRange: (profileIds: string[], from: string, to: string) =>
+    supabase
+      .from("task_day_logs")
+      .select(LOG_COLS)
+      .in("profile_id", profileIds)
+      .gte("work_date", from)
+      .lte("work_date", to)
+      .then(unwrap) as Promise<DayLog[]>,
+  /** Plan board: move a day's plan to another day (actual time stays). */
+  movePlan: (taskId: string, profileId: string, from: string, to: string) =>
+    done(supabase.rpc("tasks_move_plan", { p_task: taskId, p_profile: profileId, p_from: from, p_to: to })),
+  /** Running timers of some people (team board). RLS shows the ones on tasks you can see. */
+  runningTimers: (profileIds: string[]) =>
+    supabase
+      .from("task_time_entries")
+      .select("id, task_id, profile_id, started_at, ended_at, minutes, auto_stopped")
+      .in("profile_id", profileIds)
+      .is("ended_at", null)
+      .then(unwrap) as Promise<TimeEntry[]>,
   /** Plan a day: sets the plan, keeps the actual. */
   planDay: async (taskId: string, profileId: string, date: string, minutes: number) => {
     const existing = (await supabase

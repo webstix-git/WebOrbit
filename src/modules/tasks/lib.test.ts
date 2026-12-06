@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { formatShort } from "@/lib/utils";
-import { addDays, dayVariance, parseDuration, signed, timeTotals, todayIn, weekStart } from "./lib";
+import {
+  addDays,
+  dayLoad,
+  dayVariance,
+  isOnDay,
+  parseDuration,
+  signed,
+  suggestedPlan,
+  timeTotals,
+  todayIn,
+  weekDays,
+  weekStart,
+} from "./lib";
 
 describe("tasks time maths", () => {
   it("matches the Task Details screenshot: billable 2h 30m, logged 3h 5m -> overrun 35m", () => {
@@ -51,5 +63,49 @@ describe("dates", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(weekStart("2026-12-06")).toBe("2026-11-30");
     expect(weekStart("2026-11-30")).toBe("2026-11-30");
+  });
+});
+
+describe("boards", () => {
+  const base = { owner_id: "a", task_assignees: [{ profile_id: "b" }], completed_at: null };
+  it("a person's day", () => {
+    const open = { ...base, status: "not_started" as const, scheduled_on: "2026-12-05" };
+    expect(isOnDay(open, "a", "2026-12-06", false)).toBe(true); // carried over
+    expect(isOnDay(open, "b", "2026-12-06", false)).toBe(true); // assignee
+    expect(isOnDay(open, "c", "2026-12-06", false)).toBe(false);
+    expect(isOnDay(open, "c", "2026-12-06", true)).toBe(true); // has a day log
+    expect(isOnDay({ ...open, scheduled_on: "2026-12-07" }, "a", "2026-12-06", false)).toBe(false); // future
+    const done = {
+      ...base,
+      status: "completed" as const,
+      scheduled_on: "2026-12-01",
+      completed_at: "2026-12-06T10:00:00Z",
+    };
+    expect(isOnDay(done, "a", "2026-12-06", false)).toBe(true);
+    expect(isOnDay(done, "a", "2026-12-07", false)).toBe(false);
+  });
+  it("week days", () => {
+    expect(weekDays("2026-11-30", false)).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+    ]);
+    expect(weekDays("2026-11-30", true)).toHaveLength(7);
+  });
+  it("day load and suggested hours", () => {
+    const load = dayLoad(
+      [
+        { planned_minutes: 300, actual_minutes: 60 },
+        { planned_minutes: 240, actual_minutes: 0 },
+      ],
+      480,
+    );
+    expect(load).toMatchObject({ planned: 540, actual: 60, free: 0, over: 60, pct: 100 });
+    expect(suggestedPlan(0, 480)).toBe(60);
+    expect(suggestedPlan(150, 90)).toBe(90);
+    expect(suggestedPlan(50, 480)).toBe(60);
+    expect(suggestedPlan(150, 0)).toBe(150);
   });
 });
