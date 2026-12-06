@@ -21,10 +21,10 @@ Goal (architecture §17): the platform every module plugs into. Status key: ✅ 
 | Brand themes | ✅ WebStix · ⬜ Midwest logo/colours | `src/brands/` |
 | CI | ✅ | `.github/workflows/ci.yml` |
 | Migrations applied to dev (WebOrbit project), RLS tests green there, advisors clean | ✅ | `npm run db:push`, `npm run db:test` |
-| `invite-user` Edge Function deployed | ⏳ | `supabase/functions/invite-user` |
-| Auth settings (invite-only, redirect URLs) | ⏳ | deploy.md |
+| `invite-user` Edge Function deployed | ⏳ owner confirmation for the deploy | `supabase/functions/invite-user` |
+| Auth settings (invite-only, redirect URLs) | ⏳ dev site URL | deploy.md |
 | First Super Admin | ⏳ | deploy.md |
-| End-to-end check on dev (invite, login, redirect, launcher, audit) | ⏳ | — |
+| End-to-end check on dev: login, staff → /admin, client → /portal, client blocked from /admin, Midwest user refused on WebStix site, launcher, users list, audit entry for an admin edit, settings page, staff preview banner | ✅ 11/11 (2026-12-06) | Playwright run against dev; test users removed |
 | Vercel projects for both sites | ⏳ Vercel access | deploy.md |
 | Production project | ⬜ later | — |
 
