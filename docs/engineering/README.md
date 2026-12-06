@@ -1,0 +1,18 @@
+# Engineering handbook
+
+These documents are the rules. Any agent or developer working on WebOrbit follows them, so the code
+stays the same shape no matter who writes it. When a rule needs to change, change the document in the
+same pull request, and add a decision record if it is a big one.
+
+| Document | Read it when |
+| --- | --- |
+| [conventions.md](conventions.md) | Always: code style, folders, naming, commits |
+| [modules.md](modules.md) | Adding or changing a feature (every feature is a module) |
+| [database.md](database.md) | Writing a migration, a policy or a test |
+| [auth-and-roles.md](auth-and-roles.md) | Anything about login, redirects, roles, permissions |
+| [brands.md](brands.md) | Anything shown to users that differs between WebStix and Midwest |
+| [deploy.md](deploy.md) | Environments, Supabase, Vercel, first Super Admin |
+| [p0-foundation.md](p0-foundation.md) | What P0 delivered and what is still open |
+| [decisions/](decisions/) | Why the big choices were made |
+
+Product rules agreed with the business (billing terms etc.): [../product/](../product/).
