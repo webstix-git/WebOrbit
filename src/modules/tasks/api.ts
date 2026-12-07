@@ -19,6 +19,9 @@ export interface Task {
   domain_id: string | null;
   client_service_id: string | null;
   internal_project_id: string | null;
+  /** Projects app: the project and deliverable this work is for. */
+  project_id: string | null;
+  deliverable_id: string | null;
   owner_id: string;
   status: TaskStatus;
   is_priority: boolean;
@@ -50,6 +53,8 @@ export interface TaskInput {
   domain_id: string | null;
   client_service_id: string | null;
   internal_project_id: string | null;
+  project_id: string | null;
+  deliverable_id: string | null;
   owner_id: string;
   status: TaskStatus;
   is_priority: boolean;
@@ -120,6 +125,19 @@ export interface Option {
   name: string;
   organization_id?: string;
 }
+/** Projects app pickers (project_options / deliverable_options views). */
+export interface ProjectOption {
+  id: string;
+  name: string;
+  organization_id: string | null;
+  type: string;
+}
+export interface DeliverableOption {
+  id: string;
+  name: string;
+  project_id: string;
+  stage: string | null;
+}
 export interface LateSession {
   id: string;
   profile_id: string;
@@ -143,7 +161,7 @@ export interface LateItem {
 
 const TASK_COLS =
   "id, code, legacy_code, name, description, type_id, category_id, kind, organization_id, domain_id, client_service_id, " +
-  "internal_project_id, owner_id, status, is_priority, scheduled_on, due_on, billable_minutes, billable_set_by, " +
+  "internal_project_id, project_id, deliverable_id, owner_id, status, is_priority, scheduled_on, due_on, billable_minutes, billable_set_by, " +
   "billable_set_at, recurrence, recurrence_every, recurrence_until, recurrence_parent_id, tags, completed_at, deleted_at, " +
   "created_at, created_by, task_assignees(profile_id)";
 const LOG_COLS = "id, task_id, profile_id, work_date, planned_minutes, actual_minutes, note";
@@ -165,6 +183,7 @@ function taskRow(input: TaskInput) {
     domain_id: client ? row.domain_id : null,
     client_service_id: client ? row.client_service_id : null,
     internal_project_id: client ? null : row.internal_project_id,
+    deliverable_id: row.project_id ? row.deliverable_id : null,
     recurrence_until: row.recurrence === "none" ? null : row.recurrence_until,
   };
 }
@@ -348,6 +367,19 @@ export const api = {
     supabase.from("organization_options").select("id, name").order("name").then(unwrap) as Promise<Option[]>,
   domains: () =>
     supabase.from("domain_options").select("id, name, organization_id").order("name").then(unwrap) as Promise<Option[]>,
+  /** Open projects (Projects app); empty when that app is off or not shared with you. */
+  projectOptions: () =>
+    supabase
+      .from("project_options")
+      .select("id, name, organization_id, type")
+      .order("name")
+      .then((r) => (r.error ? [] : r.data)) as Promise<ProjectOption[]>,
+  deliverableOptions: () =>
+    supabase
+      .from("deliverable_options")
+      .select("id, name, project_id, stage")
+      .order("name")
+      .then((r) => (r.error ? [] : r.data)) as Promise<DeliverableOption[]>,
   clientServices: () =>
     supabase.from("client_service_options").select("id, name, organization_id").order("name").then(unwrap) as Promise<
       Option[]

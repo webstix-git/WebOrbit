@@ -50,6 +50,8 @@ function toInput(t: Task): TaskInput {
     domain_id: t.domain_id,
     client_service_id: t.client_service_id,
     internal_project_id: t.internal_project_id,
+    project_id: t.project_id,
+    deliverable_id: t.deliverable_id,
     owner_id: t.owner_id,
     status: t.status,
     is_priority: t.is_priority,
@@ -279,6 +281,20 @@ function TaskRecord({
                   task.kind === "client"
                     ? { label: "Which client?", value: client }
                     : { label: "Which internal project?", value: names.project.get(task.internal_project_id ?? "") },
+                  {
+                    label: "Project",
+                    hidden: !task.project_id,
+                    value: (
+                      <Link to={`/admin/projects/${task.project_id}`} className="text-brand-700 hover:underline">
+                        {names.clientProject.get(task.project_id ?? "") ?? "Open project"}
+                      </Link>
+                    ),
+                  },
+                  {
+                    label: "Deliverable",
+                    hidden: !task.deliverable_id,
+                    value: names.deliverable.get(task.deliverable_id ?? "") ?? "—",
+                  },
                   { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
                   {
                     label: "Service",

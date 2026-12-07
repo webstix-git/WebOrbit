@@ -117,6 +117,7 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000e3","aal":"aal1"}';
 do $$ begin
   assert not exists (select 1 from public.projects where name = 'PR Website'), 'FAIL 2d: C does not see it yet';
+  assert not exists (select 1 from public.project_options where name like '% PR Website'), 'FAIL 2d2: nor in the picker';
   begin
     insert into public.tasks (name, kind, organization_id, project_id)
     values ('PR sneaky task', 'client', '00000000-0000-4000-c000-0000000000e1', '00000000-0000-4000-b100-0000000000e1');
@@ -205,6 +206,8 @@ begin
   assert (select count(*) from public.deliverables where project_id = '00000000-0000-4000-b100-0000000000e1') = 5,
     'FAIL 4e: client sees client-visible deliverables only';
   assert not exists (select 1 from public.project_activity), 'FAIL 4f: client sees no activity';
+  assert (select count(*) from public.deliverable_options where project_id = '00000000-0000-4000-b100-0000000000e1') = 5,
+    'FAIL 4f2: picker view follows the same rules';
   assert (select count(*) from public.project_summary()) = 0, 'FAIL 4g: client gets no hours';
   select id into v from public.deliverables where project_id = '00000000-0000-4000-b100-0000000000e1' and name = 'First draft';
   insert into public.deliverable_comments (deliverable_id, body, visibility) values (v, 'Looks good', 'team');
@@ -251,6 +254,15 @@ reset role;
 insert into public.projects (id, name, type, organization_id, created_by)
 values ('00000000-0000-4000-b100-0000000000e3', 'PR Midwest site', 'website_regular', '00000000-0000-4000-c000-0000000000e3',
         '00000000-0000-4000-a000-0000000000e7');
+do $$ begin
+  -- a WebStix template on a Midwest project: stages are matched by name in the Midwest brand
+  assert public.project_apply_template('00000000-0000-4000-b100-0000000000e3',
+           (select id from public.project_templates where brand_id = 'webstix' and name = 'Website (Regular)')) = 8,
+    'FAIL 6f: template applied to a Midwest project';
+  assert not exists (select 1 from public.deliverables d join public.project_stages s on s.id = d.stage_id
+                     where d.project_id = '00000000-0000-4000-b100-0000000000e3' and s.brand_id <> 'midwest'),
+    'FAIL 6g: stages from the Midwest brand';
+end $$;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000e5","aal":"aal1"}';
 do $$ begin

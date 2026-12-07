@@ -4,7 +4,15 @@ import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup } from "@/components/ui/radio-group";
-import { api, type ListItem, type Option, type Person, type TaskInput } from "../api";
+import {
+  api,
+  type DeliverableOption,
+  type ListItem,
+  type Option,
+  type Person,
+  type ProjectOption,
+  type TaskInput,
+} from "../api";
 import { RECURRENCE, STATUS } from "../lib";
 
 /** Everything the task screens look names up in. */
@@ -16,19 +24,25 @@ export interface Lookups {
   types: ListItem[];
   categories: ListItem[];
   projects: ListItem[];
+  /** Projects app: open projects and their deliverables (empty when that app is off). */
+  clientProjects: ProjectOption[];
+  deliverables: DeliverableOption[];
 }
 
 export async function loadLookups(): Promise<Lookups> {
-  const [people, organizations, domains, services, types, categories, projects] = await Promise.all([
-    api.people(),
-    api.organizations(),
-    api.domains(),
-    api.clientServices(),
-    api.list("task_types"),
-    api.list("task_categories"),
-    api.list("internal_projects"),
-  ]);
-  return { people, organizations, domains, services, types, categories, projects };
+  const [people, organizations, domains, services, types, categories, projects, clientProjects, deliverables] =
+    await Promise.all([
+      api.people(),
+      api.organizations(),
+      api.domains(),
+      api.clientServices(),
+      api.list("task_types"),
+      api.list("task_categories"),
+      api.list("internal_projects"),
+      api.projectOptions(),
+      api.deliverableOptions(),
+    ]);
+  return { people, organizations, domains, services, types, categories, projects, clientProjects, deliverables };
 }
 
 /** id -> name maps for lists and labels. */
@@ -44,6 +58,8 @@ export function nameMaps(l: Lookups) {
     type: m(l.types),
     category: m(l.categories),
     project: m(l.projects),
+    clientProject: m(l.clientProjects),
+    deliverable: m(l.deliverables),
   };
 }
 
@@ -57,6 +73,8 @@ export const emptyTask = (me: string, today: string): TaskInput => ({
   domain_id: null,
   client_service_id: null,
   internal_project_id: null,
+  project_id: null,
+  deliverable_id: null,
   owner_id: me,
   status: "not_started",
   is_priority: false,
@@ -137,7 +155,14 @@ export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { l
             options={opts(lookups.organizations)}
             value={value.organization_id ?? ""}
             onChange={(v) =>
-              onChange({ ...value, organization_id: v || null, domain_id: null, client_service_id: null })
+              onChange({
+                ...value,
+                organization_id: v || null,
+                domain_id: null,
+                client_service_id: null,
+                project_id: null,
+                deliverable_id: null,
+              })
             }
           />
         </FormField>
@@ -176,6 +201,7 @@ export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { l
           </FormField>
         </>
       )}
+      <ProjectPickers value={value} onChange={onChange} lookups={lookups} />
       <FormField label="Type" htmlFor="tk-type">
         <Combobox
           id="tk-type"
@@ -289,5 +315,52 @@ export function TaskTimeFields({ value, onChange, children }: FieldProps & { chi
       )}
       {children}
     </div>
+  );
+}
+
+/**
+ * Projects app link: Project, then Deliverable (both optional). Client tasks pick from the client's projects,
+ * internal tasks from internal projects. Hidden when there is nothing to pick.
+ */
+function ProjectPickers({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
+  const projects = lookups.clientProjects.filter((p) =>
+    value.kind === "client"
+      ? !!value.organization_id && p.organization_id === value.organization_id
+      : p.type === "internal",
+  );
+  const deliverables = lookups.deliverables.filter((d) => d.project_id === value.project_id);
+  if (!projects.length && !value.project_id) return null;
+  return (
+    <>
+      <FormField
+        label="Project (optional)"
+        htmlFor="tk-pr-project"
+        hint="Projects app: the time counts on the project."
+      >
+        <Combobox
+          id="tk-pr-project"
+          placeholder="Choose a project"
+          options={projects.map((p) => ({ value: p.id, label: p.name }))}
+          value={value.project_id ?? ""}
+          onChange={(v) => onChange({ ...value, project_id: v || null, deliverable_id: null })}
+        />
+      </FormField>
+      <FormField label="Deliverable (optional)" htmlFor="tk-pr-deliverable">
+        <Combobox
+          id="tk-pr-deliverable"
+          placeholder={
+            !value.project_id
+              ? "Choose the project first"
+              : deliverables.length
+                ? "Choose a deliverable"
+                : "No deliverables"
+          }
+          disabled={!value.project_id || !deliverables.length}
+          options={deliverables.map((d) => ({ value: d.id, label: d.name, hint: d.stage ?? undefined }))}
+          value={value.deliverable_id ?? ""}
+          onChange={(v) => onChange({ ...value, deliverable_id: v || null })}
+        />
+      </FormField>
+    </>
   );
 }

@@ -45,6 +45,14 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
     const project = params.get("project");
     if (client) v.organization_id = client;
     if (project) Object.assign(v, { kind: "internal", internal_project_id: project });
+    // From a deliverable in the Projects app: link the task to it (and its project).
+    const deliverable = lookups.deliverables.find((d) => d.id === params.get("deliverable"));
+    if (deliverable) {
+      v.project_id = deliverable.project_id;
+      v.deliverable_id = deliverable.id;
+      if (!client) v.kind = "internal";
+      v.name = deliverable.name;
+    }
     return v;
   });
   const [billable, setBillable] = useState(0);
