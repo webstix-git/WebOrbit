@@ -51,6 +51,7 @@ export default function PlanBoardPage() {
         api.dayLogsRange([person], start, end),
       ]),
     [person, start],
+    { key: `tasks:plan:${me!.id}:${person}:${start}` },
   );
   const [[tasks, summaries], lookups, settings, logs] = q.data ?? [
     [[] as Task[], [] as TimeSummary[]] as const,

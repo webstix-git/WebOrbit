@@ -28,7 +28,8 @@ import {
 
 /** New task (a page: UI standard 4). Same two cards as the task page: details left, time right. */
 export default function NewTaskPage() {
-  const q = useQuery(loadLookups, []);
+  const { me } = useAuth();
+  const q = useQuery(loadLookups, [], { key: `tasks:lookups:${me!.id}` });
   if (q.loading && !q.data) return <PageSpinner />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <NewTaskForm lookups={q.data} />;

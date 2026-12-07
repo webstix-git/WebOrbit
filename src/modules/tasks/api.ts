@@ -180,40 +180,44 @@ const done = async (q: PromiseLike<Res>) => {
   if (res.error) throw new Error(res.error.message);
 };
 
-/** The API returns at most 1,000 rows per request: read page after page until a short one. */
-const PAGE_ROWS = 1000;
-async function allPages<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
-) {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE_ROWS) {
-    const res = await page(from, from + PAGE_ROWS - 1);
-    if (res.error) throw new Error(res.error.message);
-    const rows = (res.data ?? []) as T[];
-    out.push(...rows);
-    if (rows.length < PAGE_ROWS) return out;
-  }
+/** Everything the task screens look names up in (one call: tasks_lookups). */
+export interface Lookups {
+  people: Person[];
+  organizations: Option[];
+  domains: Option[];
+  services: Option[];
+  /** Old activity list (General, Bug fix…): no longer on the form, kept for existing tasks and the list filter. */
+  types: ListItem[];
+  /** Task types (stored as task_categories): Project, Ticket, SEO, Maintenance… with the module each links to. */
+  categories: TaskTypeItem[];
+  projects: ListItem[];
+  /** Projects app: open projects and their deliverables (empty when that app is off). */
+  clientProjects: ProjectOption[];
+  deliverables: DeliverableOption[];
+  settings: SettingRow[];
+}
+
+/** Lookups change rarely: kept for a minute per signed-in user, so moving between screens does not re-load them. */
+const LOOKUPS_TTL_MS = 60_000;
+let lookupsCache: { user: string; at: number; value: Promise<Lookups> } | null = null;
+async function loadLookupsCached(): Promise<Lookups> {
+  const user = (await supabase.auth.getSession()).data.session?.user.id ?? "";
+  if (lookupsCache && lookupsCache.user === user && Date.now() - lookupsCache.at < LOOKUPS_TTL_MS)
+    return lookupsCache.value;
+  const value = supabase.rpc("tasks_lookups").then(unwrap) as Promise<Lookups>;
+  lookupsCache = { user, at: Date.now(), value };
+  value.catch(() => (lookupsCache = null));
+  return value;
+}
+/** After Settings changes a list (task types, internal projects…). */
+export function invalidateLookups() {
+  lookupsCache = null;
 }
 
 /** Completed tasks stay on the lists this many days; older ones are found by search. */
 export const RECENT_DAYS = 30;
 const SUMMARY_CHUNK = 150;
 const SEARCH_LIMIT = 200;
-
-/** Open tasks, and tasks completed (or scheduled) since `since` (ISO date; default the last RECENT_DAYS days). */
-function loadTasks(since?: string) {
-  const from = since ?? new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
-  return allPages<Task>((a, b) =>
-    supabase
-      .from("tasks")
-      .select(TASK_COLS)
-      .is("deleted_at", null)
-      .or(`status.neq.completed,completed_at.gte.${from},scheduled_on.gte.${from}`)
-      .order("scheduled_on", { ascending: false, nullsFirst: false })
-      .order("id")
-      .range(a, b),
-  );
-}
 
 /** Time totals for these tasks (asked in small groups, so every task gets its row). */
 async function loadSummaries(ids: string[]) {
@@ -257,7 +261,8 @@ async function setAssignees(taskId: string, wanted: string[], current: string[])
 }
 
 export const api = {
-  tasks: (since?: string) => loadTasks(since),
+  /** Open tasks and the last RECENT_DAYS days (without time totals). */
+  tasks: (since?: string) => api.tasksWithSummaries(since).then(([tasks]) => tasks),
   /** Any task (also old, completed ones) whose name or code matches; for the search box. */
   searchTasks: (q: string) => {
     const t = searchTerm(q);
@@ -277,11 +282,17 @@ export const api = {
     return row as Task;
   },
   summaries: (ids: string[]) => loadSummaries(ids),
-  /** Tasks with their time totals. */
+  /** Tasks with their time totals, in one call (tasks_overview): open tasks and the last RECENT_DAYS days. */
   tasksWithSummaries: async (since?: string) => {
-    const tasks = await loadTasks(since);
-    return [tasks, await loadSummaries(tasks.map((t) => t.id))] as const;
+    const from = since ?? new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
+    const rows = (await supabase.rpc("tasks_overview", { p_since: from }).then(unwrap)) as (Task & {
+      sum: TimeSummary;
+    })[];
+    const sums = rows.map((r) => r.sum);
+    const tasks = rows.map(({ sum: _s, ...t }) => t as Task);
+    return [tasks, sums] as const;
   },
+  lookups: () => loadLookupsCached(),
   create: async (input: TaskInput, billableMinutes: number) => {
     const { id } = (await supabase
       .from("tasks")
@@ -459,13 +470,8 @@ export const api = {
       Option[]
     >,
 
-  /** Module settings rows for tasks (resolved with resolveSetting). */
-  settings: () =>
-    supabase
-      .from("module_settings")
-      .select("module_id, key, scope_type, brand_id, market_id, value")
-      .eq("module_id", "tasks")
-      .then(unwrap) as Promise<SettingRow[]>,
+  /** Module settings rows for tasks (resolved with resolveSetting); they come with the lookups. */
+  settings: () => loadLookupsCached().then((l) => l.settings),
 
   lateSessions: () =>
     supabase

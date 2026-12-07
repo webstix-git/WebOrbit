@@ -28,31 +28,16 @@ import { useToast } from "@/components/ui/toast";
 import { daysUntil, formatDate, formatShort } from "@/lib/utils";
 import { api, type Activity, type Comment, type Task, type TaskInput, type TaskStatus, type TimeEntry } from "../api";
 import { elapsedMinutes, RECURRENCE, STATUS } from "../lib";
-import {
-  loadLookups,
-  type Lookups,
-  nameMaps,
-  TaskDetailsFields,
-  taskProblem,
-  TaskTimeFields,
-  TaskWorkFields,
-} from "./task-form";
+import { type Lookups, nameMaps, TaskDetailsFields, taskProblem, TaskTimeFields, TaskWorkFields } from "./task-form";
 import { TimeLogCard } from "./time-log";
+import { loadTaskPage, taskActivityKey, taskCommentsKey, taskPageKey } from "./task-page-data";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function TaskDetail() {
   const { id = "" } = useParams();
   const { me } = useAuth();
-  const q = useQuery(async () => {
-    const [task, logs, lookups, timer] = await Promise.all([
-      api.task(id),
-      api.dayLogs(id),
-      loadLookups(),
-      api.runningTimer(me!.id),
-    ]);
-    return { task, logs, lookups, timer };
-  }, [id]);
+  const q = useQuery(() => loadTaskPage(id, me!.id), [id], { key: taskPageKey(me!.id, id) });
   if (q.loading && !q.data) return <PageSpinner />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <TaskRecord {...q.data} reload={q.reload} />;
@@ -464,7 +449,7 @@ function Comments({ taskId, names }: { taskId: string; names: Map<string, string
   const { me } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  const q = useQuery(() => api.comments(taskId), [taskId]);
+  const q = useQuery(() => api.comments(taskId), [taskId], { key: taskCommentsKey(me!.id, taskId) });
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -580,7 +565,8 @@ function describe(a: Activity, n: ReturnType<typeof nameMaps>): string {
 }
 
 function ActivityList({ taskId, names }: { taskId: string; names: ReturnType<typeof nameMaps> }) {
-  const q = useQuery(() => api.activity(taskId), [taskId]);
+  const { me } = useAuth();
+  const q = useQuery(() => api.activity(taskId), [taskId], { key: taskActivityKey(me!.id, taskId) });
   return (
     <Card>
       <ul className="divide-y divide-ink-100">

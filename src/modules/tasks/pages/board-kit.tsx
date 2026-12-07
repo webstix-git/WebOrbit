@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/platform/auth/session";
+import { prefetchTask } from "./task-page-data";
 import { GripVertical, Star, Timer } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn, formatDate, formatShort } from "@/lib/utils";
@@ -38,6 +40,7 @@ export function TaskCard({
   compact?: boolean;
   onClick?: () => void;
 }) {
+  const { me } = useAuth();
   const late = dueOn && today && dueOn < today;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -75,6 +78,7 @@ export function TaskCard({
             to={`/admin/tasks/${id}`}
             className={cn("block font-medium text-ink-900 hover:underline", compact ? "truncate" : "line-clamp-2")}
             onPointerDown={(e) => e.stopPropagation()}
+            onMouseEnter={() => me && prefetchTask(me.id, id)}
           >
             {name}
           </Link>

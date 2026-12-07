@@ -83,6 +83,7 @@ function MyBoard() {
     () =>
       Promise.all([api.tasks(), loadLookups(), api.settings(), api.myDayLogs(me!.id, today), api.runningTimer(me!.id)]),
     [today],
+    { key: `tasks:board:${me!.id}:${today}` },
   );
   const [tasks, lookups, settings, logs, timer] = q.data ?? [[], null, [], [] as DayLog[], null as TimeEntry | null];
   const [busy, setBusy] = useState(false);
@@ -247,21 +248,34 @@ function TeamBoard() {
   const all = scopeOf(me, "tasks.view") === "all";
   const [pick, setPick] = useState("");
   const [teamPick, setTeamPick] = useState("");
-  const q = useQuery(async () => {
-    const [tasks, lookups, settings, teams] = await Promise.all([
-      api.tasks(),
-      loadLookups(),
-      api.settings(),
-      api.teams(),
-    ]);
-    const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.in_my_team));
-    const ids = team.map((p) => p.id);
-    const myToday = todayIn(me!.timezone);
-    const [logs, timers] = ids.length
-      ? await Promise.all([api.dayLogsRange(ids, addDays(myToday, -1), addDays(myToday, 1)), api.runningTimers(ids)])
-      : [[], []];
-    return { tasks, lookups, settings, team, logs, timers, teams };
-  }, []);
+  const q = useQuery(
+    async () => {
+      const myToday = todayIn(me!.timezone);
+      // The team's logs and timers start as soon as the people list is there (usually cached), not after the tasks.
+      const lookupsP = loadLookups();
+      const teamP = lookupsP.then(async (lookups) => {
+        const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.in_my_team));
+        const ids = team.map((p) => p.id);
+        const [logs, timers] = ids.length
+          ? await Promise.all([
+              api.dayLogsRange(ids, addDays(myToday, -1), addDays(myToday, 1)),
+              api.runningTimers(ids),
+            ])
+          : [[], []];
+        return { team, logs, timers };
+      });
+      const [tasks, lookups, settings, teams, { team, logs, timers }] = await Promise.all([
+        api.tasks(),
+        lookupsP,
+        api.settings(),
+        api.teams(),
+        teamP,
+      ]);
+      return { tasks, lookups, settings, team, logs, timers, teams };
+    },
+    [],
+    { key: `tasks:team:${me!.id}` },
+  );
   // Live enough: refresh every minute.
   const { reload } = q;
   useEffect(() => {

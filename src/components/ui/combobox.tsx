@@ -195,9 +195,7 @@ export function Combobox(props: ComboboxProps) {
           disabled={disabled}
           autoComplete="off"
           value={open ? query : singleLabel}
-          placeholder={
-            selected.length && props.multiple ? "" : singleLabel || (open ? "Type to search…" : placeholder)
-          }
+          placeholder={selected.length && props.multiple ? "" : singleLabel || (open ? "Type to search…" : placeholder)}
           onFocus={openList}
           onChange={(e) => {
             setQuery(e.target.value);
