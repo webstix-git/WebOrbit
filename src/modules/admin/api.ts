@@ -180,3 +180,14 @@ export async function inviteUser(input: {
   }
   return data as { id: string };
 }
+
+/** Calls the set-user-password Edge Function (Super Admin only; supabase/functions/set-user-password). */
+export async function setUserPassword(profileId: string, password: string) {
+  const { error } = await supabase.functions.invoke("set-user-password", {
+    body: { profile_id: profileId, password },
+  });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? error.message);
+  }
+}
