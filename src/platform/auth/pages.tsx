@@ -17,7 +17,7 @@ const REFUSALS = {
 
 /** "/" : sends each person to the right place (docs/engineering/auth-and-roles.md). */
 export function LandingRedirect() {
-  const { loading, session, me, recovery, signOut } = useAuth();
+  const { loading, session, me, recovery, signOut, refresh } = useAuth();
   if (loading) return <FullPageSpinner />;
   if (recovery) return <Navigate to="/reset-password" replace />;
   const landing = resolveLanding(me, brand.id, Boolean(session));
@@ -33,6 +33,11 @@ export function LandingRedirect() {
         <AuthLayout title="Can't open this site">
           <div className="space-y-4">
             <FormError>{REFUSALS[landing.reason]}</FormError>
+            {landing.reason === "no-profile" && (
+              <Button className="w-full" onClick={() => void refresh()}>
+                Try again
+              </Button>
+            )}
             <Button variant="outline" className="w-full" onClick={() => void signOut()}>
               Sign out
             </Button>
