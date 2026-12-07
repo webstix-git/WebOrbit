@@ -71,17 +71,33 @@ export function reporter() {
   return { report, note: (k, n = 1) => (report[k] = (report[k] ?? 0) + n) };
 }
 
-/** What WebOrbit already has: staff ids, market codes, client names and ids. */
-export async function targetState(write) {
-  const [staffRows, marketRows, orgRows] = await Promise.all([
-    write("select id from public.profiles where kind = 'staff'"),
+/**
+ * What WebOrbit already has: staff ids, market codes, client names and ids.
+ * With `read`, an old staff id whose login already exists in WebOrbit under another id (same e-mail, e.g. an
+ * account made by hand before the import) maps to that WebOrbit person.
+ */
+export async function targetState(write, read) {
+  const [staffRows, marketRows, orgRows, oldStaff] = await Promise.all([
+    write("select id, lower(email) as email from public.profiles where kind = 'staff'"),
     write("select id, code from public.markets where code is not null"),
     write("select id, brand_id, lower(trim(name)) as key from public.organizations where deleted_at is null"),
+    read
+      ? read(`select p.id, lower(trim(p.email)) as email from profiles p
+              where exists (select 1 from user_roles ur join roles r on r.name = ur.role where ur.user_id = p.id and r.is_internal)`)
+      : [],
   ]);
   const staff = new Set(staffRows.map((r) => r.id));
+  const byEmail = new Map(staffRows.filter((r) => r.email).map((r) => [r.email, r.id]));
+  const alias = new Map(
+    oldStaff.filter((o) => !staff.has(o.id) && byEmail.has(o.email)).map((o) => [o.id, byEmail.get(o.email)]),
+  );
+  /** WebOrbit id for an old person id (same id, or the same e-mail); the old id when unknown. */
+  const personId = (id) => (id ? (alias.get(id) ?? id) : null);
   return {
     staff,
-    isStaff: (id) => (id && staff.has(id) ? id : null),
+    alias,
+    personId,
+    isStaff: (id) => (id && staff.has(personId(id)) ? personId(id) : null),
     marketOf: new Map(marketRows.map((r) => [r.code, r.id])),
     takenNames: new Set(orgRows.map((r) => `${r.brand_id}|${r.key}`)),
     existingOrg: new Set(orgRows.map((r) => r.id)),
@@ -248,3 +264,9 @@ where not exists (select 1 from public.contacts c where c.organization_id = x.or
 on conflict (id) do nothing;
 `;
 }
+
+/** The one WebStix "Unassigned" client (decision Q8): holds old rows that have no client, to sort out later. */
+export const UNASSIGNED_SQL = `insert into public.organizations (brand_id, name, kind, needs_review)
+select 'webstix', 'Unassigned', 'direct', true
+where not exists (select 1 from public.organizations where brand_id = 'webstix' and lower(name) = 'unassigned' and deleted_at is null);`;
+export const UNASSIGNED_ID = `(select id from public.organizations where brand_id = 'webstix' and lower(name) = 'unassigned' and deleted_at is null limit 1)`;

@@ -71,8 +71,8 @@ async function main() {
   ]);
 
   // --- What WebOrbit already has ----------------------------------------------------------------------------------
-  const state = await targetState(write);
-  const { staff, isStaff } = state;
+  const state = await targetState(write, read);
+  const { isStaff, personId } = state;
   const existingContacts = await write(
     `select id, organization_id from public.contacts where deleted_at is null and organization_id in (${inList(orgIds)})`,
   );
@@ -109,6 +109,9 @@ async function main() {
       status_name: p.status_name ?? null,
       closed: p.status_type === "closed",
       sales_rep_id: isStaff(p.sales_rep_id),
+      old_sales_rep: personId(p.sales_rep_id),
+      old_next_owner: personId(p.next_step_owner_id),
+      old_created_by: personId(p.created_by),
       estimate_low_minutes: minutes(p.estimated_hours_low),
       estimate_high_minutes:
         p.estimated_hours_low != null &&
@@ -147,13 +150,13 @@ async function main() {
   for (const m of members) {
     const p = projectById.get(m.project_id);
     if (m.user_id) {
-      if (!staff.has(m.user_id)) {
+      if (!isStaff(m.user_id)) {
         note("staff members skipped (person not in WebOrbit yet)");
         continue;
       }
       addMember(
         m.project_id,
-        m.user_id,
+        isStaff(m.user_id),
         null,
         p.owners.includes(m.user_id),
         m.notify_on_comments ?? true,
@@ -170,13 +173,13 @@ async function main() {
   }
   for (const p of newProjects)
     for (const o of p.owners)
-      if (staff.has(o)) addMember(p.id, o, null, true, true, p.created_at);
+      if (isStaff(o)) addMember(p.id, isStaff(o), null, true, true, p.created_at);
       else note("project owners skipped (person not in WebOrbit yet)");
 
   // --- Deliverables (old project tasks) --------------------------------------------------------------------------
   const newDeliverables = deliverables.map((d) => {
     const status = DELIVERABLE_STATUS[(d.status_name ?? "").toLowerCase()] ?? "not_started";
-    if (d.assigned_to && !staff.has(d.assigned_to)) note("deliverable assignees dropped (person not in WebOrbit yet)");
+    if (d.assigned_to && !isStaff(d.assigned_to)) note("deliverable assignees dropped (person not in WebOrbit yet)");
     return {
       id: d.id,
       project_id: d.project_id,
@@ -185,7 +188,7 @@ async function main() {
       description: htmlToText(d.description) || null,
       status,
       assignee_id: isStaff(d.assigned_to),
-      old_assignee: d.assigned_to,
+      old_assignee: personId(d.assigned_to),
       due_on: d.estimated_finish_date,
       estimate_minutes: d.estimated_hours == null ? null : Math.max(0, Math.round(Number(d.estimated_hours) * 60)),
       visibility: d.visibility === "public" && !d.is_internal ? "client" : "team",
@@ -224,7 +227,7 @@ async function main() {
       deliverable_id: c.task_id,
       author_id: author,
       legacy_author: author ? null : authorName(c),
-      old_author: c.author_id,
+      old_author: personId(c.author_id),
       body,
       visibility: deliverableVis.get(c.task_id) ?? "team",
       source: c.is_from_email ? "email" : "app",
@@ -254,7 +257,8 @@ select x.*, case when x.organization_id = 'unassigned'
   then (select id from public.organizations where brand_id = 'webstix' and lower(name) = 'unassigned' and deleted_at is null limit 1)
   else x.organization_id::uuid end as org
 from jsonb_to_recordset(${j(newProjects)}) as x(id uuid, name text, description text, type text, organization_id text,
-  status_name text, sales_rep_id uuid, estimate_low_minutes int, estimate_high_minutes int, target_on date,
+  status_name text, sales_rep_id uuid, old_sales_rep uuid, old_next_owner uuid, old_created_by uuid,
+  estimate_low_minutes int, estimate_high_minutes int, target_on date,
   next_step_text text, next_step_owner_id uuid, next_step_due_on date, completed_at timestamptz,
   created_at timestamptz, created_by uuid);
 
@@ -312,6 +316,20 @@ select x.id, x.deliverable_id, x.author_id, x.legacy_author, x.body, x.visibilit
 from imp_comments x
 where exists (select 1 from public.deliverables d where d.id = x.deliverable_id)
 on conflict (id) do nothing;
+
+-- Re-runs: people imported since the last run take their place on the projects too.
+update public.projects t set sales_rep_id = x.old_sales_rep
+from imp_projects x
+where t.id = x.id and t.sales_rep_id is null and x.old_sales_rep is not null
+  and exists (select 1 from public.profiles p where p.id = x.old_sales_rep and p.kind = 'staff');
+update public.projects t set next_step_owner_id = x.old_next_owner
+from imp_projects x
+where t.id = x.id and t.next_step_owner_id is null and x.old_next_owner is not null
+  and exists (select 1 from public.profiles p where p.id = x.old_next_owner and p.kind = 'staff');
+update public.projects t set created_by = x.old_created_by
+from imp_projects x
+where t.id = x.id and t.created_by is null and x.old_created_by is not null
+  and exists (select 1 from public.profiles p where p.id = x.old_created_by);
 
 -- Re-runs: people imported since the last run (old ids are kept) take their place on earlier imported rows.
 update public.deliverable_comments c set author_id = x.old_author, legacy_author = null
