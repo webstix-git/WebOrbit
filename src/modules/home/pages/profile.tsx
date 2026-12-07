@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/platform/layout/states";
 import { TIMEZONES } from "@/lib/timezones";
+import { PasswordCard } from "./password-card";
 
 export default function ProfilePage() {
   const me = useMe();
@@ -17,8 +18,6 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState(me.display_name);
   const [timezone, setTimezone] = useState(me.timezone);
   const toast = useToast();
-
-  const [pw, setPw] = useState("");
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -29,15 +28,6 @@ export default function ProfilePage() {
     if (error) return toast.error(error.message);
     await refresh();
     toast.success("Profile saved.");
-  }
-
-  async function changePassword(e: React.FormEvent) {
-    e.preventDefault();
-    if (pw.length < 10) return toast.error("Use at least 10 characters.");
-    const { error } = await supabase.auth.updateUser({ password: pw });
-    if (error) return toast.error(error.message);
-    toast.success("Password changed.");
-    setPw("");
   }
 
   return (
@@ -79,24 +69,7 @@ export default function ProfilePage() {
           <Button type="submit">Save</Button>
         </form>
       </Card>
-      <Card>
-        <CardHeader title="Password" />
-        <form onSubmit={changePassword} className="flex flex-wrap items-end gap-3 p-5">
-          <div className="min-w-56 flex-1 space-y-1.5">
-            <Label htmlFor="pw">New password</Label>
-            <Input
-              id="pw"
-              type="password"
-              autoComplete="new-password"
-              value={pw}
-              onChange={(e) => setPw(e.target.value)}
-            />
-          </div>
-          <Button type="submit" variant="outline">
-            Change password
-          </Button>
-        </form>
-      </Card>
+      <PasswordCard />
     </div>
   );
 }
