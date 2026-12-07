@@ -1,4 +1,5 @@
 import { supabase } from "@/platform/supabase";
+import { searchTerm } from "./lib";
 import { unwrap } from "@/platform/data/use-query";
 import type { SettingRow } from "@/platform/settings/resolve";
 
@@ -179,6 +180,58 @@ const done = async (q: PromiseLike<Res>) => {
   if (res.error) throw new Error(res.error.message);
 };
 
+/** The API returns at most 1,000 rows per request: read page after page until a short one. */
+const PAGE_ROWS = 1000;
+async function allPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE_ROWS) {
+    const res = await page(from, from + PAGE_ROWS - 1);
+    if (res.error) throw new Error(res.error.message);
+    const rows = (res.data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < PAGE_ROWS) return out;
+  }
+}
+
+/** Completed tasks stay on the lists this many days; older ones are found by search. */
+export const RECENT_DAYS = 30;
+const SUMMARY_CHUNK = 150;
+const SEARCH_LIMIT = 200;
+
+/** Open tasks, and tasks completed (or scheduled) since `since` (ISO date; default the last RECENT_DAYS days). */
+function loadTasks(since?: string) {
+  const from = since ?? new Date(Date.now() - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return allPages<Task>((a, b) =>
+    supabase
+      .from("tasks")
+      .select(TASK_COLS)
+      .is("deleted_at", null)
+      .or(`status.neq.completed,completed_at.gte.${from},scheduled_on.gte.${from}`)
+      .order("scheduled_on", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(a, b),
+  );
+}
+
+/** Time totals for these tasks (asked in small groups, so every task gets its row). */
+async function loadSummaries(ids: string[]) {
+  const groups: string[][] = [];
+  for (let i = 0; i < ids.length; i += SUMMARY_CHUNK) groups.push(ids.slice(i, i + SUMMARY_CHUNK));
+  const parts = await Promise.all(
+    groups.map(
+      (g) =>
+        supabase
+          .from("task_time_summary")
+          .select("task_id, billable_minutes, planned_minutes, total_minutes, within_billable_minutes, overrun_minutes")
+          .in("task_id", g)
+          .then(unwrap) as Promise<TimeSummary[]>,
+    ),
+  );
+  return parts.flat();
+}
+
 function taskRow(input: TaskInput) {
   const { assignees: _a, ...row } = input;
   const client = row.kind === "client";
@@ -204,24 +257,31 @@ async function setAssignees(taskId: string, wanted: string[], current: string[])
 }
 
 export const api = {
-  tasks: () =>
-    supabase
+  tasks: (since?: string) => loadTasks(since),
+  /** Any task (also old, completed ones) whose name or code matches; for the search box. */
+  searchTasks: (q: string) => {
+    const t = searchTerm(q);
+    if (t.length < 3) return Promise.resolve([] as Task[]);
+    return supabase
       .from("tasks")
       .select(TASK_COLS)
       .is("deleted_at", null)
+      .or(`name.ilike.*${t}*,code.ilike.*${t}*,legacy_code.ilike.*${t}*`)
       .order("scheduled_on", { ascending: false, nullsFirst: false })
-      .limit(5000)
-      .then(unwrap) as unknown as Promise<Task[]>,
+      .limit(SEARCH_LIMIT)
+      .then(unwrap) as unknown as Promise<Task[]>;
+  },
   task: async (id: string) => {
     const row = (await supabase.from("tasks").select(TASK_COLS).eq("id", id).maybeSingle().then(unwrap)) as unknown;
     if (!row) throw new Error("This task does not exist, or it is not shared with you.");
     return row as Task;
   },
-  summaries: () =>
-    supabase
-      .from("task_time_summary")
-      .select("task_id, billable_minutes, planned_minutes, total_minutes, within_billable_minutes, overrun_minutes")
-      .then(unwrap) as Promise<TimeSummary[]>,
+  summaries: (ids: string[]) => loadSummaries(ids),
+  /** Tasks with their time totals. */
+  tasksWithSummaries: async (since?: string) => {
+    const tasks = await loadTasks(since);
+    return [tasks, await loadSummaries(tasks.map((t) => t.id))] as const;
+  },
   create: async (input: TaskInput, billableMinutes: number) => {
     const { id } = (await supabase
       .from("tasks")

@@ -6,6 +6,7 @@ import {
   dayVariance,
   isOnDay,
   parseDuration,
+  searchTerm,
   signed,
   suggestedPlan,
   timeTotals,
@@ -127,5 +128,13 @@ describe("task form helpers", () => {
     expect(typeLinks(types, "m")).toBeNull();
     expect(typeLinks(types, null)).toBeNull();
     expect(typeLinks(types, "gone")).toBeNull();
+  });
+});
+
+describe("searchTerm (server search of older tasks)", () => {
+  it("removes what would break the or=() filter and keeps domains and codes", () => {
+    expect(searchTerm("  acme.com, (logo)  ")).toBe("acme.com logo");
+    expect(searchTerm('WO-123 "x*%')).toBe("WO-123 x");
+    expect(searchTerm("a\\b:c")).toBe("a b c");
   });
 });

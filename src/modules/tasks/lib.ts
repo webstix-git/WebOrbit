@@ -154,3 +154,10 @@ export function typeLinks<L extends string>(
 ): L | null {
   return (typeId && types.find((t) => t.id === typeId)?.links_to) || null;
 }
+
+/** Text that is safe inside a PostgREST or=() filter (commas, brackets and wildcards removed). */
+export const searchTerm = (q: string) =>
+  q
+    .replace(/[,()*%:"'\\]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");

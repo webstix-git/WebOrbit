@@ -1,9 +1,10 @@
-# Projects and clients import (old app → WebOrbit)
+# Projects, clients and Day Planner import (old app → WebOrbit)
 
 Scripts: [`scripts/import-projects.mjs`](../../scripts/import-projects.mjs),
 [`scripts/import-clients.mjs`](../../scripts/import-clients.mjs) (every organization and its contacts),
 [`scripts/import-domains.mjs`](../../scripts/import-domains.mjs) (domains, domain contacts, service catalog, client
-services), [`scripts/import-staff.mjs`](../../scripts/import-staff.mjs) (staff logins, roles, markets); shared rules in
+services), [`scripts/import-staff.mjs`](../../scripts/import-staff.mjs) (staff logins, roles, markets),
+[`scripts/import-tasks.mjs`](../../scripts/import-tasks.mjs) (Day Planner → Tasks & Time); shared rules in
 [`scripts/lib/import-common.mjs`](../../scripts/lib/import-common.mjs). Source: a snapshot of the old app
 (`portal-webstix-dev-new`, refreshed by the team 2026-12-07), read with SELECTs only. Target: the WebOrbit project in
 `supabase/project-ref`.
@@ -15,12 +16,13 @@ node scripts/import-projects.mjs --source <snapshot ref> --all --apply   # every
 node scripts/import-clients.mjs --source <snapshot ref> [--apply]        # every client and contact
 node scripts/import-domains.mjs --source <snapshot ref> [--apply]        # domains and services (after clients)
 node scripts/import-staff.mjs --source <snapshot ref> [--apply]          # staff not in WebOrbit yet
+node scripts/import-tasks.mjs --source <snapshot ref> [--apply]          # Day Planner (after projects)
 ```
 
-Order at switch-over: clients → domains → staff → projects (`--all`). Every script can be re-run: it adds only
+Order at switch-over: clients → domains → staff → projects (`--all`) → tasks. Every script can be re-run: it adds only
 what is new and, for projects, links rows to people imported since.
 
-Needs `SUPABASE_ACCESS_TOKEN`. One transaction per run; prints counts and a check report (no names, no emails).
+Needs `SUPABASE_ACCESS_TOKEN`. One transaction per run (tasks: one per batch of 400, the API's size limit); prints counts and a check report (no names, no emails).
 
 ## What it brings
 
@@ -52,13 +54,16 @@ Rules:
 | 2026-12-07 | `--all`, dev         | + 39 old projects (31 completed, 8 with no status → Yet to start): 90 projects, 726 deliverables (291 with a stage), 1,267 comments (163 attachments listed), 321 members.      |
 | 2026-12-07 | clients, dev         | All 484 organizations (430 WebStix incl. 4 partners and Unassigned, 55 Midwest; 19 need review) and 354 contacts (9 duplicates merged). Re-run of both: no changes.             |
 
-Check report of the first run: 125 staff memberships, 6 owners and 47 assignees wait for their people (mostly Midwest
-staff and 3 former WebStix staff); 229 comments are shown by author name for now (Midwest staff, clients); 6 internal
-projects lost a client link; 2 client projects went under Unassigned; 1 project had no type (imported as Regular).
 | 2026-12-07 | clients re-run, dev | + 2 contacts for people who are contacts at a second client (old `contact_organizations`); phone and job title kept from 2 merged duplicates: 356 contacts. Organization fields checked against the old app: all equal. |
 | 2026-12-07 | domains, dev | 538 domains (84 under Unassigned, 23 given their contacts' client, 4 names cleaned, 4 `www.` duplicates merged), 305 domain contacts, catalog 6 categories / 9 services (3 duplicate names merged), 201 client services. 81 vendor-tool "domains" left for the Vault app. |
 | 2026-12-07 | staff, dev | 78 staff logins (62 Midwest staff, 5 Midwest managers, 7 Midwest + 3 WebStix deactivated, 1 WebStix employee), 97 market links; old ids kept, no passwords, no e-mails sent. |
 | 2026-12-07 | projects re-run, dev | People linked back: all 497 deliverable assignees, 509 members (106 owners), 40 sales reps; only the 119 client-written comments still show a name. |
+| 2026-12-07 | Day Planner, dev | 12,643 tasks (2,498 internal, 3,041 on a project, 4,156 under Unassigned), 12,644 assignees, 16,455 day logs (17,196 logs + 15,077 day plans merged per task, person and day), 6,196 timer entries, 92,637 history events, 486 late-work sessions. Hours old vs new: logged 14,106 / 14,105 (rounding), billable 11,708 / 11,708, overrun 3,158 / 3,158. Re-run: no changes. |
+
+Check report of the first projects run: 125 staff memberships, 6 owners and 47 assignees wait for their people
+(mostly Midwest staff and 3 former WebStix staff); 229 comments are shown by author name for now (Midwest staff,
+clients); 6 internal projects lost a client link; 2 client projects went under Unassigned; 1 project had no type
+(imported as Regular).
 
 Domains rules: client = the domain's own, else the one client of its contacts, else **Unassigned**; names cleaned like
 the Domains screen (scheme, `www.`, path); domain contacts kept as is even when the contact is at another client (73,
@@ -72,5 +77,26 @@ A login that already exists in WebOrbit under another id (same e-mail) is matche
 Linked to organizations in the old app but not imported (their modules come later): `estimates` 123 (Sales),
 `chat_conversations` 41 (chat), `emergency_clients` 8 / `emergency_incidents` 5, `customers` 7 (archive).
 
-Not yet: client portal logins (74 old client users; contacts are not linked to logins yet), the `legacy` archive
-schema, and the old planner tasks / time (Tasks & Time import).
+Day Planner rules ([tasks-scope.md §7](../product/tasks-scope.md)):
+
+- Same ids; code `WO-<old number>`, old code kept in `legacy_code`; new tasks continue after the highest old number.
+- **Work for:** a task on a project takes the project's client (internal project → internal task); else a task with a
+  domain is a client task for the domain's client; else an internal category (HR, Training, Admin, Internal Projects,
+  Business Development, Billing, General Meeting) makes it internal under that internal project; AI Projects and
+  Project Management (removed from the internal projects list in WebOrbit) go under **Internal Projects**; client work
+  with no client at all (3,940, mostly SEO, Maintenance and Website Care) goes under **Unassigned**
+  to sort out. A domain on another client than the project is dropped (7); extra domains are listed in the
+  description (71).
+- Task type = old category (typo "Business Devlopment" fixed; "Videos" added); the old task type is kept as Activity
+  (old) ("Technical" and "Newsletter" added).
+- Approved hours → billable (shown as "Set in the old planner"); day logs summed per person and day; day plans become
+  the planned minutes of the person who planned them; timer sessions are kept as history (their time is already in
+  the logs); the history keeps its old dates (approved hours changes → billable changes).
+- Recurring tasks: only the first task of a series carries the rule, and only for the 24 series still in use (open
+  task or used in the last 14 days), with the next date moved to today or later so the nightly job does not back-fill.
+  73 stopped series and 11 with a custom interval do not repeat.
+- Not carried: the 16 time adjustments (already in the logs; listed in the history), testing rounds (history only),
+  `visibility`, `add_to_my_work`, chat links.
+
+Not yet: client portal logins (74 old client users; contacts are not linked to logins yet) and the `legacy` archive
+schema.

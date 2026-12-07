@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Play, Plus, Square, Star } from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
 import { scopeOf } from "@/platform/permissions/can";
@@ -14,8 +14,8 @@ import { DataTable, type Column, type FilterDef } from "@/components/ui/data-tab
 import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatDate, formatShort } from "@/lib/utils";
-import { api, type DayLog, type Task, type TimeEntry, type TimeSummary } from "../api";
-import { addDays, elapsedMinutes, STATUS, todayIn, weekStart } from "../lib";
+import { api, RECENT_DAYS, type DayLog, type Task, type TimeEntry, type TimeSummary } from "../api";
+import { addDays, elapsedMinutes, searchTerm, STATUS, todayIn, weekStart } from "../lib";
 import { loadLookups, nameMaps } from "./task-form";
 import { LateWork } from "./late-work";
 
@@ -41,8 +41,7 @@ export default function TasksPage() {
   const q = useQuery(
     () =>
       Promise.all([
-        api.tasks(),
-        api.summaries(),
+        api.tasksWithSummaries(),
         loadLookups(),
         api.myDayLogs(me!.id, today),
         api.runningTimer(me!.id),
@@ -50,9 +49,8 @@ export default function TasksPage() {
       ]),
     [today],
   );
-  const [tasks, summaries, lookups, myLogs, timer, settings] = q.data ?? [
-    [],
-    [],
+  const [[recent, recentSums], lookups, myLogs, timer, settings] = q.data ?? [
+    [[] as Task[], [] as TimeSummary[]] as const,
     null,
     [] as DayLog[],
     null as TimeEntry | null,
@@ -60,7 +58,18 @@ export default function TasksPage() {
   ];
   const [busy, setBusy] = useState(false);
   const n = lookups ? nameMaps(lookups) : null;
-  const sumById = new Map(summaries.map((s) => [s.task_id, s]));
+  // Older tasks are not loaded up front: the search box finds them on the server (name or code).
+  const [params] = useSearchParams();
+  const term = useDebounced(searchTerm(params.get("q") ?? ""), 400);
+  const older = useQuery(async () => {
+    const found = await api.searchTasks(term);
+    const have = new Set(recent.map((t) => t.id));
+    const extra = found.filter((t) => !have.has(t.id));
+    return [extra, await api.summaries(extra.map((t) => t.id))] as const;
+  }, [term, q.data]);
+  const [olderTasks, olderSums] = older.data ?? [[] as Task[], [] as TimeSummary[]];
+  const tasks = olderTasks.length ? [...recent, ...olderTasks] : recent;
+  const sumById = new Map([...recentSums, ...olderSums].map((s) => [s.task_id, s]));
   const logById = new Map(myLogs.map((l) => [l.task_id, l]));
   const team = new Set((lookups?.people ?? []).filter((p) => p.in_my_team).map((p) => p.id));
   const capacity = resolveSetting<number>(settings, "tasks", "daily_capacity_minutes", { brand: "webstix" }, 480);
@@ -390,6 +399,12 @@ export default function TasksPage() {
                 : "No tasks here yet."
             }
           />
+          {!isToday && (
+            <p className="mt-2 text-xs text-ink-500">
+              Shows open tasks and tasks completed in the last {RECENT_DAYS} days. To find an older task, search for its
+              name or code{older.loading && term.length >= 3 ? " (searching…)" : ""}.
+            </p>
+          )}
         </>
       )}
     </div>
@@ -403,4 +418,14 @@ function Stat({ label, value, warn }: { label: string; value: React.ReactNode; w
       <p className={cn("mt-1 truncate text-base font-semibold text-ink-900", warn && "text-brand-700")}>{value}</p>
     </div>
   );
+}
+
+/** The value, once it has stopped changing for `ms`. */
+function useDebounced<T>(value: T, ms: number) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
 }

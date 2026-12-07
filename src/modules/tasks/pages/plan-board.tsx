@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatDate, formatShort } from "@/lib/utils";
-import { api, type DayLog, type Task } from "../api";
+import { api, RECENT_DAYS, type DayLog, type Task, type TimeSummary } from "../api";
 import { addDays, dayLoad, suggestedPlan, todayIn, weekDays, weekStart, worksOn } from "../lib";
 import { DurationInput } from "./duration-input";
 import { loadLookups, nameMaps } from "./task-form";
@@ -33,6 +33,8 @@ export default function PlanBoardPage() {
   const [params, setParams] = useSearchParams();
   const today = todayIn(me!.timezone);
   const start = params.get("week") ?? weekStart(today);
+  // An older week also needs the tasks completed back then (the lists keep only the last RECENT_DAYS days).
+  const recentStart = addDays(today, -RECENT_DAYS);
   const person = params.get("person") ?? me!.id;
   const [weekend, setWeekend] = useState(false);
   const [search, setSearch] = useState("");
@@ -43,15 +45,19 @@ export default function PlanBoardPage() {
   const q = useQuery(
     () =>
       Promise.all([
-        api.tasks(),
-        api.summaries(),
+        api.tasksWithSummaries(start < recentStart ? start : undefined),
         loadLookups(),
         api.settings(),
         api.dayLogsRange([person], start, end),
       ]),
     [person, start],
   );
-  const [tasks, summaries, lookups, settings, logs] = q.data ?? [[], [], null, [], [] as DayLog[]];
+  const [[tasks, summaries], lookups, settings, logs] = q.data ?? [
+    [[] as Task[], [] as TimeSummary[]] as const,
+    null,
+    [],
+    [] as DayLog[],
+  ];
   const n = lookups ? nameMaps(lookups) : null;
   const capacity = resolveSetting<number>(settings, "tasks", "daily_capacity_minutes", { brand: "webstix" }, 480);
   const byId = new Map(tasks.map((t) => [t.id, t]));

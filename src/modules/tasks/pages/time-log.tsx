@@ -325,7 +325,7 @@ function BillableTile({
           <p className="mt-2 text-xl font-semibold">{formatLong(task.billable_minutes)}</p>
           <p className="mt-1 flex items-center gap-1 text-xs text-ink-300">
             <User className="size-3" />
-            {setBy ? `Set by ${setBy}` : "Not set yet"}
+            {setBy ? `Set by ${setBy}` : task.billable_minutes > 0 ? "Set in the old planner" : "Not set yet"}
           </p>
         </>
       ) : (

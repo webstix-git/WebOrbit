@@ -30,13 +30,18 @@ export function connect() {
   if (!token) die("SUPABASE_ACCESS_TOKEN is not set");
   if (source === target) die("source and target are the same project");
 
-  async function run(ref, sql) {
+  /** One query; waits and retries when the Management API rate-limits (429). */
+  async function run(ref, sql, attempt = 0) {
     const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ query: sql }),
     });
     const text = await res.text();
+    if ((res.status === 429 || /too many requests/i.test(text)) && attempt < 8) {
+      await new Promise((r) => setTimeout(r, 2000 * 2 ** Math.min(attempt, 4)));
+      return run(ref, sql, attempt + 1);
+    }
     if (!res.ok) {
       let msg = text;
       try {

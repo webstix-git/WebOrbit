@@ -147,7 +147,10 @@ Check report: tasks per person and week, and total, billable and overrun hours, 
    lists in Settings.
    2b. **Done (2026-12-06).** Same two-card layout for New / view / edit, **Plan board**, **Work board** with Team rows,
    status-driven timer (`tasks_status_timer`), `tasks_move_plan`.
-3. **Import dry run** from the fresh snapshot, with the check report.
+3. **Done (2026-12-07).** **Import** of the Day Planner on dev (`scripts/import-tasks.mjs`; rules, counts and the
+   check report in [projects-import.md](../migration/projects-import.md)): hours match the old app. With 12k+ tasks
+   the lists load open tasks and those completed in the last 30 days (older ones through search), and the read
+   policies were rewritten to work out the user's rights once per query (migration `..._tasks_rls_speed`, test 008).
 4. Later: **Leave** (lowers capacity), **Weekly Team Report** (P4, uses `task_time_summary`), late-work emails (P3).
 
 ## 9. Decisions (2026-12-06)
