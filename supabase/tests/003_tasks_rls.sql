@@ -46,7 +46,8 @@ do $$ begin
   assert (select enabled from public.module_brands where module_id = 'tasks' and brand_id = 'webstix'), 'FAIL 1a: tasks on for WebStix';
   assert not (select enabled from public.module_brands where module_id = 'tasks' and brand_id = 'midwest'), 'FAIL 1b: tasks off for Midwest';
   assert (select count(*) from public.task_categories) >= 17, 'FAIL 1c: categories seeded';
-  assert (select count(*) from public.internal_projects) >= 9, 'FAIL 1d: internal projects seeded';
+  -- Staff may remove internal projects in Settings, so only check the list was seeded at all.
+  assert (select count(*) from public.internal_projects) >= 1, 'FAIL 1d: internal projects seeded';
   assert (app.setting('tasks', 'daily_capacity_minutes', 'webstix'))::int = 480, 'FAIL 1e: capacity setting';
   assert (select count(*) from cron.job where jobname in ('tasks-timer-auto-stop', 'tasks-recur')) = 2, 'FAIL 1f: cron jobs';
 end $$;

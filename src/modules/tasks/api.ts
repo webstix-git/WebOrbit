@@ -113,6 +113,12 @@ export interface ListItem {
   is_active: boolean;
 }
 export type ListTable = "task_types" | "task_categories" | "internal_projects";
+/** What a task type opens on the form: projects shows Project → Deliverable; tickets and seo come later. */
+export type TypeLink = "projects" | "tickets" | "seo";
+/** A task type (stored in task_categories) and the module it links to. */
+export interface TaskTypeItem extends ListItem {
+  links_to: TypeLink | null;
+}
 export interface Person {
   id: string;
   name: string;
@@ -329,6 +335,14 @@ export const api = {
     supabase.from(table).select(LIST_COLS).order("sort_order").order("name").then(unwrap) as Promise<ListItem[]>,
   saveListItem: (table: ListTable, id: string | null, input: Omit<ListItem, "id">) =>
     done(id ? supabase.from(table).update(input).eq("id", id) : supabase.from(table).insert(input)),
+  /** Task types (task_categories) with the module each links to. */
+  taskTypes: () =>
+    supabase
+      .from("task_categories")
+      .select(`${LIST_COLS}, links_to`)
+      .order("sort_order")
+      .order("name")
+      .then(unwrap) as Promise<TaskTypeItem[]>,
   removeListItem: (table: ListTable, id: string) => done(supabase.from(table).delete().eq("id", id)),
 
   /** WebStix staff (anyone can be assigned). Staff-only module, so names are fine. */

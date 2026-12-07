@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface ComboOption {
@@ -18,6 +18,21 @@ export function filterOptions(options: readonly ComboOption[], query: string): C
     const text = `${o.label} ${o.hint ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
+}
+
+/** Tallest the list gets (px); matches the old max-h-64. */
+const LIST_MAX = 256;
+const GAP = 12;
+
+/**
+ * Open the list upward when there isn't room for it below the control and there is more room above.
+ * The list height is capped to the space on its side (never below 160px).
+ */
+export function listPlacement(rect: { top: number; bottom: number }, viewport: number): { up: boolean; max: number } {
+  const below = viewport - rect.bottom - GAP;
+  const above = rect.top - GAP;
+  const up = below < LIST_MAX && above > below;
+  return { up, max: Math.max(160, Math.min(LIST_MAX, up ? above : below)) };
 }
 
 interface BaseProps {
@@ -57,6 +72,8 @@ export function Combobox(props: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
+  /** Where the list opens: below (default) or above when the window has no room below. */
+  const [place, setPlace] = React.useState<{ up: boolean; max: number }>({ up: false, max: LIST_MAX });
   const root = React.useRef<HTMLDivElement>(null);
   const input = React.useRef<HTMLInputElement>(null);
 
@@ -73,8 +90,18 @@ export function Combobox(props: ComboboxProps) {
     const onDown = (e: MouseEvent) => {
       if (!root.current?.contains(e.target as Node)) close();
     };
+    const measure = () => {
+      if (root.current) setPlace(listPlacement(root.current.getBoundingClientRect(), window.innerHeight));
+    };
+    measure();
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
   }, [open, close]);
   function openList() {
     if (disabled) return;
@@ -156,6 +183,7 @@ export function Combobox(props: ComboboxProps) {
               </button>
             </span>
           ))}
+        {open && <Search aria-hidden className="size-3.5 shrink-0 text-ink-400" />}
         <input
           ref={input}
           id={id}
@@ -167,7 +195,9 @@ export function Combobox(props: ComboboxProps) {
           disabled={disabled}
           autoComplete="off"
           value={open ? query : singleLabel}
-          placeholder={selected.length && props.multiple ? "" : singleLabel || placeholder}
+          placeholder={
+            selected.length && props.multiple ? "" : singleLabel || (open ? "Type to search…" : placeholder)
+          }
           onFocus={openList}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -199,7 +229,12 @@ export function Combobox(props: ComboboxProps) {
           id={listId}
           role="listbox"
           aria-multiselectable={props.multiple || undefined}
-          className="absolute z-50 mt-1 max-h-64 w-full min-w-48 overflow-auto rounded-lg border border-ink-200 bg-white py-1 shadow-lg"
+          data-placement={place.up ? "top" : "bottom"}
+          style={{ maxHeight: place.max }}
+          className={cn(
+            "absolute z-50 w-full min-w-48 overflow-auto rounded-lg border border-ink-200 bg-white py-1 shadow-lg",
+            place.up ? "bottom-full mb-1" : "top-full mt-1",
+          )}
         >
           {shown.length === 0 && <li className="px-3 py-2 text-sm text-ink-500">{emptyText}</li>}
           {shown.map((o, i) => {

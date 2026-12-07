@@ -48,8 +48,7 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
   const canBill = usePermission("tasks.set_billable");
   const today = todayIn(me!.timezone);
   const [value, setValue] = useState(() => {
-    const general = lookups.types.find((t) => t.is_active && t.name === "General")?.id ?? null;
-    const v = emptyTask(me!.id, params.get("date") ?? today, general);
+    const v = emptyTask(me!.id, params.get("date") ?? today);
     const client = params.get("client");
     const project = params.get("project");
     if (client) v.organization_id = client;
@@ -59,6 +58,8 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
     if (deliverable) {
       v.project_id = deliverable.project_id;
       v.deliverable_id = deliverable.id;
+      // Task type "Project" is the one that shows the project and deliverable pickers.
+      v.category_id = lookups.categories.find((c) => c.links_to === "projects")?.id ?? null;
       if (!client) v.kind = "internal";
       v.name = deliverable.name;
     }

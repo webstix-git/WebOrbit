@@ -333,10 +333,8 @@ function TaskRecord({
               ) : (
                 <ViewFields
                   items={[
-                    { label: "Type", value: names.type.get(task.type_id ?? "") },
-                    { label: "Category", value: names.category.get(task.category_id ?? "") },
                     {
-                      label: "For",
+                      label: "Work for",
                       wide: true,
                       value:
                         task.kind === "client" ? (
@@ -348,6 +346,13 @@ function TaskRecord({
                           </span>
                         ),
                     },
+                    {
+                      label: "Task type",
+                      value: names.category.get(task.category_id ?? ""),
+                      hidden: task.kind !== "client",
+                    },
+                    // The old activity list (General, Bug fix…): only on tasks that still have one.
+                    { label: "Activity", value: names.type.get(task.type_id ?? ""), hidden: !task.type_id },
                     { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
                     {
                       label: "Service",
@@ -552,7 +557,7 @@ function describe(a: Activity, n: ReturnType<typeof nameMaps>): string {
     case "owner_changed":
       return `gave the task to ${who(to)}`;
     case "category_changed":
-      return `changed category to ${n.category.get(String(to)) ?? "none"}`;
+      return `changed task type to ${n.category.get(String(to)) ?? "none"}`;
     case "assignee_added":
       return `assigned ${who(to)}`;
     case "assignee_removed":

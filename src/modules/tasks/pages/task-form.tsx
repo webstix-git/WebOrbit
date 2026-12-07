@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Pencil, Star } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Input, Textarea } from "@/components/ui/field";
+import { Briefcase, Building2, Pencil, Star } from "lucide-react";
+import { Input, Segmented, Textarea } from "@/components/ui/field";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
@@ -13,9 +12,10 @@ import {
   type Person,
   type ProjectOption,
   type TaskInput,
+  type TaskTypeItem,
 } from "../api";
 import { cn } from "@/lib/utils";
-import { forValue, parseFor, RECURRENCE, STATUS, withPrimary } from "../lib";
+import { RECURRENCE, STATUS, typeLinks, withPrimary } from "../lib";
 
 /** Everything the task screens look names up in. */
 export interface Lookups {
@@ -23,8 +23,10 @@ export interface Lookups {
   organizations: Option[];
   domains: Option[];
   services: Option[];
+  /** Old activity list (General, Bug fix…): no longer on the form, kept for existing tasks and the list filter. */
   types: ListItem[];
-  categories: ListItem[];
+  /** Task types (stored as task_categories): Project, Ticket, SEO, Maintenance… with the module each links to. */
+  categories: TaskTypeItem[];
   projects: ListItem[];
   /** Projects app: open projects and their deliverables (empty when that app is off). */
   clientProjects: ProjectOption[];
@@ -39,7 +41,7 @@ export async function loadLookups(): Promise<Lookups> {
       api.domains(),
       api.clientServices(),
       api.list("task_types"),
-      api.list("task_categories"),
+      api.taskTypes(),
       api.list("internal_projects"),
       api.projectOptions(),
       api.deliverableOptions(),
@@ -65,12 +67,12 @@ export function nameMaps(l: Lookups) {
   };
 }
 
-/** A new task: assigned to me (primary), type "General" when that type exists. */
+/** A new task: a client task assigned to me (primary). `typeId` presets the task type. */
 export const emptyTask = (me: string, today: string, typeId: string | null = null): TaskInput => ({
   name: "",
   description: "",
-  type_id: typeId,
-  category_id: null,
+  type_id: null,
+  category_id: typeId,
   kind: "client",
   organization_id: null,
   domain_id: null,
@@ -92,8 +94,8 @@ export const emptyTask = (me: string, today: string, typeId: string | null = nul
 export function taskProblem(v: TaskInput): string | null {
   if (!v.name.trim()) return "Give the task a name.";
   if (!v.assignees.length || !v.owner_id) return "Choose at least one person.";
-  if (v.kind === "client" ? !v.organization_id : !v.internal_project_id)
-    return "Choose who it is for: a client or an internal project.";
+  if (v.kind === "client" && !v.organization_id) return "Choose a client.";
+  if (v.kind === "internal" && !v.internal_project_id) return "Choose an internal project.";
   if (v.due_on && v.scheduled_on && v.due_on < v.scheduled_on) return "The due date is before the scheduled date.";
   if (v.recurrence !== "none" && (!Number.isInteger(v.recurrence_every) || v.recurrence_every < 1))
     return "Repeat every must be 1 or more.";
@@ -208,87 +210,129 @@ export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { l
   );
 }
 
-/** Card "Work for": type, category, the client or internal project, then domain/service and Project → Deliverable. */
+/**
+ * Card "Work for": Client or Internal first. Internal: the internal project, nothing else.
+ * Client: the client, then the Task type; a type that links to projects (Project) shows Project → Deliverable.
+ * Ticket and SEO link to modules that come later, so they show nothing extra yet.
+ */
 export function TaskWorkFields({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => onChange({ ...value, [k]: v });
+  const client = value.kind === "client";
   const orgDomains = lookups.domains.filter((d) => d.organization_id === value.organization_id);
   const orgServices = lookups.services.filter((s) => s.organization_id === value.organization_id);
-  const forOptions: ComboOption[] = [
-    ...lookups.organizations.map((o) => ({ value: `org:${o.id}`, label: o.name, hint: "Client" })),
-    ...lookups.projects
-      .filter((p) => p.is_active || p.id === value.internal_project_id)
-      .map((p) => ({ value: `int:${p.id}`, label: p.name, hint: "Internal" })),
-  ];
+  const link = typeLinks(lookups.categories, value.category_id);
+  const cleared = {
+    organization_id: null,
+    internal_project_id: null,
+    domain_id: null,
+    client_service_id: null,
+    category_id: null,
+    project_id: null,
+    deliverable_id: null,
+  };
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <FormField label="Type" htmlFor="tk-type">
-        <Combobox
-          id="tk-type"
-          placeholder="Choose a type"
-          options={opts(lookups.types, value.type_id)}
-          value={value.type_id ?? ""}
-          onChange={(v) => set("type_id", v || null)}
+      <div className="sm:col-span-2">
+        <Segmented
+          className="flex h-9 w-full [&>button]:flex-1"
+          value={value.kind}
+          onChange={(k) => k !== value.kind && onChange({ ...value, ...cleared, kind: k })}
+          options={[
+            {
+              value: "client",
+              label: (
+                <>
+                  <Building2 /> Client
+                </>
+              ),
+            },
+            {
+              value: "internal",
+              label: (
+                <>
+                  <Briefcase /> Internal
+                </>
+              ),
+            },
+          ]}
         />
-      </FormField>
-      <FormField label="Category" htmlFor="tk-category">
-        <Combobox
-          id="tk-category"
-          placeholder="Choose a category"
-          options={opts(lookups.categories, value.category_id)}
-          value={value.category_id ?? ""}
-          onChange={(v) => set("category_id", v || null)}
-        />
-      </FormField>
-      <FormField label="For" htmlFor="tk-for" className="sm:col-span-2" hint="A client, or an internal project.">
-        <Combobox
-          id="tk-for"
-          placeholder="Choose a client or internal project"
-          options={forOptions}
-          value={forValue(value)}
-          renderOption={(o) => (
-            <span className="flex w-full items-center justify-between gap-2">
-              <span className="truncate">{o.label}</span>
-              {o.hint === "Internal" && <Badge>Internal</Badge>}
-            </span>
-          )}
-          onChange={(v) =>
-            onChange({
-              ...value,
-              ...parseFor(v),
-              domain_id: null,
-              client_service_id: null,
-              project_id: null,
-              deliverable_id: null,
-            })
-          }
-        />
-      </FormField>
-      {value.kind === "client" && value.organization_id && (orgDomains.length > 0 || orgServices.length > 0) && (
+      </div>
+      {client ? (
         <>
-          <FormField label="Domain (optional)" htmlFor="tk-domain">
+          <FormField label="Client" htmlFor="tk-org" className="sm:col-span-2">
             <Combobox
-              id="tk-domain"
-              placeholder={orgDomains.length ? "Choose a domain" : "No domains for this client"}
-              disabled={!orgDomains.length}
-              options={opts(orgDomains)}
-              value={value.domain_id ?? ""}
-              onChange={(v) => set("domain_id", v || null)}
+              id="tk-org"
+              placeholder="Choose a client"
+              options={lookups.organizations.map((o) => ({ value: o.id, label: o.name }))}
+              value={value.organization_id ?? ""}
+              onChange={(v) =>
+                onChange({
+                  ...value,
+                  organization_id: v || null,
+                  domain_id: null,
+                  client_service_id: null,
+                  project_id: null,
+                  deliverable_id: null,
+                })
+              }
             />
           </FormField>
-          <FormField label="Service (optional)" htmlFor="tk-service">
+          <FormField label="Task type" htmlFor="tk-type" className="sm:col-span-2">
             <Combobox
-              id="tk-service"
-              placeholder={orgServices.length ? "Choose a service" : "No services for this client"}
-              disabled={!orgServices.length}
-              options={opts(orgServices)}
-              value={value.client_service_id ?? ""}
-              onChange={(v) => set("client_service_id", v || null)}
+              id="tk-type"
+              placeholder="Choose a task type"
+              options={opts(lookups.categories, value.category_id)}
+              value={value.category_id ?? ""}
+              onChange={(v) => {
+                const id = v || null;
+                const keep = typeLinks(lookups.categories, id) === "projects";
+                onChange({
+                  ...value,
+                  category_id: id,
+                  project_id: keep ? value.project_id : null,
+                  deliverable_id: keep ? value.deliverable_id : null,
+                });
+              }}
             />
           </FormField>
+          {link === "projects" && <ProjectPickers value={value} onChange={onChange} lookups={lookups} />}
+          {value.organization_id && (orgDomains.length > 0 || orgServices.length > 0) && (
+            <>
+              <FormField label="Domain (optional)" htmlFor="tk-domain">
+                <Combobox
+                  id="tk-domain"
+                  placeholder={orgDomains.length ? "Choose a domain" : "No domains for this client"}
+                  disabled={!orgDomains.length}
+                  options={opts(orgDomains)}
+                  value={value.domain_id ?? ""}
+                  onChange={(v) => set("domain_id", v || null)}
+                />
+              </FormField>
+              <FormField label="Service (optional)" htmlFor="tk-service">
+                <Combobox
+                  id="tk-service"
+                  placeholder={orgServices.length ? "Choose a service" : "No services for this client"}
+                  disabled={!orgServices.length}
+                  options={opts(orgServices)}
+                  value={value.client_service_id ?? ""}
+                  onChange={(v) => set("client_service_id", v || null)}
+                />
+              </FormField>
+            </>
+          )}
         </>
+      ) : (
+        <FormField label="Internal project" htmlFor="tk-project" className="sm:col-span-2">
+          <Combobox
+            id="tk-project"
+            placeholder="Choose an internal project"
+            options={opts(lookups.projects, value.internal_project_id)}
+            value={value.internal_project_id ?? ""}
+            onChange={(v) => set("internal_project_id", v || null)}
+          />
+        </FormField>
       )}
-      <ProjectPickers value={value} onChange={onChange} lookups={lookups} />
     </div>
   );
 }
@@ -351,50 +395,43 @@ export function TaskTimeFields({ value, onChange, children }: FieldProps & { chi
   );
 }
 
-/**
- * Projects app link: Project, then Deliverable (both optional). Client tasks pick from the client's projects,
- * internal tasks from internal projects. Hidden when there is nothing to pick.
- */
+/** Task type "Project": the client's open projects, then the picked project's deliverables. */
 function ProjectPickers({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
-  const projects = lookups.clientProjects.filter((p) =>
-    value.kind === "client"
-      ? !!value.organization_id && p.organization_id === value.organization_id
-      : p.type === "internal",
+  const projects = lookups.clientProjects.filter(
+    (p) => !!value.organization_id && p.organization_id === value.organization_id,
   );
   const deliverables = lookups.deliverables.filter((d) => d.project_id === value.project_id);
-  if (!projects.length && !value.project_id) return null;
   return (
     <>
-      <FormField
-        label="Project (optional)"
-        htmlFor="tk-pr-project"
-        hint="Projects app: the time counts on the project."
-      >
+      <FormField label="Project" htmlFor="tk-pr-project" hint="The time counts on the project.">
         <Combobox
           id="tk-pr-project"
-          placeholder="Choose a project"
+          placeholder={
+            !value.organization_id
+              ? "Choose the client first"
+              : projects.length
+                ? "Choose a project"
+                : "No open projects for this client"
+          }
+          disabled={!projects.length && !value.project_id}
           options={projects.map((p) => ({ value: p.id, label: p.name }))}
           value={value.project_id ?? ""}
           onChange={(v) => onChange({ ...value, project_id: v || null, deliverable_id: null })}
         />
       </FormField>
-      {value.project_id && (
+      {value.project_id ? (
         <FormField label="Deliverable (optional)" htmlFor="tk-pr-deliverable">
           <Combobox
             id="tk-pr-deliverable"
-            placeholder={
-              !value.project_id
-                ? "Choose the project first"
-                : deliverables.length
-                  ? "Choose a deliverable"
-                  : "No deliverables"
-            }
-            disabled={!value.project_id || !deliverables.length}
+            placeholder={deliverables.length ? "Choose a deliverable" : "No deliverables"}
+            disabled={!deliverables.length}
             options={deliverables.map((d) => ({ value: d.id, label: d.name, hint: d.stage ?? undefined }))}
             value={value.deliverable_id ?? ""}
             onChange={(v) => onChange({ ...value, deliverable_id: v || null })}
           />
         </FormField>
+      ) : (
+        <div />
       )}
     </>
   );

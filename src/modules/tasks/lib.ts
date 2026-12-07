@@ -147,21 +147,10 @@ export function withPrimary(assignees: readonly string[], primary: string): { as
   return { assignees: [...assignees], owner_id: assignees.includes(primary) ? primary : (assignees[0] ?? "") };
 }
 
-/** The "For" picker: one value for a client (org:<id>) or an internal project (int:<id>). */
-export function forValue(t: {
-  kind: "client" | "internal";
-  organization_id: string | null;
-  internal_project_id: string | null;
-}): string {
-  if (t.kind === "client") return t.organization_id ? `org:${t.organization_id}` : "";
-  return t.internal_project_id ? `int:${t.internal_project_id}` : "";
-}
-export function parseFor(value: string): {
-  kind: "client" | "internal";
-  organization_id: string | null;
-  internal_project_id: string | null;
-} {
-  if (value.startsWith("int:")) return { kind: "internal", organization_id: null, internal_project_id: value.slice(4) };
-  if (value.startsWith("org:")) return { kind: "client", organization_id: value.slice(4), internal_project_id: null };
-  return { kind: "client", organization_id: null, internal_project_id: null };
+/** The module a task type links to (null when none or no type is picked). */
+export function typeLinks<L extends string>(
+  types: readonly { id: string; links_to: L | null }[],
+  typeId: string | null,
+): L | null {
+  return (typeId && types.find((t) => t.id === typeId)?.links_to) || null;
 }

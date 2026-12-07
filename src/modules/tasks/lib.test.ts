@@ -4,14 +4,13 @@ import {
   addDays,
   dayLoad,
   dayVariance,
-  forValue,
   isOnDay,
   parseDuration,
-  parseFor,
   signed,
   suggestedPlan,
   timeTotals,
   todayIn,
+  typeLinks,
   weekDays,
   weekStart,
   withPrimary,
@@ -119,12 +118,14 @@ describe("task form helpers", () => {
     expect(withPrimary(["c", "a"], "b")).toEqual({ assignees: ["c", "a"], owner_id: "c" });
     expect(withPrimary([], "b").owner_id).toBe("");
   });
-  it("For value round-trips clients and internal projects", () => {
-    const c = { kind: "client" as const, organization_id: "o1", internal_project_id: null };
-    const i = { kind: "internal" as const, organization_id: null, internal_project_id: "p1" };
-    expect(parseFor(forValue(c))).toEqual(c);
-    expect(parseFor(forValue(i))).toEqual(i);
-    expect(forValue({ kind: "client", organization_id: null, internal_project_id: null })).toBe("");
-    expect(parseFor("")).toEqual({ kind: "client", organization_id: null, internal_project_id: null });
+  it("task type link: the module the picked type opens", () => {
+    const types = [
+      { id: "p", links_to: "projects" as const },
+      { id: "m", links_to: null },
+    ];
+    expect(typeLinks(types, "p")).toBe("projects");
+    expect(typeLinks(types, "m")).toBeNull();
+    expect(typeLinks(types, null)).toBeNull();
+    expect(typeLinks(types, "gone")).toBeNull();
   });
 });

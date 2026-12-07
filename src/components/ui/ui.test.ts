@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { filterOptions } from "./combobox";
+import { filterOptions, listPlacement } from "./combobox";
 import { applyTable, paginate, type Column, type FilterDef } from "./data-table";
 import { TOAST_MS } from "./toast";
+
+describe("Combobox listPlacement", () => {
+  it("opens below when there is room", () => expect(listPlacement({ top: 100, bottom: 136 }, 900)).toEqual({ up: false, max: 256 }));
+  it("opens upward near the bottom of the window", () =>
+    expect(listPlacement({ top: 820, bottom: 856 }, 900)).toEqual({ up: true, max: 256 }));
+  it("caps the height to the space on its side", () =>
+    expect(listPlacement({ top: 212, bottom: 248 }, 460)).toEqual({ up: false, max: 200 }));
+  it("never goes below 160px", () => expect(listPlacement({ top: 40, bottom: 76 }, 200).max).toBe(160));
+});
 
 describe("Combobox filterOptions", () => {
   const opts = [

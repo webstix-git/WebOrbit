@@ -12,19 +12,20 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
-import { api, type ListItem, type ListTable } from "../api";
+import { api, type ListItem, type ListTable, type TaskTypeItem, type TypeLink } from "../api";
 
 const LISTS: Record<ListTable, { label: string; one: string }> = {
-  task_types: { label: "Types", one: "type" },
-  task_categories: { label: "Categories", one: "category" },
+  task_categories: { label: "Task types", one: "task type" },
   internal_projects: { label: "Internal projects", one: "internal project" },
+  task_types: { label: "Activity (old)", one: "activity" },
 };
+const LINKS: Record<TypeLink, string> = { projects: "Projects", tickets: "Tickets (later)", seo: "SEO (later)" };
 const KEYS = Object.keys(LISTS) as ListTable[];
 
-/** Task lists (Settings): types, categories, internal projects. Items are small, so they edit in a side panel. */
+/** Task lists (Settings): task types (with the module each links to), internal projects, the old activity list. Items are small, so they edit in a side panel. */
 export default function TaskListsPage() {
   const [table, setTable] = useTabParam(KEYS, "list");
-  const q = useQuery(() => api.list(table), [table]);
+  const q = useQuery<ListItem[]>(() => (table === "task_categories" ? api.taskTypes() : api.list(table)), [table]);
   const [open, setOpen] = useState<ListItem | "new" | null>(null);
   const meta = LISTS[table];
   const columns: Column<ListItem>[] = [
@@ -33,6 +34,15 @@ export default function TaskListsPage() {
       header: "Name",
       sortValue: (i) => i.name,
       render: (i) => <span className="font-medium text-ink-900">{i.name}</span>,
+    },
+    {
+      key: "links",
+      header: "Links to",
+      hidden: table !== "task_categories",
+      render: (i) => {
+        const link = (i as TaskTypeItem).links_to;
+        return link ? <Badge tone="blue">{LINKS[link]}</Badge> : "—";
+      },
     },
     { key: "sort", header: "Order", align: "right", sortValue: (i) => i.sort_order, render: (i) => i.sort_order },
     {
