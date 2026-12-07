@@ -50,6 +50,9 @@ describe("projects lib", () => {
       ["draft", "current"],
       ["launch", "todo"],
     ]);
+    // a later stage that is already finished shows as done
+    const later = timeline([d("info", "not_started"), d("draft", "completed"), d("launch", "not_started")], stages);
+    expect(later.map((s) => s.state)).toEqual(["current", "done", "todo"]);
   });
 
   it("groups by stage in order, loose ones last", () => {

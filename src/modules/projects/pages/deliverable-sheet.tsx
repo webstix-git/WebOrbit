@@ -501,7 +501,7 @@ function Comments({
               onChange={setVisibility}
               options={[
                 { value: "team", label: "Team only" },
-                { value: "client", label: "Client can see" },
+                { value: "client", label: "Client too" },
               ]}
             />
             <Button size="sm" onClick={add} disabled={busy || !body.trim()}>

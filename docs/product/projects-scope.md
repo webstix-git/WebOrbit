@@ -84,7 +84,7 @@ Every table carries `brand_id`, `market_id` (copied from the organization by `ap
 | `project_members`      | project, `profile_id` (staff) **or** `contact_id` (client), `notify_on_comments`                                                                                                                                                                                                                                                                                                           |
 | `project_stages`       | per brand: name, colour, sort, `client_visible`, `on_timeline` (Information gathering, Design, First draft, Feedback, Final revision, Development, SEO, Launch)                                                                                                                                                                                                                            |
 | `project_statuses`     | per brand: name, colour, `is_closed`, `is_default`, sort                                                                                                                                                                                                                                                                                                                                   |
-| `deliverables`         | project, stage, code, name, description, `status` (`not_started`, `in_progress`, `waiting`, `completed`: the old four), `needs_approval`, assignee, `due_on`, `estimate_minutes`, `visibility` (`client`, `team`), sort, `approval` (`none`, `requested`, `approved`, `changes_requested`), `approved_by`, `approved_at`, `legacy_id`                                                                        |
+| `deliverables`         | project, stage, code, name, description, `status` (`not_started`, `in_progress`, `waiting`, `completed`: the old four), `needs_approval`, assignee, `due_on`, `estimate_minutes`, `visibility` (`client`, `team`), sort, `approval` (`none`, `requested`, `approved`, `changes_requested`), `approved_by`, `approved_at`, `legacy_id`                                                      |
 | `deliverable_comments` | deliverable, author (profile), body, `visibility` (`client`, `team`), `source` (`app`, `email`), attachments later (P3 files)                                                                                                                                                                                                                                                              |
 | `project_activity`     | who changed what (status, stage, next step, approvals), like `task_activity`                                                                                                                                                                                                                                                                                                               |
 | `project_templates`    | per brand: name, `type` default, active; `project_template_items` (stage, name, description, estimate, visibility, sort)                                                                                                                                                                                                                                                                   |
@@ -108,8 +108,8 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
 
 ## 6. Rules
 
-- **Progress** = done (or approved) client-visible deliverables ÷ all deliverables, by count. Shown on the list and the
-  timeline.
+- **Progress** = completed deliverables ÷ all deliverables, by count (an approval completes a deliverable). In the
+  client view, only client-visible deliverables count. Shown on the list, the board and the status card.
 - **Stage** of a project = the stage of its first deliverable that is not done (in stage order); all done = "Complete".
 - **Hours**: logged = the time of tasks linked to the project's deliverables (Tasks & Time day logs). Estimate = sum of
   deliverable estimates; the approved low/high range shows beside it when set. Over the high figure = red.
@@ -157,7 +157,20 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
 8. **Reply to comments by email:** later, with Tickets and the P3 email service.
 9. **Checklists:** dropped (not carried over).
 
-## 10. Open questions
+## 10. What was built (2026-12-07)
+
+| Part                                     | Where                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tables, RLS, approvals, task link, hours | `supabase/migrations/202612070008_projects_module.sql`; picker views `202612070009_projects_options.sql`; templates match stages by name per brand `202612070010_projects_template_brand.sql`                                                                                                                                                                                                          |
+| Tests                                    | `supabase/tests/006_projects_rls.sql`: own / member / task / team / market / all, internal projects, Midwest view only, clients (own organization, client-visible only), approvals only through the functions, task link checks, hours                                                                                                                                                                 |
+| Screens                                  | `src/modules/projects/`: **Projects** (list + status board, drag or "Move to…"), **New project** (type and template left, details right), **Project** (stage timeline, progress, next step, hours vs estimate; deliverables by stage with a side panel for details, approval, tasks, comments; Members; Activity; **Client view**), **Hours vs estimate** report, **Templates**, **Stages & statuses** |
+| Tasks & Time                             | Project → Deliverable on the task form; New task from a deliverable is pre-filled; the task page links back to the project                                                                                                                                                                                                                                                                             |
+| Shared UI                                | drag-and-drop board parts moved to `src/components/ui/board.tsx` (Tasks and Projects use them)                                                                                                                                                                                                                                                                                                         |
+
+Not in this round: the import from the old app (dry run next), email notifications and reply-by-email (P3 email
+service), the portal page (P5; the database rules for clients are already in place and tested).
+
+## 11. Open questions
 
 None for this round. Built: `supabase/migrations/202612070008_projects_module.sql`, tests
 `supabase/tests/006_projects_rls.sql`, module `src/modules/projects/`.

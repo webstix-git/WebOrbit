@@ -383,8 +383,7 @@ function StatusCard({
               </p>
               <p className="text-xs text-ink-500">
                 Deliverables {formatShort(summary.estimate_minutes)}
-                {(p.estimate_low_minutes != null || p.estimate_high_minutes != null) &&
-                  ` · agreed ${formatShort(p.estimate_low_minutes ?? 0)}–${formatShort(p.estimate_high_minutes ?? 0)}`}
+                {agreed(p.estimate_low_minutes, p.estimate_high_minutes)}
                 {h.state === "over" && " · over"}
               </p>
             </div>
@@ -411,6 +410,14 @@ function StatusCard({
       </div>
     </Card>
   );
+}
+
+/** " · agreed 10h–20h", " · agreed up to 20h", " · agreed from 10h", or nothing. */
+function agreed(low: number | null, high: number | null): string {
+  if (low != null && high != null) return ` · agreed ${formatShort(low)}–${formatShort(high)}`;
+  if (high != null) return ` · agreed up to ${formatShort(high)}`;
+  if (low != null) return ` · agreed from ${formatShort(low)}`;
+  return "";
 }
 
 function DeliverableRow({

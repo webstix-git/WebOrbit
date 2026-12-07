@@ -88,7 +88,10 @@ export function byStage<T extends Pick<Deliverable, "stage_id" | "sort_order">>(
   return groups;
 }
 
-/** Timeline steps: stages on the timeline that the project uses, each done / current / to do. */
+/**
+ * Timeline steps: stages on the timeline that the project uses. A stage whose deliverables are all completed is
+ * done (even after the current one, e.g. an approved first draft); the current stage is the first open one.
+ */
 export function timeline(
   deliverables: readonly Pick<Deliverable, "stage_id" | "status" | "sort_order">[],
   stages: readonly Stage[],
@@ -100,7 +103,13 @@ export function timeline(
   const currentOrder = stages.find((s) => s.id === current)?.sort_order ?? Infinity;
   return used.map((stage) => ({
     stage,
-    state: stage.id === current ? "current" : stage.sort_order < currentOrder ? "done" : "todo",
+    state:
+      stage.id === current
+        ? "current"
+        : stage.sort_order < currentOrder ||
+            deliverables.filter((d) => d.stage_id === stage.id).every((d) => d.status === "completed")
+          ? "done"
+          : "todo",
   }));
 }
 
