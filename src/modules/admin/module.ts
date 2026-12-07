@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { ShieldCheck, Users, KeyRound, Blocks, MapPin, ScrollText } from "lucide-react";
+import { ShieldCheck, Users, UsersRound, KeyRound, Blocks, MapPin, ScrollText } from "lucide-react";
 import { defineModule } from "@/platform/modules/define";
 
 const UsersPage = lazy(() => import("./pages/users"));
@@ -9,12 +9,15 @@ const RolesPage = lazy(() => import("./pages/roles"));
 const ModulesPage = lazy(() => import("./pages/modules"));
 const MarketsPage = lazy(() => import("./pages/markets"));
 const AuditPage = lazy(() => import("./pages/audit"));
+const TeamsPage = lazy(() => import("./pages/teams"));
+const NewTeamPage = lazy(() => import("./pages/team-new"));
+const TeamDetail = lazy(() => import("./pages/team-detail"));
 
 /** Super Admin area on crm.webstix.com (architecture §3, §5). */
 export default defineModule({
   id: "admin",
   name: "Admin",
-  description: "Users, roles, modules, markets, settings and audit log",
+  description: "Users, teams, roles, modules, markets, settings and audit log",
   icon: ShieldCheck,
   layer: "platform",
   sort: 1000,
@@ -22,6 +25,7 @@ export default defineModule({
     "view",
     "view_users",
     "manage_users",
+    "manage_teams",
     "manage_roles",
     "manage_modules",
     "manage_markets",
@@ -36,6 +40,14 @@ export default defineModule({
         { path: "users", component: UsersPage, permission: "admin.view_users", nav: { label: "Users", icon: Users } },
         { path: "users/new", component: InvitePage, permission: "admin.manage_users" },
         { path: "users/:id", component: UserDetail, permission: "admin.view_users" },
+        {
+          path: "teams",
+          component: TeamsPage,
+          permission: "admin.view_users",
+          nav: { label: "Teams", icon: UsersRound },
+        },
+        { path: "teams/new", component: NewTeamPage, permission: "admin.manage_teams" },
+        { path: "teams/:id", component: TeamDetail, permission: "admin.view_users" },
         {
           path: "roles",
           component: RolesPage,

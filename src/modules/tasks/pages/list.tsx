@@ -62,7 +62,7 @@ export default function TasksPage() {
   const n = lookups ? nameMaps(lookups) : null;
   const sumById = new Map(summaries.map((s) => [s.task_id, s]));
   const logById = new Map(myLogs.map((l) => [l.task_id, l]));
-  const team = new Set((lookups?.people ?? []).filter((p) => p.manager_id === me!.id).map((p) => p.id));
+  const team = new Set((lookups?.people ?? []).filter((p) => p.in_my_team).map((p) => p.id));
   const capacity = resolveSetting<number>(settings, "tasks", "daily_capacity_minutes", { brand: "webstix" }, 480);
 
   const involved = (t: Task) =>

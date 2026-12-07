@@ -57,7 +57,7 @@ export default function PlanBoardPage() {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const sumById = new Map(summaries.map((s) => [s.task_id, s]));
   const editScope = scopeOf(me, "tasks.edit");
-  const team = (lookups?.people ?? []).filter((p) => p.id === me!.id || editScope === "all" || p.manager_id === me!.id);
+  const team = (lookups?.people ?? []).filter((p) => p.id === me!.id || editScope === "all" || p.in_my_team);
   const canPickPerson = editScope === "team" || editScope === "all";
   const personName = n?.person.get(person) ?? "";
 

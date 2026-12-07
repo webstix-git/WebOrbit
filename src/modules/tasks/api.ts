@@ -111,7 +111,8 @@ export type ListTable = "task_types" | "task_categories" | "internal_projects";
 export interface Person {
   id: string;
   name: string;
-  manager_id: string | null;
+  /** In a team I lead (Admin → Teams): I see and manage their work. */
+  in_my_team: boolean;
   timezone: string;
 }
 export interface Option {
@@ -313,27 +314,36 @@ export const api = {
 
   /** WebStix staff (anyone can be assigned). Staff-only module, so names are fine. */
   people: async () => {
-    const rows = (await supabase
-      .from("profiles")
-      .select("id, full_name, display_name, manager_id, timezone")
-      .eq("kind", "staff")
-      .eq("brand_id", "webstix")
-      .eq("status", "active")
-      .order("full_name")
-      .then(unwrap)) as {
-      id: string;
-      full_name: string;
-      display_name: string | null;
-      manager_id: string | null;
-      timezone: string;
-    }[];
+    const [team, res] = await Promise.all([
+      supabase.rpc("my_team").then(unwrap) as Promise<string[] | null>,
+      supabase
+        .from("profiles")
+        .select("id, full_name, display_name, timezone")
+        .eq("kind", "staff")
+        .eq("brand_id", "webstix")
+        .eq("status", "active")
+        .order("full_name")
+        .then(unwrap),
+    ]);
+    const mine = new Set(team ?? []);
+    const rows = res as { id: string; full_name: string; display_name: string | null; timezone: string }[];
     return rows.map((r) => ({
       id: r.id,
       name: r.display_name || r.full_name || "Unnamed",
-      manager_id: r.manager_id,
+      in_my_team: mine.has(r.id),
       timezone: r.timezone,
     })) as Person[];
   },
+  /** Active teams with their member ids (Team board filter). */
+  teams: async () =>
+    (
+      (await supabase
+        .from("teams")
+        .select("id, name, team_members(profile_id)")
+        .eq("is_active", true)
+        .order("name")
+        .then(unwrap)) as { id: string; name: string; team_members: { profile_id: string }[] }[]
+    ).map((t) => ({ id: t.id, name: t.name, members: t.team_members.map((m) => m.profile_id) })),
   organizations: () =>
     supabase.from("organization_options").select("id, name").order("name").then(unwrap) as Promise<Option[]>,
   domains: () =>

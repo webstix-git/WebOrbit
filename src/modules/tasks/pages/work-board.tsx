@@ -246,15 +246,21 @@ function TeamBoard() {
   const { me } = useAuth();
   const all = scopeOf(me, "tasks.view") === "all";
   const [pick, setPick] = useState("");
+  const [teamPick, setTeamPick] = useState("");
   const q = useQuery(async () => {
-    const [tasks, lookups, settings] = await Promise.all([api.tasks(), loadLookups(), api.settings()]);
-    const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.manager_id === me!.id));
+    const [tasks, lookups, settings, teams] = await Promise.all([
+      api.tasks(),
+      loadLookups(),
+      api.settings(),
+      api.teams(),
+    ]);
+    const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.in_my_team));
     const ids = team.map((p) => p.id);
     const myToday = todayIn(me!.timezone);
     const [logs, timers] = ids.length
       ? await Promise.all([api.dayLogsRange(ids, addDays(myToday, -1), addDays(myToday, 1)), api.runningTimers(ids)])
       : [[], []];
-    return { tasks, lookups, settings, team, logs, timers };
+    return { tasks, lookups, settings, team, logs, timers, teams };
   }, []);
   // Live enough: refresh every minute.
   const { reload } = q;
@@ -264,9 +270,11 @@ function TeamBoard() {
   }, [reload]);
 
   if (!q.data) return <p className="py-10 text-center text-sm text-ink-500">{q.error ?? "Loading team…"}</p>;
-  const { tasks, lookups, settings, team, logs, timers } = q.data;
+  const { tasks, lookups, settings, team, logs, timers, teams } = q.data;
   const capacity = resolveSetting<number>(settings, "tasks", "daily_capacity_minutes", { brand: "webstix" }, 480);
-  const rows = team.filter((p) => !pick || p.id === pick);
+  const teamOptions = teams.filter((t) => t.members.some((m) => team.some((p) => p.id === m)));
+  const inTeam = teams.find((t) => t.id === teamPick)?.members;
+  const rows = team.filter((p) => (!pick || p.id === pick) && (!inTeam || inTeam.includes(p.id)));
 
   return (
     <div>
@@ -275,18 +283,30 @@ function TeamBoard() {
           {team.length} {team.length === 1 ? "person" : "people"}
           {all ? "" : " in your team"} · read-only · refreshes every minute
         </p>
-        <Combobox
-          className="w-56"
-          aria-label="Person"
-          placeholder="Everyone"
-          options={team.map((p) => ({ value: p.id, label: p.name }))}
-          value={pick}
-          onChange={setPick}
-        />
+        <div className="flex flex-wrap gap-2">
+          {teamOptions.length > 1 && (
+            <Combobox
+              className="w-56"
+              aria-label="Team"
+              placeholder="All teams"
+              options={teamOptions.map((t) => ({ value: t.id, label: t.name }))}
+              value={teamPick}
+              onChange={setTeamPick}
+            />
+          )}
+          <Combobox
+            className="w-56"
+            aria-label="Person"
+            placeholder="Everyone"
+            options={team.map((p) => ({ value: p.id, label: p.name }))}
+            value={pick}
+            onChange={setPick}
+          />
+        </div>
       </div>
       {team.length === 0 && (
         <Card className="p-8 text-center text-sm text-ink-500">
-          Nobody reports to you yet (Admin → Users → Manager).
+          No team yet. A Super Admin adds you as a team lead in Admin → Teams.
         </Card>
       )}
       <div className="space-y-3">

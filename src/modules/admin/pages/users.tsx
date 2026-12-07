@@ -7,13 +7,14 @@ import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
-import { api, type ProfileRow } from "../api";
+import { api, type ProfileRow, type TeamRow } from "../api";
 
 const STATUS_TONE = { active: "green", invited: "amber", deactivated: "neutral" } as const;
 const BRAND = { webstix: "WebStix", midwest: "Midwest" } as const;
 const personName = (p: ProfileRow) => p.display_name || p.full_name || p.email;
 
-const columns: Column<ProfileRow>[] = [
+type Row = ProfileRow & { teams: TeamRow[] };
+const columns: Column<Row>[] = [
   {
     key: "name",
     header: "Name",
@@ -27,6 +28,12 @@ const columns: Column<ProfileRow>[] = [
         </span>
       </Link>
     ),
+  },
+  {
+    key: "teams",
+    header: "Team",
+    sortValue: (p) => p.teams.map((t) => t.name).join(", "),
+    render: (p) => <span className="text-sm text-ink-700">{p.teams.map((t) => t.name).join(", ") || "—"}</span>,
   },
   { key: "brand", header: "Company", sortValue: (p) => p.brand_id, render: (p) => BRAND[p.brand_id] },
   {
@@ -46,7 +53,7 @@ const columns: Column<ProfileRow>[] = [
     ),
   },
 ];
-const filters: FilterDef<ProfileRow>[] = [
+const baseFilters: FilterDef<Row>[] = [
   {
     key: "brand",
     label: "Company",
@@ -75,7 +82,21 @@ const filters: FilterDef<ProfileRow>[] = [
 ];
 
 export default function UsersPage() {
-  const q = useQuery(api.profiles, []);
+  const q = useQuery(() => Promise.all([api.profiles(), api.teams()]), []);
+  const [people, teams] = q.data ?? [[], []];
+  const rows: Row[] = people.map((p) => ({
+    ...p,
+    teams: teams.filter((t) => t.team_members.some((m) => m.profile_id === p.id)),
+  }));
+  const filters: FilterDef<Row>[] = [
+    ...baseFilters,
+    {
+      key: "team",
+      label: "Team",
+      options: teams.map((t) => ({ value: t.id, label: t.name })),
+      match: (p, v) => p.teams.some((t) => t.id === v),
+    },
+  ];
   return (
     <div>
       <PageHeader
@@ -91,7 +112,7 @@ export default function UsersPage() {
         }
       />
       <DataTable
-        rows={q.data ?? []}
+        rows={rows}
         columns={columns}
         filters={filters}
         rowKey={(p) => p.id}

@@ -31,6 +31,29 @@ export interface MarketRow {
   timezone: string;
   is_active: boolean;
 }
+export interface TeamMemberRow {
+  id: string;
+  team_id: string;
+  profile_id: string;
+  is_lead: boolean;
+}
+export interface TeamRow {
+  id: string;
+  brand_id: BrandId;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  team_members: TeamMemberRow[];
+}
+export interface TeamInput {
+  brand_id: BrandId;
+  name: string;
+  description: string;
+  is_active: boolean;
+  lead_ids: string[];
+  member_ids: string[];
+}
 export interface PermissionRow {
   module_id: string;
   action: string;
@@ -42,6 +65,8 @@ export interface RolePermissionRow {
   scope: PermissionScope;
 }
 
+const TEAM_COLS =
+  "id, brand_id, name, description, is_active, created_at, team_members(id, team_id, profile_id, is_lead)";
 const PROFILE_COLS = "id, email, kind, brand_id, full_name, display_name, status, timezone, manager_id, created_at";
 
 export const api = {
@@ -78,6 +103,53 @@ export const api = {
       .eq("profile_id", profileId)
       .then(unwrap)
       .then((r) => (r as { market_id: string }[]).map((x) => x.market_id)),
+  teams: () => supabase.from("teams").select(TEAM_COLS).order("name").then(unwrap) as Promise<TeamRow[]>,
+  team: (id: string) => supabase.from("teams").select(TEAM_COLS).eq("id", id).single().then(unwrap) as Promise<TeamRow>,
+  /** Creates or updates a team, then brings its members in line with lead_ids + member_ids. */
+  saveTeam: async (input: TeamInput, id?: string): Promise<string> => {
+    const row = {
+      brand_id: input.brand_id,
+      name: input.name.trim(),
+      description: input.description.trim() || null,
+      is_active: input.is_active,
+    };
+    const res = id
+      ? await supabase.from("teams").update(row).eq("id", id).select("id").single()
+      : await supabase.from("teams").insert(row).select("id").single();
+    const teamId = (unwrap(res) as { id: string }).id;
+    const want = new Map<string, boolean>();
+    for (const m of input.member_ids) want.set(m, false);
+    for (const l of input.lead_ids) want.set(l, true);
+    const have = id ? ((await api.team(id)).team_members ?? []) : [];
+    const drop = have.filter((m) => !want.has(m.profile_id)).map((m) => m.id);
+    if (drop.length) unwrap(await supabase.from("team_members").delete().in("id", drop));
+    const upsert = [...want].map(([profile_id, is_lead]) => ({ team_id: teamId, profile_id, is_lead }));
+    if (upsert.length) unwrap(await supabase.from("team_members").upsert(upsert, { onConflict: "team_id,profile_id" }));
+    return teamId;
+  },
+  deleteTeam: async (id: string) => {
+    unwrap(await supabase.from("teams").delete().eq("id", id));
+  },
+  /** Every team membership (for the users list and a user's page). */
+  memberships: () =>
+    supabase.from("team_members").select("id, team_id, profile_id, is_lead").then(unwrap) as Promise<TeamMemberRow[]>,
+  /** Role ids per person, for "does this lead have the Manager role?". */
+  roleHolders: (roleId: string) =>
+    supabase
+      .from("user_roles")
+      .select("profile_id")
+      .eq("role_id", roleId)
+      .then(unwrap)
+      .then((r) => (r as { profile_id: string }[]).map((x) => x.profile_id)),
+  grantRole: async (profileIds: string[], roleId: string) => {
+    if (profileIds.length)
+      unwrap(
+        await supabase.from("user_roles").upsert(
+          profileIds.map((profile_id) => ({ profile_id, role_id: roleId })),
+          { ignoreDuplicates: true },
+        ),
+      );
+  },
   permissions: () =>
     supabase.from("permissions").select("module_id, action").order("module_id").order("action").then(unwrap) as Promise<
       PermissionRow[]

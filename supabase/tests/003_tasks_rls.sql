@@ -15,8 +15,11 @@ insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000000b5', 't-mwstaff@test.local', '{"kind":"staff","brand_id":"midwest"}'),
   ('00000000-0000-4000-a000-0000000000b6', 't-client@test.local',  '{"kind":"client","brand_id":"webstix"}');
 update public.profiles set status = 'active', timezone = 'America/Chicago' where email like 't-%@test.local';
-update public.profiles set manager_id = '00000000-0000-4000-a000-0000000000b4'
- where id = '00000000-0000-4000-a000-0000000000b1';
+-- b4 leads a team with A in it (teams decide "my team").
+insert into public.teams (id, brand_id, name) values ('00000000-0000-4000-e000-0000000000b4', 'webstix', 'T team');
+insert into public.team_members (team_id, profile_id, is_lead) values
+  ('00000000-0000-4000-e000-0000000000b4', '00000000-0000-4000-a000-0000000000b4', true),
+  ('00000000-0000-4000-e000-0000000000b4', '00000000-0000-4000-a000-0000000000b1', false);
 
 update public.module_brands set enabled = (brand_id = 'webstix') where module_id = 'tasks';
 update public.module_brands set enabled = true where module_id in ('clients', 'domains', 'services');

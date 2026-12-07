@@ -54,8 +54,7 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
   // Day plans belong to the owner. You may plan your own days, and a manager their team's (RLS checks the same).
   const editScope = scopeOf(me, "tasks.edit");
   const owner = lookups.people.find((p) => p.id === value.owner_id);
-  const canPlan =
-    value.owner_id === me!.id || editScope === "all" || (editScope === "team" && owner?.manager_id === me!.id);
+  const canPlan = value.owner_id === me!.id || editScope === "all" || (editScope === "team" && !!owner?.in_my_team);
   const planned = plans.reduce((a, p) => a + p.minutes, 0);
 
   function addPlan() {

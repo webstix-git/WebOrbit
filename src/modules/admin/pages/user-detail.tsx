@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { supabase } from "@/platform/supabase";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
@@ -9,12 +9,11 @@ import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
-import { Combobox } from "@/components/ui/combobox";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
-import { api, type MarketRow, type ProfileRow, type RoleRow } from "../api";
+import { api, type MarketRow, type ProfileRow, type RoleRow, type TeamRow } from "../api";
 import { CheckList, marketsFor, rolesFor } from "./role-pickers";
 
 export default function UserDetail() {
@@ -28,6 +27,7 @@ export default function UserDetail() {
         api.userRoles(id),
         api.userMarkets(id),
         api.profiles(),
+        api.teams(),
       ]),
     [id],
   );
@@ -36,11 +36,10 @@ export default function UserDetail() {
   return <UserRecord data={q.data} reload={q.reload} />;
 }
 
-type Loaded = [ProfileRow, RoleRow[], MarketRow[], string[], string[], ProfileRow[]];
+type Loaded = [ProfileRow, RoleRow[], MarketRow[], string[], string[], ProfileRow[], TeamRow[]];
 interface Draft {
   display_name: string;
   status: ProfileRow["status"];
-  manager_id: string;
   role_ids: string[];
   market_ids: string[];
 }
@@ -51,19 +50,19 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
   const me = useMe();
   const toast = useToast();
   const canManage = usePermission("admin.manage_users");
-  const [p, roles, markets, currentRoles, currentMarkets, people] = data;
+  const [p, roles, markets, currentRoles, currentMarkets, , teams] = data;
   const edit = useEditable<Draft>({
     display_name: p.display_name ?? "",
     status: p.status,
-    manager_id: p.manager_id ?? "",
     role_ids: currentRoles,
     market_ids: currentMarkets,
   });
   const [busy, setBusy] = useState(false);
   const roleOptions = rolesFor(roles, p.brand_id, p.kind);
   const superRole = roles.find((r) => r.key === "super_admin");
-  const managers = people.filter((x) => x.kind === "staff" && x.brand_id === p.brand_id && x.id !== p.id);
-  const manager = people.find((x) => x.id === p.manager_id);
+  const myTeams = teams
+    .map((t) => ({ team: t, lead: t.team_members.find((m) => m.profile_id === p.id)?.is_lead }))
+    .filter((x) => x.lead !== undefined);
   const d = edit.draft;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => d && edit.setDraft({ ...d, [k]: v });
 
@@ -73,7 +72,7 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
     try {
       const upd = await supabase
         .from("profiles")
-        .update({ display_name: d.display_name.trim() || null, status: d.status, manager_id: d.manager_id || null })
+        .update({ display_name: d.display_name.trim() || null, status: d.status })
         .eq("id", p.id);
       if (upd.error) throw new Error(upd.error.message);
       const addRoles = d.role_ids.filter((r) => !currentRoles.includes(r));
@@ -148,17 +147,6 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
               <FormField label="Display name" htmlFor="dn" hint="What customers see instead of the email.">
                 <Input id="dn" value={d.display_name} onChange={(e) => set("display_name", e.target.value)} />
               </FormField>
-              {p.kind === "staff" && (
-                <FormField label="Manager" htmlFor="mg">
-                  <Combobox
-                    id="mg"
-                    placeholder="None"
-                    options={managers.map((m) => ({ value: m.id, label: nameOf(m) }))}
-                    value={d.manager_id}
-                    onChange={(v) => set("manager_id", v)}
-                  />
-                </FormField>
-              )}
               <FormField label="Status" className="sm:col-span-2">
                 <RadioGroup
                   name="st"
@@ -173,13 +161,37 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
             <ViewFields
               items={[
                 { label: "Display name", value: p.display_name },
-                { label: "Manager", value: manager && nameOf(manager), hidden: p.kind !== "staff" },
                 { label: "Status", value: STATUS[p.status] },
               ]}
             />
           )}
         </div>
       </Card>
+      {p.kind === "staff" && (
+        <Card data-testid="user-teams">
+          <CardHeader
+            title="Teams"
+            description="Team leads see and manage their members' work. Change teams in Admin → Teams."
+            action={
+              <Link to="/admin/admin/teams" className="text-sm text-brand-700 hover:underline">
+                All teams
+              </Link>
+            }
+          />
+          <ul className="divide-y divide-ink-100">
+            {myTeams.map(({ team, lead }) => (
+              <li key={team.id} className="flex items-center gap-2 px-5 py-3 text-sm">
+                <Link to={`/admin/admin/teams/${team.id}`} className="font-medium text-ink-900 hover:underline">
+                  {team.name}
+                </Link>
+                {lead && <Badge tone="brand">Lead</Badge>}
+                {!team.is_active && <Badge>Inactive</Badge>}
+              </li>
+            ))}
+            {myTeams.length === 0 && <li className="px-5 py-5 text-sm text-ink-500">Not in a team yet.</li>}
+          </ul>
+        </Card>
+      )}
       <Card>
         <CardHeader
           title="Roles"

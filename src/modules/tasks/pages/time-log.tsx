@@ -47,7 +47,7 @@ export function TimeLogCard({
     canLog &&
     (l.profile_id === me!.id ||
       editScope === "all" ||
-      (editScope === "team" && people.get(l.profile_id)?.manager_id === me!.id));
+      (editScope === "team" && !!people.get(l.profile_id)?.in_my_team));
   const rows = logs.toSorted(
     (a, b) => b.work_date.localeCompare(a.work_date) || a.profile_id.localeCompare(b.profile_id),
   );

@@ -10,8 +10,10 @@ insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000000c2', 'b-emp-b@test.local',   '{"kind":"staff","brand_id":"webstix"}'),
   ('00000000-0000-4000-a000-0000000000c3', 'b-manager@test.local', '{"kind":"staff","brand_id":"webstix"}');
 update public.profiles set status = 'active', timezone = 'UTC' where email like 'b-%@test.local';
-update public.profiles set manager_id = '00000000-0000-4000-a000-0000000000c3'
- where id = '00000000-0000-4000-a000-0000000000c1';
+insert into public.teams (id, brand_id, name) values ('00000000-0000-4000-e000-0000000000c3', 'webstix', 'B team');
+insert into public.team_members (team_id, profile_id, is_lead) values
+  ('00000000-0000-4000-e000-0000000000c3', '00000000-0000-4000-a000-0000000000c3', true),
+  ('00000000-0000-4000-e000-0000000000c3', '00000000-0000-4000-a000-0000000000c1', false);
 update public.module_brands set enabled = (brand_id = 'webstix') where module_id = 'tasks';
 insert into public.user_roles (profile_id, role_id)
 select p.id::uuid, r.id from public.roles r
@@ -68,8 +70,9 @@ do $$ begin
 end $$;
 
 -- ---------- 3. moving a plan: merges, keeps actual time in place ----------
+-- d = the day test 1 logged X's time on (yesterday when run just after midnight).
 do $$
-declare d date := current_date;
+declare d date := (select work_date from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1');
 begin
   insert into public.task_day_logs (task_id, work_date, planned_minutes)
   values ('00000000-0000-4000-f000-0000000000b1', d + 1, 120), ('00000000-0000-4000-f000-0000000000b1', d + 2, 60);
@@ -89,15 +92,19 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000c2","aal":"aal1"}';
 do $$ begin
   begin
-    perform public.tasks_move_plan('00000000-0000-4000-f000-0000000000b1', '00000000-0000-4000-a000-0000000000c1', current_date + 2, current_date + 4);
+    perform public.tasks_move_plan('00000000-0000-4000-f000-0000000000b1', '00000000-0000-4000-a000-0000000000c1',
+      (select max(work_date) - 1 from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1'),
+      (select max(work_date) + 1 from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1'));
     raise exception 'FAIL 4a: B moved A''s plan';
   exception when no_data_found or insufficient_privilege then null;
   end;
 end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000c3","aal":"aal1"}';
 do $$ begin
-  perform public.tasks_move_plan('00000000-0000-4000-f000-0000000000b1', '00000000-0000-4000-a000-0000000000c1', current_date + 2, current_date + 4);
-  assert (select planned_minutes from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1' and work_date = current_date + 4) = 180,
+  perform public.tasks_move_plan('00000000-0000-4000-f000-0000000000b1', '00000000-0000-4000-a000-0000000000c1',
+      (select max(work_date) - 1 from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1'),
+      (select max(work_date) + 1 from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1'));
+  assert (select planned_minutes from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1' and work_date = (select min(work_date) + 4 from public.task_day_logs where task_id = '00000000-0000-4000-f000-0000000000b1')) = 180,
     'FAIL 4b: manager moved the team''s plan';
   -- The manager sees A's running timer state (none) and A's tasks; B's task Z is not on the team.
   assert (select count(*) from public.tasks where name like 'B task %') = 2, 'FAIL 4c: manager sees only A''s tasks';
