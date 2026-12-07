@@ -138,3 +138,30 @@ export function suggestedPlan(remainingBillable: number, free: number): number {
   const m = free > 0 ? Math.min(want, free) : want;
   return Math.max(15, Math.ceil(m / 15) * 15);
 }
+
+/**
+ * Assigned people and the primary one (stored as owner_id). The primary stays when still picked;
+ * otherwise the first person picked becomes primary ("" when nobody is picked).
+ */
+export function withPrimary(assignees: readonly string[], primary: string): { assignees: string[]; owner_id: string } {
+  return { assignees: [...assignees], owner_id: assignees.includes(primary) ? primary : (assignees[0] ?? "") };
+}
+
+/** The "For" picker: one value for a client (org:<id>) or an internal project (int:<id>). */
+export function forValue(t: {
+  kind: "client" | "internal";
+  organization_id: string | null;
+  internal_project_id: string | null;
+}): string {
+  if (t.kind === "client") return t.organization_id ? `org:${t.organization_id}` : "";
+  return t.internal_project_id ? `int:${t.internal_project_id}` : "";
+}
+export function parseFor(value: string): {
+  kind: "client" | "internal";
+  organization_id: string | null;
+  internal_project_id: string | null;
+} {
+  if (value.startsWith("int:")) return { kind: "internal", organization_id: null, internal_project_id: value.slice(4) };
+  if (value.startsWith("org:")) return { kind: "client", organization_id: value.slice(4), internal_project_id: null };
+  return { kind: "client", organization_id: null, internal_project_id: null };
+}

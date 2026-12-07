@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarClock, CheckCircle2, ClipboardList, Pause, Play, RotateCcw, Square, Star, Trash2 } from "lucide-react";
+import {
+  Briefcase,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  Pause,
+  Play,
+  RotateCcw,
+  Square,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
@@ -17,7 +28,15 @@ import { useToast } from "@/components/ui/toast";
 import { daysUntil, formatDate, formatShort } from "@/lib/utils";
 import { api, type Activity, type Comment, type Task, type TaskInput, type TaskStatus, type TimeEntry } from "../api";
 import { elapsedMinutes, RECURRENCE, STATUS } from "../lib";
-import { loadLookups, type Lookups, nameMaps, TaskDetailsFields, taskProblem, TaskTimeFields } from "./task-form";
+import {
+  loadLookups,
+  type Lookups,
+  nameMaps,
+  TaskDetailsFields,
+  taskProblem,
+  TaskTimeFields,
+  TaskWorkFields,
+} from "./task-form";
 import { TimeLogCard } from "./time-log";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -60,7 +79,8 @@ function toInput(t: Task): TaskInput {
     recurrence: t.recurrence,
     recurrence_every: t.recurrence_every,
     recurrence_until: t.recurrence_until,
-    assignees: t.task_assignees.map((a) => a.profile_id),
+    // The primary person (owner) is always one of the assigned people.
+    assignees: [...new Set([t.owner_id, ...t.task_assignees.map((a) => a.profile_id)])],
   };
 }
 
@@ -88,7 +108,7 @@ function TaskRecord({
   const [tab, setTab] = useTabParam(["comments", "activity"] as const);
   const names = nameMaps(lookups);
   const people = new Map(lookups.people.map((p) => [p.id, p]));
-  const assignees = task.task_assignees.map((a) => a.profile_id);
+  const assignees = [...new Set([task.owner_id, ...task.task_assignees.map((a) => a.profile_id)])];
 
   async function act(p: Promise<unknown>, message: string) {
     setBusy(true);
@@ -267,66 +287,93 @@ function TaskRecord({
             </div>
           </Card>
         </div>
-        <Card>
-          <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
-          <div className="p-5">
-            {edit.editing ? (
-              <TaskDetailsFields value={edit.draft!} onChange={edit.setDraft} lookups={lookups} />
-            ) : (
-              <ViewFields
-                items={[
-                  { label: "Task name", value: task.name, wide: true },
-                  { label: "Task description", value: task.description, wide: true },
-                  { label: "Project type", value: task.kind === "client" ? "Client" : "Internal" },
-                  task.kind === "client"
-                    ? { label: "Which client?", value: client }
-                    : { label: "Which internal project?", value: names.project.get(task.internal_project_id ?? "") },
-                  {
-                    label: "Project",
-                    hidden: !task.project_id,
-                    value: (
-                      <Link to={`/admin/projects/${task.project_id}`} className="text-brand-700 hover:underline">
-                        {names.clientProject.get(task.project_id ?? "") ?? "Open project"}
-                      </Link>
-                    ),
-                  },
-                  {
-                    label: "Deliverable",
-                    hidden: !task.deliverable_id,
-                    value: names.deliverable.get(task.deliverable_id ?? "") ?? "—",
-                  },
-                  { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
-                  {
-                    label: "Service",
-                    value: names.service.get(task.client_service_id ?? ""),
-                    hidden: !task.client_service_id,
-                  },
-                  { label: "Type", value: names.type.get(task.type_id ?? "") },
-                  { label: "Category", value: names.category.get(task.category_id ?? "") },
-                  { label: "Owner", value: <PersonChip name={names.person.get(task.owner_id)} /> },
-                  {
-                    label: "Assigned to",
-                    value: assignees.length ? (
-                      <span className="flex flex-col gap-1.5">
-                        {assignees.map((p) => (
-                          <PersonChip key={p} name={names.person.get(p)} />
-                        ))}
-                      </span>
-                    ) : null,
-                  },
-                  { label: "Status", value: STATUS[task.status].label },
-                  { label: "Priority", value: task.is_priority ? "Priority task" : "Normal" },
-                  { label: "Created by", value: names.person.get(task.created_by ?? "") },
-                  {
-                    label: "Completed",
-                    value: task.completed_at && new Date(task.completed_at).toLocaleString(),
-                    hidden: !task.completed_at,
-                  },
-                ]}
-              />
-            )}
-          </div>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
+            <div className="p-5">
+              {edit.editing ? (
+                <TaskDetailsFields value={edit.draft!} onChange={edit.setDraft} lookups={lookups} />
+              ) : (
+                <ViewFields
+                  items={[
+                    { label: "Task name", value: task.name, wide: true },
+                    { label: "Task description", value: task.description, wide: true, hidden: !task.description },
+                    {
+                      label: "Assigned to",
+                      wide: true,
+                      value: (
+                        <span className="flex flex-wrap gap-x-4 gap-y-1.5" data-testid="task-people">
+                          {assignees.map((p) => (
+                            <span key={p} className="inline-flex items-center gap-1.5">
+                              <PersonChip name={names.person.get(p) ?? "Former staff"} />
+                              {p === task.owner_id && assignees.length > 1 && <Badge tone="amber">Primary</Badge>}
+                            </span>
+                          ))}
+                        </span>
+                      ),
+                    },
+                    { label: "Status", value: STATUS[task.status].label },
+                    { label: "Priority", value: task.is_priority ? "Priority task" : "Normal" },
+                    { label: "Created by", value: names.person.get(task.created_by ?? "") },
+                    {
+                      label: "Completed",
+                      value: task.completed_at && new Date(task.completed_at).toLocaleString(),
+                      hidden: !task.completed_at,
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Work for" icon={<Briefcase className="size-4" />} />
+            <div className="p-5">
+              {edit.editing ? (
+                <TaskWorkFields value={edit.draft!} onChange={edit.setDraft} lookups={lookups} />
+              ) : (
+                <ViewFields
+                  items={[
+                    { label: "Type", value: names.type.get(task.type_id ?? "") },
+                    { label: "Category", value: names.category.get(task.category_id ?? "") },
+                    {
+                      label: "For",
+                      wide: true,
+                      value:
+                        task.kind === "client" ? (
+                          client
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5">
+                            {names.project.get(task.internal_project_id ?? "")}
+                            <Badge>Internal</Badge>
+                          </span>
+                        ),
+                    },
+                    { label: "Domain", value: names.domain.get(task.domain_id ?? ""), hidden: !task.domain_id },
+                    {
+                      label: "Service",
+                      value: names.service.get(task.client_service_id ?? ""),
+                      hidden: !task.client_service_id,
+                    },
+                    {
+                      label: "Project",
+                      hidden: !task.project_id,
+                      value: (
+                        <Link to={`/admin/projects/${task.project_id}`} className="text-brand-700 hover:underline">
+                          {names.clientProject.get(task.project_id ?? "") ?? "Open project"}
+                        </Link>
+                      ),
+                    },
+                    {
+                      label: "Deliverable",
+                      hidden: !task.deliverable_id,
+                      value: names.deliverable.get(task.deliverable_id ?? "") ?? "—",
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </Card>
+        </div>
       </div>
 
       <div>

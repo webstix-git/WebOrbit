@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarClock, CalendarDays, ClipboardList, Plus, X } from "lucide-react";
+import { Briefcase, CalendarClock, CalendarDays, ClipboardList, Plus, X } from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { scopeOf } from "@/platform/permissions/can";
@@ -16,7 +16,15 @@ import { formatShort } from "@/lib/utils";
 import { api } from "../api";
 import { addDays, todayIn } from "../lib";
 import { DurationInput } from "./duration-input";
-import { emptyTask, loadLookups, type Lookups, TaskDetailsFields, taskProblem, TaskTimeFields } from "./task-form";
+import {
+  emptyTask,
+  loadLookups,
+  type Lookups,
+  TaskDetailsFields,
+  taskProblem,
+  TaskTimeFields,
+  TaskWorkFields,
+} from "./task-form";
 
 /** New task (a page: UI standard 4). Same two cards as the task page: details left, time right. */
 export default function NewTaskPage() {
@@ -40,7 +48,8 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
   const canBill = usePermission("tasks.set_billable");
   const today = todayIn(me!.timezone);
   const [value, setValue] = useState(() => {
-    const v = emptyTask(me!.id, params.get("date") ?? today);
+    const general = lookups.types.find((t) => t.is_active && t.name === "General")?.id ?? null;
+    const v = emptyTask(me!.id, params.get("date") ?? today, general);
     const client = params.get("client");
     const project = params.get("project");
     if (client) v.organization_id = client;
@@ -124,7 +133,7 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
               <CardHeader
                 title="Plan days"
                 icon={<CalendarDays className="size-4" />}
-                description={`Hours ${value.owner_id === me!.id ? "you" : (owner?.name ?? "the owner")} will spend on which day (optional).`}
+                description={`Hours ${value.owner_id === me!.id ? "you" : (owner?.name ?? "the primary person")} will spend on which day (optional).`}
                 action={
                   <Button size="sm" variant="outline" onClick={addPlan}>
                     <Plus /> Add day
@@ -173,12 +182,20 @@ function NewTaskForm({ lookups }: { lookups: Lookups }) {
             </Card>
           )}
         </div>
-        <Card>
-          <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
-          <div className="p-5">
-            <TaskDetailsFields value={value} onChange={setValue} lookups={lookups} />
-          </div>
-        </Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Task details" icon={<ClipboardList className="size-4" />} />
+            <div className="p-5">
+              <TaskDetailsFields value={value} onChange={setValue} lookups={lookups} />
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Work for" icon={<Briefcase className="size-4" />} />
+            <div className="p-5">
+              <TaskWorkFields value={value} onChange={setValue} lookups={lookups} />
+            </div>
+          </Card>
+        </div>
       </div>
     </div>
   );

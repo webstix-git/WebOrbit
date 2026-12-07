@@ -4,14 +4,17 @@ import {
   addDays,
   dayLoad,
   dayVariance,
+  forValue,
   isOnDay,
   parseDuration,
+  parseFor,
   signed,
   suggestedPlan,
   timeTotals,
   todayIn,
   weekDays,
   weekStart,
+  withPrimary,
 } from "./lib";
 
 describe("tasks time maths", () => {
@@ -107,5 +110,21 @@ describe("boards", () => {
     expect(suggestedPlan(150, 90)).toBe(90);
     expect(suggestedPlan(50, 480)).toBe(60);
     expect(suggestedPlan(150, 0)).toBe(150);
+  });
+});
+
+describe("task form helpers", () => {
+  it("primary person: kept when still picked, else the first one", () => {
+    expect(withPrimary(["a", "b"], "b")).toEqual({ assignees: ["a", "b"], owner_id: "b" });
+    expect(withPrimary(["c", "a"], "b")).toEqual({ assignees: ["c", "a"], owner_id: "c" });
+    expect(withPrimary([], "b").owner_id).toBe("");
+  });
+  it("For value round-trips clients and internal projects", () => {
+    const c = { kind: "client" as const, organization_id: "o1", internal_project_id: null };
+    const i = { kind: "internal" as const, organization_id: null, internal_project_id: "p1" };
+    expect(parseFor(forValue(c))).toEqual(c);
+    expect(parseFor(forValue(i))).toEqual(i);
+    expect(forValue({ kind: "client", organization_id: null, internal_project_id: null })).toBe("");
+    expect(parseFor("")).toEqual({ kind: "client", organization_id: null, internal_project_id: null });
   });
 });

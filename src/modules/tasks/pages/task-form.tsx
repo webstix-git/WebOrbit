@@ -1,9 +1,10 @@
-import { Building2, Briefcase } from "lucide-react";
-import { Input, Segmented, Textarea } from "@/components/ui/field";
+import { useState } from "react";
+import { Pencil, Star } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Input, Textarea } from "@/components/ui/field";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
-import { RadioGroup } from "@/components/ui/radio-group";
 import {
   api,
   type DeliverableOption,
@@ -13,7 +14,8 @@ import {
   type ProjectOption,
   type TaskInput,
 } from "../api";
-import { RECURRENCE, STATUS } from "../lib";
+import { cn } from "@/lib/utils";
+import { forValue, parseFor, RECURRENCE, STATUS, withPrimary } from "../lib";
 
 /** Everything the task screens look names up in. */
 export interface Lookups {
@@ -63,10 +65,11 @@ export function nameMaps(l: Lookups) {
   };
 }
 
-export const emptyTask = (me: string, today: string): TaskInput => ({
+/** A new task: assigned to me (primary), type "General" when that type exists. */
+export const emptyTask = (me: string, today: string, typeId: string | null = null): TaskInput => ({
   name: "",
   description: "",
-  type_id: null,
+  type_id: typeId,
   category_id: null,
   kind: "client",
   organization_id: null,
@@ -88,9 +91,9 @@ export const emptyTask = (me: string, today: string): TaskInput => ({
 
 export function taskProblem(v: TaskInput): string | null {
   if (!v.name.trim()) return "Give the task a name.";
-  if (v.kind === "client" && !v.organization_id) return "Choose the client.";
-  if (v.kind === "internal" && !v.internal_project_id) return "Choose the internal project.";
-  if (!v.owner_id) return "Choose who owns the task.";
+  if (!v.assignees.length || !v.owner_id) return "Choose at least one person.";
+  if (v.kind === "client" ? !v.organization_id : !v.internal_project_id)
+    return "Choose who it is for: a client or an internal project.";
   if (v.due_on && v.scheduled_on && v.due_on < v.scheduled_on) return "The due date is before the scheduled date.";
   if (v.recurrence !== "none" && (!Number.isInteger(v.recurrence_every) || v.recurrence_every < 1))
     return "Repeat every must be 1 or more.";
@@ -102,82 +105,166 @@ const opts = (rows: { id: string; name: string; is_active?: boolean }[], keep?: 
 
 type FieldProps = { value: TaskInput; onChange: (v: TaskInput) => void };
 
-/** Left card: what the task is and who does it (same on New and Edit). */
+/** Card "Task details": name, description, people (with the primary one), status, priority. Same on New and Edit. */
 export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => onChange({ ...value, [k]: v });
   const people = lookups.people.map((p) => ({ value: p.id, label: p.name }));
-  const orgDomains = lookups.domains.filter((d) => d.organization_id === value.organization_id);
-  const orgServices = lookups.services.filter((s) => s.organization_id === value.organization_id);
+  const name = (id: string) => lookups.people.find((p) => p.id === id)?.name ?? "Former staff";
+  const [openDesc, setOpenDesc] = useState(() => !!value.description?.trim());
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <FormField label="Task name" htmlFor="tk-name" className="sm:col-span-2">
         <Input id="tk-name" value={value.name} onChange={(e) => set("name", e.target.value)} />
       </FormField>
-      <FormField label="Task description" htmlFor="tk-desc" className="sm:col-span-2">
-        <Textarea
-          id="tk-desc"
-          rows={5}
-          value={value.description ?? ""}
-          onChange={(e) => set("description", e.target.value)}
+      <div className="sm:col-span-2" data-testid="tk-desc-field">
+        {openDesc ? (
+          <FormField label="Task description" htmlFor="tk-desc">
+            <Textarea
+              id="tk-desc"
+              rows={4}
+              autoFocus={!value.description}
+              value={value.description ?? ""}
+              onChange={(e) => set("description", e.target.value)}
+            />
+          </FormField>
+        ) : (
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-700">Task description</p>
+            <button
+              type="button"
+              aria-label="Edit description"
+              onClick={() => setOpenDesc(true)}
+              className="flex w-full items-center gap-2 rounded-lg border border-dashed border-ink-200 px-3 py-2 text-left text-sm text-ink-400 hover:border-ink-300 hover:text-ink-600"
+            >
+              <Pencil className="size-3.5" />
+              Add a description (optional)
+            </button>
+          </div>
+        )}
+      </div>
+      <FormField
+        label="Assigned to"
+        htmlFor="tk-assignees"
+        className="sm:col-span-2"
+        hint={
+          value.assignees.length > 1
+            ? "Primary is responsible for the task. Click a name to make it primary."
+            : "Everyone who works on it."
+        }
+      >
+        <Combobox
+          id="tk-assignees"
+          multiple
+          placeholder="Choose people"
+          options={people}
+          value={value.assignees}
+          onChange={(v) => onChange({ ...value, ...withPrimary(v, value.owner_id) })}
+        />
+        {value.assignees.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1" data-testid="tk-primary">
+            <span className="text-xs text-ink-500">Primary:</span>
+            {value.assignees.map((id) => {
+              const primary = id === value.owner_id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={primary}
+                  onClick={() => set("owner_id", id)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ring-1 ring-inset [&_svg]:size-3",
+                    primary
+                      ? "bg-amber-50 font-medium text-amber-800 ring-amber-200"
+                      : "bg-white text-ink-600 ring-ink-200 hover:bg-ink-50",
+                  )}
+                >
+                  <Star className={cn(primary && "fill-current")} />
+                  {name(id)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </FormField>
+      <FormField label="Status" htmlFor="tk-status">
+        <Combobox
+          id="tk-status"
+          clearable={false}
+          options={Object.entries(STATUS).map(([k, st]) => ({ value: k, label: st.label }))}
+          value={value.status}
+          onChange={(v) => v && set("status", v as TaskInput["status"])}
         />
       </FormField>
-      <FormField label="Project type">
-        <Segmented
-          className="flex h-9 w-full"
-          value={value.kind}
-          onChange={(k) => set("kind", k)}
-          options={[
-            {
-              value: "client",
-              label: (
-                <>
-                  <Building2 /> Client
-                </>
-              ),
-            },
-            {
-              value: "internal",
-              label: (
-                <>
-                  <Briefcase /> Internal
-                </>
-              ),
-            },
-          ]}
+      <FormField label="Priority">
+        <Switch
+          className="min-h-9"
+          checked={value.is_priority}
+          onChange={(on) => set("is_priority", on)}
+          label="Priority task"
         />
       </FormField>
-      {value.kind === "client" ? (
-        <FormField label="Which client?" htmlFor="tk-org">
-          <Combobox
-            id="tk-org"
-            placeholder="Choose a client"
-            options={opts(lookups.organizations)}
-            value={value.organization_id ?? ""}
-            onChange={(v) =>
-              onChange({
-                ...value,
-                organization_id: v || null,
-                domain_id: null,
-                client_service_id: null,
-                project_id: null,
-                deliverable_id: null,
-              })
-            }
-          />
-        </FormField>
-      ) : (
-        <FormField label="Which internal project?" htmlFor="tk-project">
-          <Combobox
-            id="tk-project"
-            placeholder="Choose a project"
-            options={opts(lookups.projects, value.internal_project_id)}
-            value={value.internal_project_id ?? ""}
-            onChange={(v) => set("internal_project_id", v || null)}
-          />
-        </FormField>
-      )}
-      {value.kind === "client" && value.organization_id && (
+    </div>
+  );
+}
+
+/** Card "Work for": type, category, the client or internal project, then domain/service and Project → Deliverable. */
+export function TaskWorkFields({ value, onChange, lookups }: FieldProps & { lookups: Lookups }) {
+  const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => onChange({ ...value, [k]: v });
+  const orgDomains = lookups.domains.filter((d) => d.organization_id === value.organization_id);
+  const orgServices = lookups.services.filter((s) => s.organization_id === value.organization_id);
+  const forOptions: ComboOption[] = [
+    ...lookups.organizations.map((o) => ({ value: `org:${o.id}`, label: o.name, hint: "Client" })),
+    ...lookups.projects
+      .filter((p) => p.is_active || p.id === value.internal_project_id)
+      .map((p) => ({ value: `int:${p.id}`, label: p.name, hint: "Internal" })),
+  ];
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <FormField label="Type" htmlFor="tk-type">
+        <Combobox
+          id="tk-type"
+          placeholder="Choose a type"
+          options={opts(lookups.types, value.type_id)}
+          value={value.type_id ?? ""}
+          onChange={(v) => set("type_id", v || null)}
+        />
+      </FormField>
+      <FormField label="Category" htmlFor="tk-category">
+        <Combobox
+          id="tk-category"
+          placeholder="Choose a category"
+          options={opts(lookups.categories, value.category_id)}
+          value={value.category_id ?? ""}
+          onChange={(v) => set("category_id", v || null)}
+        />
+      </FormField>
+      <FormField label="For" htmlFor="tk-for" className="sm:col-span-2" hint="A client, or an internal project.">
+        <Combobox
+          id="tk-for"
+          placeholder="Choose a client or internal project"
+          options={forOptions}
+          value={forValue(value)}
+          renderOption={(o) => (
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="truncate">{o.label}</span>
+              {o.hint === "Internal" && <Badge>Internal</Badge>}
+            </span>
+          )}
+          onChange={(v) =>
+            onChange({
+              ...value,
+              ...parseFor(v),
+              domain_id: null,
+              client_service_id: null,
+              project_id: null,
+              deliverable_id: null,
+            })
+          }
+        />
+      </FormField>
+      {value.kind === "client" && value.organization_id && (orgDomains.length > 0 || orgServices.length > 0) && (
         <>
           <FormField label="Domain (optional)" htmlFor="tk-domain">
             <Combobox
@@ -202,60 +289,6 @@ export function TaskDetailsFields({ value, onChange, lookups }: FieldProps & { l
         </>
       )}
       <ProjectPickers value={value} onChange={onChange} lookups={lookups} />
-      <FormField label="Type" htmlFor="tk-type">
-        <Combobox
-          id="tk-type"
-          placeholder="Choose a type"
-          options={opts(lookups.types, value.type_id)}
-          value={value.type_id ?? ""}
-          onChange={(v) => set("type_id", v || null)}
-        />
-      </FormField>
-      <FormField label="Category" htmlFor="tk-category">
-        <Combobox
-          id="tk-category"
-          placeholder="Choose a category"
-          options={opts(lookups.categories, value.category_id)}
-          value={value.category_id ?? ""}
-          onChange={(v) => set("category_id", v || null)}
-        />
-      </FormField>
-      <FormField label="Owner" htmlFor="tk-owner" hint="Responsible for the task.">
-        <Combobox
-          id="tk-owner"
-          clearable={false}
-          options={people}
-          value={value.owner_id}
-          onChange={(v) => v && set("owner_id", v)}
-        />
-      </FormField>
-      <FormField label="Assigned to" htmlFor="tk-assignees" hint="Everyone who works on it.">
-        <Combobox
-          id="tk-assignees"
-          multiple
-          placeholder="Choose people"
-          options={people}
-          value={value.assignees}
-          onChange={(v) => set("assignees", v)}
-        />
-      </FormField>
-      <FormField label="Status">
-        <RadioGroup
-          name="tk-status"
-          className="min-h-9 items-center"
-          value={value.status}
-          onChange={(v) => set("status", v)}
-          options={Object.entries(STATUS).map(([k, s]) => ({ value: k as TaskInput["status"], label: s.label }))}
-        />
-      </FormField>
-      <FormField label="Priority">
-        <Switch
-          className="min-h-9"
-          checked={value.is_priority}
-          onChange={(on) => set("is_priority", on)}
-          label="Priority task"
-        />
-      </FormField>
     </div>
   );
 }
@@ -345,22 +378,24 @@ function ProjectPickers({ value, onChange, lookups }: FieldProps & { lookups: Lo
           onChange={(v) => onChange({ ...value, project_id: v || null, deliverable_id: null })}
         />
       </FormField>
-      <FormField label="Deliverable (optional)" htmlFor="tk-pr-deliverable">
-        <Combobox
-          id="tk-pr-deliverable"
-          placeholder={
-            !value.project_id
-              ? "Choose the project first"
-              : deliverables.length
-                ? "Choose a deliverable"
-                : "No deliverables"
-          }
-          disabled={!value.project_id || !deliverables.length}
-          options={deliverables.map((d) => ({ value: d.id, label: d.name, hint: d.stage ?? undefined }))}
-          value={value.deliverable_id ?? ""}
-          onChange={(v) => onChange({ ...value, deliverable_id: v || null })}
-        />
-      </FormField>
+      {value.project_id && (
+        <FormField label="Deliverable (optional)" htmlFor="tk-pr-deliverable">
+          <Combobox
+            id="tk-pr-deliverable"
+            placeholder={
+              !value.project_id
+                ? "Choose the project first"
+                : deliverables.length
+                  ? "Choose a deliverable"
+                  : "No deliverables"
+            }
+            disabled={!value.project_id || !deliverables.length}
+            options={deliverables.map((d) => ({ value: d.id, label: d.name, hint: d.stage ?? undefined }))}
+            value={value.deliverable_id ?? ""}
+            onChange={(v) => onChange({ ...value, deliverable_id: v || null })}
+          />
+        </FormField>
+      )}
     </>
   );
 }

@@ -37,3 +37,7 @@ Detail /admin/<module>/:id         RecordHeader view (Back · title · badges ·
 - After a create, go to the new record's page. After a delete, go back to the list.
 - Filters a link can preset (e.g. `/admin/domains?client=<id>`) are just `FilterDef` keys.
 - Text: sentence case, short, no "successfully". Toasts name the thing: `Client "Acme" created.`
+
+## Optional long text
+
+A long text field that is rarely filled (e.g. a task description) starts **collapsed**: a dashed "Add a description (optional)" button with a pencil opens the textarea. It opens by itself when it already has text.
