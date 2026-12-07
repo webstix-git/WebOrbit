@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { brand } from "./brand";
 import { cn } from "@/lib/utils";
 
@@ -6,8 +7,33 @@ import { cn } from "@/lib/utils";
  * - logo made for dark backgrounds on a light page -> charcoal chip
  * - logo made for light backgrounds on a dark sidebar -> white chip
  * - no logo -> text wordmark
+ * Pass `to` to make it a link home.
  */
-export function BrandLogo({ className, onDark = false }: { className?: string; onDark?: boolean }) {
+export function BrandLogo({
+  to,
+  onNavigate,
+  ...props
+}: {
+  className?: string;
+  onDark?: boolean;
+  to?: string;
+  onNavigate?: () => void;
+}) {
+  const logo = <LogoImage {...props} />;
+  if (!to) return logo;
+  return (
+    <Link
+      to={to}
+      onClick={onNavigate}
+      aria-label={`${brand.name} home`}
+      className="inline-flex rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+    >
+      {logo}
+    </Link>
+  );
+}
+
+function LogoImage({ className, onDark = false }: { className?: string; onDark?: boolean }) {
   if (!brand.logo) {
     return (
       <span

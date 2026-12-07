@@ -88,7 +88,7 @@ function TeamRecord({
         backLabel="Teams"
         title={team.name}
         badges={<Badge tone={team.is_active ? "green" : "neutral"}>{team.is_active ? "Active" : "Inactive"}</Badge>}
-        subtitle={`${members.length} ${members.length === 1 ? "person" : "people"} · added ${formatDate(team.created_at)}`}
+        subtitle={`${members.length} ${members.length === 1 ? "person" : "people"} · added ${formatDate(team.created_at.slice(0, 10))}`}
         mode={edit.editing ? "edit" : "view"}
         busy={busy}
         canEdit={canManage}

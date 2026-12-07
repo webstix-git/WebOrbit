@@ -78,7 +78,7 @@ export function AdminShell() {
       <aside className="hidden w-64 shrink-0 bg-ink-900 lg:block">
         <div className="sticky top-0 flex h-screen flex-col">
           <div className="flex h-20 items-center px-5">
-            <BrandLogo onDark className="h-12 text-lg" />
+            <BrandLogo to="/admin" onDark className="h-12 text-lg" />
           </div>
           <div className="flex-1 overflow-y-auto">{nav}</div>
         </div>
@@ -93,7 +93,7 @@ export function AdminShell() {
           />
           <aside className="relative h-full w-72 overflow-y-auto bg-ink-900">
             <div className="flex h-16 items-center justify-between px-5">
-              <BrandLogo onDark className="h-10 text-lg" />
+              <BrandLogo to="/admin" onNavigate={() => setOpen(false)} onDark className="h-10 text-lg" />
               <button type="button" onClick={() => setOpen(false)} className="text-ink-300" aria-label="Close menu">
                 <X className="size-5" />
               </button>
