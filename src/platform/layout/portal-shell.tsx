@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ViewAsBanner } from "./view-as-banner";
 import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
 import { modules } from "@/platform/modules/registry";
@@ -19,6 +20,7 @@ export function PortalShell() {
   const tiles = launcherTiles(modules, me, "portal");
   return (
     <div className="min-h-screen bg-ink-50">
+      <ViewAsBanner />
       {me.kind === "staff" && (
         <div className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-1.5 text-xs font-medium text-amber-900">
           <Eye className="size-3.5" />

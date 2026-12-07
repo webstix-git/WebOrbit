@@ -17,7 +17,9 @@
   `npm run db:status | db:push | db:test | db:seed`, `npm run db:sql -- "select 1"`.
 - Auth settings: email + password on, **sign-ups off** (invite only), Site URL = the site, redirect URLs
   include `/set-password` and `/reset-password` for every site and `http://localhost:5173`.
-- Edge Functions: `npx supabase functions deploy invite-user --remote=<ref> --use-api` (Supabase CLI, same token; no Docker needed).
+- Edge Functions (`invite-user`, `view-as`): `npx supabase functions deploy <name> --project-ref <ref> --use-api`
+  (Supabase CLI, no Docker needed). The CLI wants a token shaped like `sbp_…` (with the proxy, any `sbp_` + 40 hex
+  placeholder) and asks for confirmation; add `--yes` once the deploy is agreed.
 - Built-in Supabase email is used in dev. It only delivers to members of the Supabase project team and is
   rate-limited, so inviting other people needs custom SMTP (Resend/Postmark, P3) or adding them to the team. Branded email (Resend/Postmark) arrives in P3.
 

@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Eye } from "lucide-react";
+import { startViewAs } from "@/platform/auth/view-as";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/platform/supabase";
 import { useQuery } from "@/platform/data/use-query";
 import { usePermission } from "@/platform/permissions/use-permission";
@@ -50,7 +53,8 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
   const me = useMe();
   const toast = useToast();
   const canManage = usePermission("admin.manage_users");
-  const [p, roles, markets, currentRoles, currentMarkets, , teams] = data;
+  const [p, roles, markets, currentRoles, currentMarkets, people, teams] = data;
+  const meRow = people.find((x) => x.id === me.id);
   const edit = useEditable<Draft>({
     display_name: p.display_name ?? "",
     status: p.status,
@@ -60,6 +64,9 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
   const [busy, setBusy] = useState(false);
   const roleOptions = rolesFor(roles, p.brand_id, p.kind);
   const superRole = roles.find((r) => r.key === "super_admin");
+  const isSuperTarget = roles.some((r) => r.key === "super_admin" && currentRoles.includes(r.id));
+  const canViewAs =
+    me.is_super_admin && p.kind === "staff" && p.status === "active" && p.id !== me.id && !isSuperTarget;
   const myTeams = teams
     .map((t) => ({ team: t, lead: t.team_members.find((m) => m.profile_id === p.id)?.is_lead }))
     .filter((x) => x.lead !== undefined);
@@ -138,6 +145,26 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
         onEdit={edit.start}
         onCancel={() => void edit.cancel()}
         onSave={() => void save()}
+        extra={
+          canViewAs && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await startViewAs(p.id, nameOf(meRow ?? p), window.location.pathname);
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : String(e));
+                  setBusy(false);
+                }
+              }}
+            >
+              <Eye />
+              View as
+            </Button>
+          )
+        }
       />
       <Card>
         <CardHeader title="Profile" />

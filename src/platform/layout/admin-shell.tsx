@@ -7,6 +7,7 @@ import { useMe } from "@/platform/auth/session";
 import { modules, getModule } from "@/platform/modules/registry";
 import { activeNavPath, appNav, launcherTiles } from "@/platform/modules/visible";
 import { UserMenu } from "./user-menu";
+import { ViewAsBanner } from "./view-as-banner";
 
 const link = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -102,6 +103,7 @@ export function AdminShell() {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
+        <ViewAsBanner />
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ink-200/80 bg-white/90 px-4 backdrop-blur sm:px-6">
           <button
             type="button"
