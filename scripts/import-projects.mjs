@@ -12,105 +12,22 @@
 // clients and client contacts these projects need. Prints counts only (no names, no emails).
 // Needs SUPABASE_ACCESS_TOKEN.
 
-import { readFileSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { randomBytes } from "node:crypto";
+import {
+  buildClients,
+  clientsSql,
+  connect,
+  die,
+  flag,
+  htmlToText,
+  inList,
+  jsonLiteral,
+  reporter,
+  targetState,
+} from "./lib/import-common.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const args = process.argv.slice(2);
-const flag = (f) => args.includes(f);
-const opt = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
-
-const source = opt("--source");
-const target = process.env.SUPABASE_PROJECT_REF || readFileSync(join(root, "supabase/project-ref"), "utf8").trim();
-const token = process.env.SUPABASE_ACCESS_TOKEN || "";
+const { read, write } = connect();
 const apply = flag("--apply");
 const all = flag("--all");
-
-function die(msg) {
-  console.error(`import: ${msg}`);
-  process.exit(1);
-}
-if (!source) die("--source <snapshot project ref> is required");
-if (!token) die("SUPABASE_ACCESS_TOKEN is not set");
-if (source === target) die("source and target are the same project");
-if (!existsSync(join(root, "supabase/project-ref")) && !process.env.SUPABASE_PROJECT_REF) die("no target ref");
-
-async function run(ref, sql) {
-  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: sql }),
-  });
-  const text = await res.text();
-  if (!res.ok) {
-    let msg = text;
-    try {
-      msg = JSON.parse(text).message ?? text;
-    } catch {
-      /* keep raw text */
-    }
-    throw new Error(msg);
-  }
-  return text ? JSON.parse(text) : [];
-}
-/** The snapshot is read-only for us: one SELECT per call, nothing else. */
-async function read(sql) {
-  if (!/^\s*(select|with)\b/i.test(sql) || sql.includes(";")) throw new Error("source: one SELECT only");
-  const rows = await run(source, `select coalesce(json_agg(x), '[]'::json) as rows from (${sql}) x`);
-  return rows[0].rows;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Old rich text (HTML from the editor and from emails) -> plain text with line breaks. Links keep their address.
-// Only real HTML tags are removed: "<name@example.com>" in pasted emails stays as text.
-// ---------------------------------------------------------------------------------------------------------------
-const TAGS =
-  "a|abbr|b|blockquote|body|br|caption|code|col|colgroup|div|em|font|h[1-6]|head|hr|html|i|img|li|meta|ol|p|pre|s|small|span|strike|strong|style|sub|sup|table|tbody|td|tfoot|th|thead|tr|u|ul";
-const ENTITIES = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  "#39": "'",
-  ndash: "–",
-  mdash: "—",
-  hellip: "…",
-  rsquo: "’",
-  lsquo: "‘",
-  ldquo: "“",
-  rdquo: "”",
-};
-export function htmlToText(html) {
-  if (!html) return "";
-  let s = String(html);
-  if (!new RegExp(`<\\/?(${TAGS})\\b`, "i").test(s)) return s.trim();
-  s = s.replace(/<(style|head)\b[\s\S]*?<\/\1>/gi, "");
-  s = s.replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_m, href, text) => {
-    const t = text.replace(/<[^>]+>/g, "").trim();
-    return !t || t === href || href.startsWith("mailto:") ? t || href.replace(/^mailto:/, "") : `${t} (${href})`;
-  });
-  s = s.replace(/<br\s*\/?>/gi, "\n");
-  s = s.replace(/<li\b[^>]*>/gi, "\n• ");
-  s = s.replace(/<\/(td|th)>/gi, "\t");
-  s = s.replace(/<hr\b[^>]*>/gi, "\n———\n");
-  s = s.replace(/<\/(p|div|h[1-6]|tr|ul|ol|blockquote|pre|table)>/gi, "\n");
-  s = s.replace(new RegExp(`<\\/?(${TAGS})\\b[^>]*>`, "gi"), "");
-  s = s.replace(/&(#\d+|#x[0-9a-f]+|[a-z0-9]+);/gi, (m, e) => {
-    if (e[0] === "#")
-      return String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1)));
-    return ENTITIES[e.toLowerCase()] ?? m;
-  });
-  return s
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-const inList = (ids) => (ids.length ? ids.map((i) => `'${i}'`).join(",") : "null");
 const minutes = (h) => (h == null ? null : Math.round(Number(h) * 60));
 
 /** Name for an old comment author who is not in WebOrbit. Never built from an email address (rule 7). */
@@ -154,98 +71,18 @@ async function main() {
   ]);
 
   // --- What WebOrbit already has ----------------------------------------------------------------------------------
-  const [staffRows, marketRows, orgRows] = await Promise.all([
-    run(target, "select id from public.profiles where kind = 'staff'"),
-    run(target, "select id, code from public.markets where code is not null"),
-    run(target, "select id, brand_id, lower(trim(name)) as key from public.organizations where deleted_at is null"),
+  const state = await targetState(write);
+  const { staff, isStaff } = state;
+  const existingContacts = await write(
+    `select id, organization_id from public.contacts where deleted_at is null and organization_id in (${inList(orgIds)})`,
+  );
+  const { report, note } = reporter();
+
+  const { newOrgs, newContacts, contactAlias } = buildClients(orgs, contacts, state, note);
+  const contactOrg = new Map([
+    ...existingContacts.map((c) => [c.id, c.organization_id]),
+    ...newContacts.map((c) => [c.id, c.organization_id]),
   ]);
-  const staff = new Set(staffRows.map((r) => r.id));
-  const marketOf = new Map(marketRows.map((r) => [r.code, r.id]));
-  const takenNames = new Set(orgRows.map((r) => `${r.brand_id}|${r.key}`));
-  const existingOrg = new Set(orgRows.map((r) => r.id));
-  const isStaff = (id) => (id && staff.has(id) ? id : null);
-  const report = {};
-  const note = (k, n = 1) => (report[k] = (report[k] ?? 0) + n);
-
-  // --- Clients (brand and market by the P1 rule: Midwest when type mwf or a market is set) ----------------------
-  const newOrgs = [];
-  for (const o of orgs) {
-    if (existingOrg.has(o.id)) {
-      note("clients already in WebOrbit");
-      continue;
-    }
-    const mwf = o.type === "mwf";
-    const conflict = !!o.location && !mwf; // decision Q3: WebStix, no market, needs review
-    const brand = mwf ? "midwest" : "webstix";
-    const market = mwf && o.location ? (marketOf.get(o.location) ?? null) : null;
-    const review = conflict || (mwf && !market);
-    if (review) note("clients flagged needs review (brand/market unclear)");
-    let name = String(o.name ?? "").trim() || "Unnamed client";
-    while (takenNames.has(`${brand}|${name.toLowerCase()}`)) {
-      name = `${name} (2)`;
-      note("clients renamed (duplicate name)");
-    }
-    takenNames.add(`${brand}|${name.toLowerCase()}`);
-    newOrgs.push({
-      id: o.id,
-      brand_id: brand,
-      market_id: market,
-      name,
-      kind: o.type === "partner" ? "partner" : "direct",
-      needs_review: review,
-      phone: o.phone || null,
-      website: o.website || null,
-      address_line1: o.address || null,
-      city: o.city || null,
-      region: o.state || null,
-      postal_code: o.zip_code || null,
-      country: o.country || "US",
-      social_links: o.social_links && typeof o.social_links === "object" ? o.social_links : {},
-      notes: o.notes || null,
-      created_at: o.created_at,
-      created_by: isStaff(o.created_by),
-    });
-  }
-
-  // --- Client contacts (one per email per client; one primary per client, the oldest) ---------------------------
-  const newContacts = [];
-  const contactAlias = new Map(); // dropped duplicate -> kept contact
-  const seenEmail = new Map();
-  const hasPrimary = new Set();
-  for (const c of contacts) {
-    if (existingOrg.has(c.organization_id)) continue; // that client's contacts come with the P1 import
-    const email = c.email ? String(c.email).trim().toLowerCase() || null : null;
-    const key = email && `${c.organization_id}|${email}`;
-    if (key && seenEmail.has(key)) {
-      contactAlias.set(c.id, seenEmail.get(key));
-      note("contacts merged (same email on one client)");
-      continue;
-    }
-    const first = (c.first_name ?? "").trim();
-    const last = (c.last_name ?? "").trim();
-    if (!first && !last && !email) {
-      note("contacts skipped (no name or email)");
-      continue;
-    }
-    if (key) seenEmail.set(key, c.id);
-    const primary = !!c.is_primary && !hasPrimary.has(c.organization_id);
-    if (primary) hasPrimary.add(c.organization_id);
-    newContacts.push({
-      id: c.id,
-      organization_id: c.organization_id,
-      first_name: first,
-      last_name: last,
-      email,
-      phone: c.phone || null,
-      mobile: c.mobile || null,
-      job_title: c.job_title || null,
-      is_primary: primary,
-      notes: c.notes || null,
-      created_at: c.created_at,
-      created_by: isStaff(c.created_by),
-    });
-  }
-  const contactIds = new Set(newContacts.map((c) => c.id));
 
   // --- Projects ----------------------------------------------------------------------------------------------------
   let needUnassigned = false;
@@ -324,7 +161,7 @@ async function main() {
       );
     } else if (m.contact_id) {
       const c = contactAlias.get(m.contact_id) ?? m.contact_id;
-      if (!contactIds.has(c) || p.organization_id !== newContacts.find((x) => x.id === c)?.organization_id) {
+      if (contactOrg.get(c) !== p.organization_id) {
         note("client members skipped (contact not on the project's client)");
         continue;
       }
@@ -396,20 +233,12 @@ async function main() {
   }
 
   // --- Write, in one transaction ---------------------------------------------------------------------------------
-  const tag = `j${randomBytes(6).toString("hex")}`;
-  const j = (v) => `$${tag}$${JSON.stringify(v)}$${tag}$::jsonb`;
+  const j = jsonLiteral();
   const sql = `
 begin;
 create temp table imp_started on commit drop as select now() as at;
 
-insert into public.organizations (id, brand_id, market_id, name, kind, needs_review, phone, website, address_line1,
-  city, region, postal_code, country, social_links, notes, created_at, created_by)
-select id, brand_id, market_id, name, kind, needs_review, phone, website, address_line1, city, region, postal_code,
-  country, coalesce(social_links, '{}'), notes, created_at, created_by
-from jsonb_to_recordset(${j(newOrgs)}) as x(id uuid, brand_id text, market_id uuid, name text, kind text,
-  needs_review boolean, phone text, website text, address_line1 text, city text, region text, postal_code text,
-  country text, social_links jsonb, notes text, created_at timestamptz, created_by uuid)
-on conflict (id) do nothing;
+${clientsSql(j, newOrgs, newContacts)}
 
 ${
   needUnassigned
@@ -419,16 +248,6 @@ where not exists (select 1 from public.organizations where brand_id = 'webstix' 
     : ""
 }
 
-insert into public.contacts (id, organization_id, first_name, last_name, email, phone, mobile, job_title, is_primary,
-  notes, created_at, created_by)
-select id, organization_id, first_name, last_name, email, phone, mobile, job_title,
-  is_primary and not exists (select 1 from public.contacts c where c.organization_id = x.organization_id and c.is_primary and c.deleted_at is null),
-  notes, created_at, created_by
-from jsonb_to_recordset(${j(newContacts)}) as x(id uuid, organization_id uuid, first_name text, last_name text,
-  email text, phone text, mobile text, job_title text, is_primary boolean, notes text, created_at timestamptz,
-  created_by uuid)
-where not exists (select 1 from public.contacts c where c.organization_id = x.organization_id and c.email = x.email and c.deleted_at is null)
-on conflict (id) do nothing;
 
 create temp table imp_projects on commit drop as
 select x.*, case when x.organization_id = 'unassigned'
@@ -538,7 +357,7 @@ select
   (select count(*) from public.projects where code is not null and id in (select id from imp_projects))::int as with_code;
 ${apply ? "commit;" : "rollback;"}`;
 
-  const result = await run(target, sql);
+  const result = await write(sql);
   const after = Array.isArray(result) ? result[0] : result;
   console.log(
     `import: ${apply ? "APPLIED" : "DRY RUN (rolled back)"} · ${all ? "all projects" : "active projects"} · ${((Date.now() - t0) / 1000).toFixed(1)}s`,

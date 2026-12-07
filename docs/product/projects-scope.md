@@ -170,8 +170,8 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
 Not in this round: the import from the old app (dry run next), email notifications and reply-by-email (P3 email
 service), the portal page (P5; the database rules for clients are already in place and tested).
 
-**Import (2026-12-07):** active projects, their deliverables and conversations are in dev, from the refreshed
-snapshot: [projects-import.md](../migration/projects-import.md). Old (completed) projects follow with `--all`.
+**Import (2026-12-07):** all 90 projects with their deliverables and conversations, and every client and contact,
+are in dev from the refreshed snapshot: [projects-import.md](../migration/projects-import.md).
 
 Where P3 stands as a whole: [p3-stock-take.md](p3-stock-take.md).
 
