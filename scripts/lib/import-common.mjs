@@ -4,7 +4,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -157,7 +157,17 @@ export function htmlToText(html) {
  * Brand: Midwest when type mwf; a market set on a non-mwf client = conflict -> WebStix, no market, needs review.
  * Contacts: e-mail lower-case, one per e-mail per client (duplicates merged), one primary per client (the oldest).
  */
-export function buildClients(orgs, contacts, state, note) {
+/** Stable id for a row made by the import (same input, same id), so re-runs find it. */
+export function stableId(...parts) {
+  const h = createHash("md5").update(parts.join("|")).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
+ * `links` (optional): old contact_organizations rows. A person who is a contact at a second client gets a contact
+ * row there too (WebOrbit keeps one contact row per client, p1-data-model.md).
+ */
+export function buildClients(orgs, contacts, state, note, links = []) {
   const { isStaff, marketOf, takenNames, existingOrg } = state;
   const newOrgs = [];
   for (const o of orgs) {
@@ -207,8 +217,17 @@ export function buildClients(orgs, contacts, state, note) {
     const email = c.email ? String(c.email).trim().toLowerCase() || null : null;
     const key = email && `${c.organization_id}|${email}`;
     if (key && seenEmail.has(key)) {
-      contactAlias.set(c.id, seenEmail.get(key));
+      const keptId = seenEmail.get(key);
+      contactAlias.set(c.id, keptId);
       note("contacts merged (same email on one client)");
+      // Keep what only the duplicate had.
+      const kept = newContacts.find((x) => x.id === keptId);
+      if (kept)
+        for (const f of ["phone", "mobile", "job_title", "notes"])
+          if (!kept[f] && c[f]) {
+            kept[f] = c[f];
+            note("contact details taken from a merged duplicate");
+          }
       continue;
     }
     const first = (c.first_name ?? "").trim();
@@ -234,6 +253,29 @@ export function buildClients(orgs, contacts, state, note) {
       created_at: c.created_at,
       created_by: isStaff(c.created_by),
     });
+  }
+
+  // --- The same person at a second client (old contact_organizations) ------------------------------------------
+  const orgIds = new Set([...existingOrg, ...newOrgs.map((o) => o.id)]);
+  const byId = new Map(newContacts.map((c) => [c.id, c]));
+  for (const l of links) {
+    const base = byId.get(contactAlias.get(l.contact_id) ?? l.contact_id);
+    if (!base || base.organization_id === l.organization_id) continue;
+    if (!orgIds.has(l.organization_id)) {
+      note("second-client links skipped (client not imported)");
+      continue;
+    }
+    if (base.email && seenEmail.has(`${l.organization_id}|${base.email}`)) continue;
+    const id = stableId("contact", base.id, l.organization_id);
+    if (base.email) seenEmail.set(`${l.organization_id}|${base.email}`, id);
+    newContacts.push({
+      ...base,
+      id,
+      organization_id: l.organization_id,
+      is_primary: false,
+      created_at: l.created_at ?? base.created_at,
+    });
+    note("contacts added at a second client");
   }
 
   return { newOrgs, newContacts, contactAlias };
@@ -262,6 +304,17 @@ from jsonb_to_recordset(${j(newContacts)}) as x(id uuid, organization_id uuid, f
   created_by uuid)
 where not exists (select 1 from public.contacts c where c.organization_id = x.organization_id and c.email = x.email and c.deleted_at is null)
 on conflict (id) do nothing;
+
+-- Re-runs fill details that were missing (never overwrite what someone has typed in WebOrbit).
+update public.contacts c set
+  phone = coalesce(nullif(c.phone, ''), x.phone),
+  mobile = coalesce(nullif(c.mobile, ''), x.mobile),
+  job_title = coalesce(nullif(c.job_title, ''), x.job_title),
+  notes = coalesce(nullif(c.notes, ''), x.notes)
+from jsonb_to_recordset(${j(newContacts)}) as x(id uuid, phone text, mobile text, job_title text, notes text)
+where c.id = x.id
+  and (c.phone is null and x.phone is not null or c.mobile is null and x.mobile is not null
+       or nullif(c.job_title, '') is null and x.job_title is not null or c.notes is null and x.notes is not null);
 `;
 }
 

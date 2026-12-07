@@ -25,9 +25,10 @@ const apply = flag("--apply");
 
 async function main() {
   const t0 = Date.now();
-  const [orgs, contacts] = await Promise.all([
+  const [orgs, contacts, links] = await Promise.all([
     read("select * from organizations order by created_at, id"),
     read("select * from contacts order by created_at, id"),
+    read("select * from contact_organizations order by created_at"),
   ]);
   const state = await targetState(write);
   const { report, note } = reporter();
@@ -42,6 +43,7 @@ async function main() {
     contacts.filter((c) => known.has(c.organization_id)),
     state,
     note,
+    links,
   );
   const j = jsonLiteral();
   const sql = `

@@ -55,6 +55,7 @@ Rules:
 Check report of the first run: 125 staff memberships, 6 owners and 47 assignees wait for their people (mostly Midwest
 staff and 3 former WebStix staff); 229 comments are shown by author name for now (Midwest staff, clients); 6 internal
 projects lost a client link; 2 client projects went under Unassigned; 1 project had no type (imported as Regular).
+| 2026-12-07 | clients re-run, dev | + 2 contacts for people who are contacts at a second client (old `contact_organizations`); phone and job title kept from 2 merged duplicates: 356 contacts. Organization fields checked against the old app: all equal. |
 | 2026-12-07 | domains, dev | 538 domains (84 under Unassigned, 23 given their contacts' client, 4 names cleaned, 4 `www.` duplicates merged), 305 domain contacts, catalog 6 categories / 9 services (3 duplicate names merged), 201 client services. 81 vendor-tool "domains" left for the Vault app. |
 | 2026-12-07 | staff, dev | 78 staff logins (62 Midwest staff, 5 Midwest managers, 7 Midwest + 3 WebStix deactivated, 1 WebStix employee), 97 market links; old ids kept, no passwords, no e-mails sent. |
 | 2026-12-07 | projects re-run, dev | People linked back: all 497 deliverable assignees, 509 members (106 owners), 40 sales reps; only the 119 client-written comments still show a name. |
@@ -67,6 +68,9 @@ cycle is per client service). Old billing types: annually → annual, along with
 Staff rules (inventory §3): sales_rep, digital_team, guest → `midwest_staff` with their markets; management →
 `midwest_manager`; user, admin → `employee`. Inactive and deleted people are deactivated and blocked from signing in.
 A login that already exists in WebOrbit under another id (same e-mail) is matched by e-mail.
+
+Linked to organizations in the old app but not imported (their modules come later): `estimates` 123 (Sales),
+`chat_conversations` 41 (chat), `emergency_clients` 8 / `emergency_incidents` 5, `customers` 7 (archive).
 
 Not yet: client portal logins (74 old client users; contacts are not linked to logins yet), the `legacy` archive
 schema, and the old planner tasks / time (Tasks & Time import).
