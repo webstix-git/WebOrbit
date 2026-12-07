@@ -63,10 +63,10 @@ statuses). Scope follows the platform: own / team / market / all (`app.perm_scop
 | WebStix employee           | projects they own, are a member of, or have a task on                                                   | create; edit the ones they own or are members of | –      | –        |
 | WebStix manager            | the same, plus their team's projects                                                                    | yes                                              | team   | –        |
 | Super Admin                | everything, internal projects included                                                                  | yes                                              | all    | yes      |
-| Midwest staff              | projects of organizations in their markets (not internal ones)                                          | per role (§10 Q5)                                | –      | –        |
+| Midwest staff              | projects of organizations in their markets (not internal ones)                                          | view only                                        | –      | –        |
 | Client (portal, P5 logins) | their organization's projects: status, stage timeline, client-visible deliverables, comments, approvals | comment, approve / ask for changes               | –      | –        |
 
-Rules the database enforces (RLS, each with a test in `supabase/tests/005_projects_rls.sql`):
+Rules the database enforces (RLS, each with a test in `supabase/tests/006_projects_rls.sql`):
 
 - Clients only see rows of `app.my_organization()`, only `visibility = 'client'` deliverables and comments, never
   time, estimates, internal notes or internal projects.
@@ -84,7 +84,7 @@ Every table carries `brand_id`, `market_id` (copied from the organization by `ap
 | `project_members`      | project, `profile_id` (staff) **or** `contact_id` (client), `notify_on_comments`                                                                                                                                                                                                                                                                                                           |
 | `project_stages`       | per brand: name, colour, sort, `client_visible`, `on_timeline` (Information gathering, Design, First draft, Feedback, Final revision, Development, SEO, Launch)                                                                                                                                                                                                                            |
 | `project_statuses`     | per brand: name, colour, `is_closed`, `is_default`, sort                                                                                                                                                                                                                                                                                                                                   |
-| `deliverables`         | project, stage, code, name, description, `status` (`not_started`, `in_progress`, `waiting_client`, `approved`, `done`), assignee, `due_on`, `estimate_minutes`, `visibility` (`client`, `team`), sort, `approval` (`none`, `requested`, `approved`, `changes_requested`), `approved_by`, `approved_at`, `legacy_id`                                                                        |
+| `deliverables`         | project, stage, code, name, description, `status` (`not_started`, `in_progress`, `waiting`, `completed`: the old four), `needs_approval`, assignee, `due_on`, `estimate_minutes`, `visibility` (`client`, `team`), sort, `approval` (`none`, `requested`, `approved`, `changes_requested`), `approved_by`, `approved_at`, `legacy_id`                                                                        |
 | `deliverable_comments` | deliverable, author (profile), body, `visibility` (`client`, `team`), `source` (`app`, `email`), attachments later (P3 files)                                                                                                                                                                                                                                                              |
 | `project_activity`     | who changed what (status, stage, next step, approvals), like `task_activity`                                                                                                                                                                                                                                                                                                               |
 | `project_templates`    | per brand: name, `type` default, active; `project_template_items` (stage, name, description, estimate, visibility, sort)                                                                                                                                                                                                                                                                   |
@@ -148,14 +148,16 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
    a deliverable. Time is logged once (no copies).
 2. **Classic stage view first.** The data confirms it (88 of 90 projects); Sheet and Threads are not carried over.
 
+3. **Types (2026-12-07):** Next.js (`website_quick`), Regular (`website_regular`), SEO (`seo`), Internal (`internal`).
+4. **Deliverable statuses:** the old four: Yet to start, In progress, Waiting, Completed.
+5. **Approvals:** only on deliverables marked **needs approval** (in the templates: First draft, Final revision,
+   Launch). Approving completes the deliverable; asking for changes (with a note) puts it back to In progress.
+6. **Reports:** start with **Active projects: hours vs estimate**; the others later (P4).
+7. **Midwest staff:** view only, in their markets.
+8. **Reply to comments by email:** later, with Tickets and the P3 email service.
+9. **Checklists:** dropped (not carried over).
+
 ## 10. Open questions
 
-1. **Project types:** keep Next.js / Regular / Internal (and add SEO), or a simpler Website / SEO / Internal?
-2. **Deliverable statuses:** the five above (with "Waiting on client" and "Approved"), or the old four?
-3. **Approvals:** on every client-visible deliverable, or only those marked "needs approval" (e.g. First draft,
-   Final revision, Launch)?
-4. **Reports first:** the old app has 7. Suggest starting with "Active projects: hours vs estimate" and "Time by
-   project / deliverable"; the rest later (P4).
-5. **Midwest staff:** may they create and edit projects for their markets, or only view?
-6. **Inbound email** (reply-to-comment): with Tickets later in P3 (suggested), or with Projects now?
-7. **Checklists** (25 on projects): carry over as deliverables, or drop?
+None for this round. Built: `supabase/migrations/202612070008_projects_module.sql`, tests
+`supabase/tests/006_projects_rls.sql`, module `src/modules/projects/`.
