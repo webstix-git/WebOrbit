@@ -7,8 +7,8 @@
 //   node scripts/import-staff.mjs --source <snapshot ref> --apply   create the logins and profiles
 //
 // Old ids are kept (projects, comments and tasks then find their people). Passwords: scripts/import-passwords.mjs
-// copies the old ones afterwards. No passwords are set here and no e-mails are
-// sent: people sign in with a reset link when the switch-over happens. Inactive and deleted people are imported
+// copies the old ones afterwards, so people sign in with the password they already have. No passwords are set
+// here and no e-mails are sent. Inactive and deleted people are imported
 // deactivated and blocked from signing in. Client logins are a separate step.
 // Reads the snapshot with SELECTs only. The service-role key is fetched at run time and kept in memory only.
 // Needs SUPABASE_ACCESS_TOKEN.
