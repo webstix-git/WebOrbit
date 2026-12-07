@@ -115,7 +115,12 @@ export interface DeliverableHours {
 export interface Comment {
   id: string;
   deliverable_id: string;
-  author_id: string;
+  /** Null on comments imported from the old app whose author is not in WebOrbit (see legacy_author). */
+  author_id: string | null;
+  /** Imported comments: the old author's name when they are not a WebOrbit person. */
+  legacy_author: string | null;
+  /** "email" when it arrived as an email reply. */
+  source: "app" | "email";
   body: string;
   visibility: Visibility;
   created_at: string;
@@ -318,7 +323,7 @@ export const api = {
   comments: (deliverableId: string) =>
     supabase
       .from("deliverable_comments")
-      .select("id, deliverable_id, author_id, body, visibility, created_at")
+      .select("id, deliverable_id, author_id, legacy_author, source, body, visibility, created_at")
       .eq("deliverable_id", deliverableId)
       .order("created_at")
       .then(unwrap) as Promise<Comment[]>,

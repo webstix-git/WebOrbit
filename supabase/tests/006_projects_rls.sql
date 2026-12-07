@@ -300,6 +300,28 @@ do $$ begin
   assert not found, 'FAIL 7c: only Super Admin hard deletes';
 end $$;
 
+-- 8. Imported comments: an old author kept by name (no author_id); people in the app cannot do the same.
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000e2","aal":"aal1"}';
+do $$ begin
+  begin
+    insert into public.deliverable_comments (deliverable_id, author_id, legacy_author, body)
+    select id, null, 'Someone else', 'Pretend' from public.deliverables
+    where project_id = '00000000-0000-4000-b100-0000000000e1' and name = 'First draft';
+    raise exception 'FAIL 8a: staff wrote a comment as someone else';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ declare v uuid; begin
+  select id into v from public.deliverables where project_id = '00000000-0000-4000-b100-0000000000e1' and name = 'First draft';
+  insert into public.deliverable_comments (deliverable_id, author_id, legacy_author, body) values (v, null, 'Old client', 'Imported');
+  begin
+    insert into public.deliverable_comments (deliverable_id, author_id, body) values (v, null, 'No author');
+    raise exception 'FAIL 8b: a comment with no author at all';
+  exception when check_violation then null;
+  end;
+end $$;
+
 reset role;
 select 'ALL PROJECTS TESTS PASSED' as result;
 rollback;

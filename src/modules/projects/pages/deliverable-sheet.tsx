@@ -474,12 +474,15 @@ function Comments({
         {rows.map((c) => (
           <li key={c.id} className="rounded-lg bg-ink-50 px-3 py-2">
             <p className="flex items-center gap-2 text-xs text-ink-500">
-              <span className="font-medium text-ink-700">{personName(people, c.author_id) || "Client"}</span>
+              <span className="font-medium text-ink-700">
+                {(c.author_id && personName(people, c.author_id)) || c.legacy_author || "Client"}
+              </span>
               {new Date(c.created_at).toLocaleString("en-US", {
                 timeZone: me!.timezone,
                 dateStyle: "medium",
                 timeStyle: "short",
               })}
+              {c.source === "email" && <Badge>By email</Badge>}
               {c.visibility === "team" && <Badge>Team only</Badge>}
             </p>
             <p className="mt-0.5 text-sm whitespace-pre-line text-ink-900">{c.body}</p>
