@@ -17,9 +17,11 @@ node scripts/import-clients.mjs --source <snapshot ref> [--apply]        # every
 node scripts/import-domains.mjs --source <snapshot ref> [--apply]        # domains and services (after clients)
 node scripts/import-staff.mjs --source <snapshot ref> [--apply]          # staff not in WebOrbit yet
 node scripts/import-tasks.mjs --source <snapshot ref> [--apply]          # Day Planner (after projects)
+node scripts/import-passwords.mjs --source <snapshot ref> [--apply]      # old passwords for imported logins
 ```
 
-Order at switch-over: clients → domains → staff → projects (`--all`) → tasks. Every script can be re-run: it adds only
+Order at switch-over: clients → domains → staff → projects (`--all`) → tasks → passwords (last, so passwords
+changed in the old app until then come across). Every script can be re-run: it adds only
 what is new and, for projects, links rows to people imported since.
 
 Needs `SUPABASE_ACCESS_TOKEN`. One transaction per run (tasks: one per batch of 400, the API's size limit); prints counts and a check report (no names, no emails).
@@ -58,6 +60,7 @@ Rules:
 | 2026-12-07 | domains, dev | 538 domains (84 under Unassigned, 23 given their contacts' client, 4 names cleaned, 4 `www.` duplicates merged), 305 domain contacts, catalog 6 categories / 9 services (3 duplicate names merged), 201 client services. 81 vendor-tool "domains" left for the Vault app. |
 | 2026-12-07 | staff, dev | 78 staff logins (62 Midwest staff, 5 Midwest managers, 7 Midwest + 3 WebStix deactivated, 1 WebStix employee), 97 market links; old ids kept, no passwords, no e-mails sent. |
 | 2026-12-07 | projects re-run, dev | People linked back: all 497 deliverable assignees, 509 members (106 owners), 40 sales reps; only the 119 client-written comments still show a name. |
+| 2026-12-07 | passwords, dev | 91 logins now take their old-app password; 5 that had already signed in to WebOrbit kept theirs; 10 deactivated skipped. Re-run: no changes. |
 | 2026-12-07 | Day Planner, dev | 12,643 tasks (2,498 internal, 3,041 on a project, 4,156 under Unassigned), 12,644 assignees, 16,455 day logs (17,196 logs + 15,077 day plans merged per task, person and day), 6,196 timer entries, 92,637 history events, 486 late-work sessions. Hours old vs new: logged 14,106 / 14,105 (rounding), billable 11,708 / 11,708, overrun 3,158 / 3,158. Re-run: no changes. |
 
 Check report of the first projects run: 125 staff memberships, 6 owners and 47 assignees wait for their people
@@ -73,6 +76,11 @@ cycle is per client service). Old billing types: annually → annual, along with
 Staff rules (inventory §3): sales_rep, digital_team, guest → `midwest_staff` with their markets; management →
 `midwest_manager`; user, admin → `employee`. Inactive and deleted people are deactivated and blocked from signing in.
 A login that already exists in WebOrbit under another id (same e-mail) is matched by e-mail.
+
+Passwords (`import-passwords.mjs`): people keep the password they use in the old app; nobody has to reset. Supabase
+stores passwords only as bcrypt hashes and both apps use Supabase Auth, so the old hash is copied into the WebOrbit
+login (same id, else same e-mail). A login that has already signed in to WebOrbit keeps its WebOrbit password;
+deactivated logins are skipped. Hashes are never printed. Checked on dev: a login with a copied hash signs in.
 
 Linked to organizations in the old app but not imported (their modules come later): `estimates` 123 (Sales),
 `chat_conversations` 41 (chat), `emergency_clients` 8 / `emergency_incidents` 5, `customers` 7 (archive).
