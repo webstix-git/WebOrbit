@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
 import { api, type MarketRow, type ProfileRow, type RoleRow, type TeamRow } from "../api";
 import { CheckList, marketsFor, rolesFor } from "./role-pickers";
+import { SetPasswordCard } from "./set-password-card";
 
 export default function UserDetail() {
   const { id = "" } = useParams();
@@ -194,6 +195,9 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
           )}
         </div>
       </Card>
+      {me.is_super_admin && p.id !== me.id && p.status !== "invited" && (
+        <SetPasswordCard profileId={p.id} name={nameOf(p)} />
+      )}
       {p.kind === "staff" && (
         <Card data-testid="user-teams">
           <CardHeader
