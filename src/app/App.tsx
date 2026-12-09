@@ -1,7 +1,14 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "@/platform/auth/session";
-import { ForgotPasswordPage, LandingRedirect, LoginPage, MfaPage, SetPasswordPage } from "@/platform/auth/pages";
+import {
+  ForgotPasswordPage,
+  LandingRedirect,
+  LoginPage,
+  MfaPage,
+  SetPasswordPage,
+  ViewAsPage,
+} from "@/platform/auth/pages";
 import { AreaGate, moduleRoutes } from "@/platform/modules/routes";
 import { FullPageSpinner } from "@/platform/auth/pages";
 import { Launcher } from "@/platform/layout/launcher";
@@ -32,6 +39,7 @@ export default function App() {
               <Route path="/reset-password" element={<SetPasswordPage />} />
               <Route path="/set-password" element={<SetPasswordPage invite />} />
               <Route path="/mfa" element={<MfaPage />} />
+              <Route path="/view-as" element={<ViewAsPage />} />
               <Route
                 path="/admin"
                 element={

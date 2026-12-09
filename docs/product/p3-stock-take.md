@@ -30,3 +30,21 @@ questionnaire reminders, Tickets' inbound email.
 3. **Tickets** with inbound email; the "Ticket" task type then links a task to a ticket.
 4. **SEO**; the "SEO" task type then links a task to the SEO work.
 5. **Questionnaires** + reminders, with files.
+
+## Started 2026-12-09
+
+- **Super Admin on both sites + View as anyone** (done): a Super Admin can sign in on the WebStix and the Midwest site;
+  View as works for staff of either brand and for customers, opening the person's own site when its address is set.
+  See [auth-and-roles.md](../engineering/auth-and-roles.md).
+
+## Needed from Ram
+
+1. **Midwest dev site on Vercel**: a second Vercel project from this repo (e.g. `weborbit-midwest`) with
+   `VITE_BRAND=midwest`, the same Supabase URL and anon key, plus `VITE_SITE_URL_WEBSTIX` and
+   `VITE_SITE_URL_MIDWEST` on both projects. Or a Vercel access token (saved as a network secret, never in chat) so
+   the agent can set it up.
+2. **Email provider account** (Postmark recommended, Resend also fine): an account, the server API token (saved as a
+   network secret), and the DNS records it shows added for `webstix.com` and `midwestportal.com` (DKIM +
+   Return-Path) by whoever manages DNS.
+3. **Sender names and addresses** per brand (e.g. "WebStix <notifications@…>", "Midwest Family Support <…>").
+4. **Confirm the order** above.

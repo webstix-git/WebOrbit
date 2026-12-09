@@ -30,6 +30,10 @@
 | `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com   |
 | `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars                            | midwestportal.com |
 
+Both projects also set `VITE_SITE_URL_WEBSTIX` and `VITE_SITE_URL_MIDWEST` (the two sites' addresses in that
+environment), so a Super Admin's View as opens the other brand's site. Unset means "view on this site"; there is no
+default, so a dev build never points at a live site.
+
 Both use `vercel.json` (build `npm run build:site`, output `dist`, SPA rewrite).
 
 ## First Super Admin (once per environment)

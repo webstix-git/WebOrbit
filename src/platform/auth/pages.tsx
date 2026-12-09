@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { supabase, supabaseConfigured } from "@/platform/supabase";
 import { brand } from "@/platform/brand/brand";
+import { viewingAs } from "@/platform/auth/view-as";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { AuthLayout, FormError } from "./auth-layout";
@@ -20,7 +21,7 @@ export function LandingRedirect() {
   const { loading, session, me, recovery, signOut } = useAuth();
   if (loading) return <FullPageSpinner />;
   if (recovery) return <Navigate to="/reset-password" replace />;
-  const landing = resolveLanding(me, brand.id, Boolean(session));
+  const landing = resolveLanding(me, brand.id, Boolean(session), Boolean(viewingAs()));
   switch (landing.kind) {
     case "login":
       return <Navigate to="/login" replace />;
@@ -282,5 +283,32 @@ export function FullPageSpinner() {
     <div className="flex min-h-screen items-center justify-center bg-ink-50" aria-busy="true">
       <span className="h-6 w-6 animate-spin rounded-full border-2 border-ink-200 border-t-brand-600" />
     </div>
+  );
+}
+
+let viewAsRun: Promise<string> | null = null;
+
+/** "/view-as": a Super Admin's "View as" from the other brand's site lands here with a one-time token. */
+export function ViewAsPage() {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const hash = window.location.hash;
+    window.history.replaceState(null, "", "/view-as");
+    // Once per page load (React runs effects twice in development; the token works once).
+    viewAsRun ??= import("./view-as").then((m) => m.finishViewAs(hash));
+    viewAsRun
+      .then((to) => window.location.assign(to))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  if (!error) return <FullPageSpinner />;
+  return (
+    <AuthLayout title="Couldn't open View as">
+      <div className="space-y-4">
+        <FormError>{error}</FormError>
+        <Button variant="outline" className="w-full" onClick={() => window.location.assign("/")}>
+          Go to sign in
+        </Button>
+      </div>
+    </AuthLayout>
   );
 }

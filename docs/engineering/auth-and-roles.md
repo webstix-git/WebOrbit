@@ -25,22 +25,28 @@ manager, organization or email, even on their own row.
    modules switched on for their site.
 3. `/` decides where to go (`resolveLanding` in `src/platform/auth/landing.ts`):
 
-| Situation                         | Result                                                 |
-| --------------------------------- | ------------------------------------------------------ |
-| Not signed in                     | `/login`                                               |
-| Account belongs to the other site | Refused ("sign in on the other site")                  |
-| Deactivated / not yet active      | Refused with the reason                                |
-| Staff, MFA required and not done  | `/mfa` (enrol authenticator, then verify each sign-in) |
-| Staff                             | `/admin`                                               |
-| Client                            | `/portal`                                              |
+| Situation                         | Result                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| Not signed in                     | `/login`                                                                |
+| Account belongs to the other site | Refused ("sign in on the other site"); a Super Admin may use both sites |
+| Deactivated / not yet active      | Refused with the reason                                                 |
+| Staff, MFA required and not done  | `/mfa` (enrol authenticator, then verify each sign-in)                  |
+| Staff                             | `/admin`                                                                |
+| Client                            | `/portal`                                                               |
 
 4. A client opening `/admin` is sent to `/portal`. Staff may open `/portal` to preview the customer area
-   (yellow banner). Data is still filtered by their own permissions; impersonating a specific customer comes in P5.
-5. **View as** (Super Admin only): Admin → Users → a person → **View as** signs this browser in as that staff member
-   to see the app exactly as they do, with an amber banner and **Exit**. The `view-as` Edge Function checks the caller
-   is a Super Admin and the person is active staff and not a Super Admin, returns a one-time sign-in token (no email,
-   no password change), and writes `view_as_log` (also in Audit log). Anything changed while viewing is saved as that
-   person. Not available while staff two-step sign-in is required. Exit restores the Super Admin's session.
+   (yellow banner). Data is still filtered by their own permissions. To see exactly what one customer sees, use View as.
+5. **View as** (Super Admin only): Admin → Users → a person → **View as** signs in as that person (staff of either
+   brand, or a customer, who lands in `/portal`) to see the app exactly as they do, with an amber banner and **Exit**.
+   The `view-as` Edge Function checks the caller is a Super Admin and the person is active and not a Super Admin,
+   returns a one-time sign-in token (no email, no password change), and writes `view_as_log` (also in Audit log).
+   Anything changed while viewing is saved as that person. Not available for staff while staff two-step sign-in is
+   required.
+   - Same brand: this tab switches; Exit restores the Super Admin's session.
+   - Other brand, and that site's address is set (`VITE_SITE_URL_WEBSTIX` / `VITE_SITE_URL_MIDWEST`): their site opens
+     in a new tab at `/view-as#…` (token in the fragment, used once, then cleared), with their branding. The Super
+     Admin's own tab is untouched; Exit signs that tab out and goes back.
+   - Other brand, address not set: viewed on this site.
 6. Forgot password: `/forgot-password` emails a link to `/reset-password`.
 
 ## Permissions
