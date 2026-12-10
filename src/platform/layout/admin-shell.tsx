@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowLeft, Home, Menu, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
 import { modules, getModule } from "@/platform/modules/registry";
@@ -9,11 +8,8 @@ import { activeNavPath, appNav, launcherTiles } from "@/platform/modules/visible
 import { UserMenu } from "./user-menu";
 import { ViewAsBanner } from "./view-as-banner";
 
-const link = ({ isActive }: { isActive: boolean }) =>
-  cn(
-    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition [&_svg]:size-4",
-    isActive ? "bg-white/10 font-medium text-white" : "text-ink-300 hover:bg-white/5 hover:text-white",
-  );
+// Look comes from the ui-nav-link class (src/index.css, brand theme files); NavLink/Link set aria-current.
+const link = "ui-nav-link flex items-center gap-2.5 transition [&_svg]:size-4";
 
 /** Staff area (/admin): charcoal sidebar with the module list, as in the approved screens. */
 export function AdminShell() {
@@ -49,7 +45,7 @@ export function AdminShell() {
               key={i.path}
               to={i.path ? `/admin/${current.id}/${i.path}` : `/admin/${current.id}`}
               aria-current={active === i.path ? "page" : undefined}
-              className={link({ isActive: active === i.path })}
+              className={link}
             >
               <i.icon />
               {i.label}
@@ -74,9 +70,9 @@ export function AdminShell() {
   );
 
   return (
-    <div className="flex min-h-screen bg-ink-50">
-      <aside className="hidden w-64 shrink-0 bg-ink-900 lg:block">
-        <div className="sticky top-0 flex h-screen flex-col">
+    <div className="ui-canvas flex min-h-screen">
+      <aside className="ui-sidebar-wrap hidden shrink-0 lg:block">
+        <div className="ui-sidebar sticky flex flex-col overflow-hidden">
           <div className="flex h-20 items-center px-5">
             <BrandLogo onDark className="h-12 text-lg" />
           </div>
@@ -91,7 +87,7 @@ export function AdminShell() {
             className="absolute inset-0 bg-ink-950/40"
             onClick={() => setOpen(false)}
           />
-          <aside className="relative h-full w-72 overflow-y-auto bg-ink-900">
+          <aside className="ui-drawer relative h-full w-72 overflow-y-auto">
             <div className="flex h-16 items-center justify-between px-5">
               <BrandLogo onDark className="h-10 text-lg" />
               <button type="button" onClick={() => setOpen(false)} className="text-ink-300" aria-label="Close menu">
@@ -104,7 +100,7 @@ export function AdminShell() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <ViewAsBanner />
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-ink-200/80 bg-white/90 px-4 backdrop-blur sm:px-6">
+        <header className="ui-topbar sticky top-0 z-20 flex h-14 items-center justify-between px-4 sm:px-6">
           <button
             type="button"
             className="rounded-md p-1.5 text-ink-600 hover:bg-ink-100 lg:hidden"
@@ -116,7 +112,7 @@ export function AdminShell() {
           <p className="hidden text-sm text-ink-500 lg:block">{current ? current.name : "Home"}</p>
           <UserMenu area="admin" />
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-(--ui-content-max) flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>
       </div>

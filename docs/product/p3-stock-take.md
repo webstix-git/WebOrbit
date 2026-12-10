@@ -11,7 +11,8 @@ templates**, for WebStix and Midwest staff. Row counts are from the old app (see
 | **Projects**                          | 12 tables, 2,662 rows (41 projects, 298 project tasks)  | **Built** ([projects-scope.md](projects-scope.md)). All projects imported 2026-12-07 ([projects-import.md](../migration/projects-import.md)). Left: email notifications, reply-by-email, the customer portal page (P5). |
 | **Task type → module link**           | –                                                       | **Built.** Task type "Project" opens Project → Deliverable on the task form. "Ticket" and "SEO" are in the list and marked, and link once those modules exist.                                                          |
 | **Tickets** (with inbound email)      | Mostly in `email_routing_map` (1,710 rows) and Projects | **Not started.** Needs the email service first (inbound pipe, replies).                                                                                                                                                 |
-| **SEO** (reports, rankings, keywords) | 20 tables, 8,979 rows (130 reports, 1,830 rankings)     | **Not started.** The largest P3 module.                                                                                                                                                                                 |
+| **SEO Projects** (MWF Estimator)      | Separate Lovable app (estimates, proposals, orders)     | **Built 2026-12-10** ([seo-projects-scope.md](seo-projects-scope.md)). Left: import from the old Estimator, the 11 proposal artwork pages, email notifications.                                                         |
+| **SEO Reports** (reports, rankings)   | 20 tables, 8,979 rows (130 reports, 1,830 rankings)     | **Not started.** A separate app, next.                                                                                                                                                                                  |
 | **Questionnaires** (+ reminders)      | 10 tables, 679 rows (8 templates, 24 assignments)       | **Not started.** Uses file uploads (198 rows) and reminders (email).                                                                                                                                                    |
 | **Checklists**                        | 9 tables, 359 rows (4 checklists)                       | **Dropped for Projects** (decision 2026-12-06). Decide whether anything else needs them; otherwise archive the data.                                                                                                    |
 | **Branded email service** + templates | –                                                       | **Not started.** Resend or Postmark, templates per brand, sent by an Edge Function; email and job lists in Admin. Blocks the items below.                                                                               |
@@ -36,6 +37,9 @@ questionnaire reminders, Tickets' inbound email.
 - **Super Admin on both sites + View as anyone** (done): a Super Admin can sign in on the WebStix and the Midwest site;
   View as works for staff of either brand and for customers, opening the person's own site when its address is set.
   See [auth-and-roles.md](../engineering/auth-and-roles.md).
+
+- **SEO Projects** (built 2026-12-10): the MWF Estimator rebuilt for both brands, plus the MWF kit look on every
+  Midwest screen. See [seo-projects-scope.md](seo-projects-scope.md).
 
 ## Needed from Ram
 

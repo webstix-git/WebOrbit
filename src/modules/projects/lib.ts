@@ -8,6 +8,9 @@ export const TYPES: Record<ProjectType, string> = {
   internal: "Internal",
 };
 
+/** Types offered for new projects. "SEO" is retired: an approved order in SEO Projects is the SEO project. */
+export const NEW_TYPES = (Object.keys(TYPES) as ProjectType[]).filter((t) => t !== "seo");
+
 /** The old app's four deliverable statuses. */
 export const DELIVERABLE_STATUS: Record<DeliverableStatus, { label: string; tone: BadgeTone }> = {
   not_started: { label: "Yet to start", tone: "neutral" },

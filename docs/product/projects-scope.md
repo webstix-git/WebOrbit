@@ -149,6 +149,8 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
 2. **Classic stage view first.** The data confirms it (88 of 90 projects); Sheet and Threads are not carried over.
 
 3. **Types (2026-12-07):** Next.js (`website_quick`), Regular (`website_regular`), SEO (`seo`), Internal (`internal`).
+   **2026-12-10:** "SEO" is retired for new projects: an approved order in SEO Projects is the SEO project. Existing SEO
+   projects keep their type.
 4. **Deliverable statuses:** the old four: Yet to start, In progress, Waiting, Completed.
 5. **Approvals:** only on deliverables marked **needs approval** (in the templates: First draft, Final revision,
    Launch). Approving completes the deliverable; asking for changes (with a note) puts it back to In progress.

@@ -1,0 +1,134 @@
+/*
+  Midwest look (MWF dashboard kit, docs/engineering/brands.md). Only tokens: every component reads the same
+  variables and semantic classes (ui-card, ui-sidebar, …) defined in src/index.css; this file changes their values
+  when <html data-brand="midwest">. WebStix keeps the defaults.
+*/
+html[data-brand="midwest"] {
+  --font-sans: "Libre Franklin", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Libre Franklin", ui-sans-serif, system-ui, sans-serif;
+
+  /* Cool inks: #0F1A2A primary text, #4F5A69 help text (AA on glass; do not lighten). */
+  --color-ink-50: #f4f6f9;
+  --color-ink-100: #eff2f6;
+  --color-ink-200: #dde2e9;
+  --color-ink-300: #c3cbd6;
+  --color-ink-400: #8a94a3;
+  --color-ink-500: #4f5a69;
+  --color-ink-600: #4f5a69;
+  --color-ink-700: #2f3c4c;
+  --color-ink-800: #1e2a3a;
+  --color-ink-900: #0f1a2a;
+  --color-ink-950: #0a1220;
+
+  /* Status colours (badges, notes). */
+  --color-emerald-50: #e1f4ea;
+  --color-emerald-200: #b5e2c9;
+  --color-emerald-700: #116e44;
+  --color-amber-50: #fcf0d9;
+  --color-amber-200: #f1d7a6;
+  --color-amber-700: #894e06;
+  --color-sky-50: #ecf2f8;
+  --color-sky-200: #c6d6e9;
+  --color-sky-700: #2a4d74;
+  --color-red-50: #fbe6e4;
+  --color-red-200: #f1c2bd;
+  --color-red-700: #b33d32;
+  --color-violet-50: #ede8f8;
+  --color-violet-200: #d3c8ee;
+  --color-violet-700: #6e4bb4;
+
+  --ui-canvas:
+    radial-gradient(1100px 700px at 8% -10%, rgba(55, 98, 146, 0.3), transparent 60%),
+    radial-gradient(900px 600px at 100% 30%, rgba(220, 179, 98, 0.26), transparent 60%),
+    radial-gradient(900px 700px at 40% 115%, rgba(127, 166, 209, 0.3), transparent 60%),
+    linear-gradient(180deg, #e6ecf4 0%, #dce4ee 100%);
+  --ui-card-bg: rgba(255, 255, 255, 0.72);
+  --ui-card-border: rgba(255, 255, 255, 0.85);
+  --ui-card-radius: 22px;
+  --ui-card-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 40px -22px rgba(21, 42, 67, 0.35),
+    0 3px 10px -6px rgba(21, 42, 67, 0.12);
+  --ui-card-blur: blur(16px) saturate(160%);
+  --ui-control-h: 2.75rem;
+  --ui-control-radius: 14px;
+  --ui-content-max: 1480px;
+  --ui-h1-size: 2.375rem;
+  --ui-h1-weight: 800;
+  --ui-h1-color: #152942;
+  --ui-h1-tracking: -0.035em;
+  --ui-focus: #c8993c;
+}
+
+@media (max-width: 639px) {
+  html[data-brand="midwest"] {
+    --ui-h1-size: 1.875rem;
+  }
+}
+
+@layer components {
+  [data-brand="midwest"] .ui-canvas {
+    background-attachment: fixed;
+  }
+  /* Floating navy glass sidebar (288px), white pill for the current page. */
+  [data-brand="midwest"] .ui-sidebar-wrap {
+    width: calc(288px + 18px);
+    background: transparent;
+    padding: 18px 0 18px 18px;
+  }
+  [data-brand="midwest"] .ui-sidebar {
+    top: 18px;
+    height: calc(100vh - 36px);
+    border-radius: 26px;
+    background: rgba(21, 42, 67, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+    box-shadow: 0 30px 60px -30px rgba(21, 42, 67, 0.6);
+  }
+  [data-brand="midwest"] .ui-drawer {
+    background: #152942;
+  }
+  [data-brand="midwest"] .ui-nav-link {
+    border-radius: 14px;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.906rem;
+    color: rgba(255, 255, 255, 0.8);
+  }
+  [data-brand="midwest"] .ui-nav-link:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+  [data-brand="midwest"] .ui-nav-link[aria-current="page"] {
+    background: #fff;
+    color: #152942;
+    font-weight: 600;
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  }
+  [data-brand="midwest"] .ui-nav-link[aria-current="page"] svg {
+    color: #376090;
+  }
+  [data-brand="midwest"] .ui-topbar {
+    border-bottom-color: transparent;
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+  [data-brand="midwest"] .ui-total {
+    background: #152942;
+    color: #fff;
+  }
+  [data-brand="midwest"] .ui-total-label {
+    color: rgba(255, 255, 255, 0.78);
+  }
+  [data-brand="midwest"] :focus-visible {
+    outline: 3px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-brand="midwest"] {
+    --ui-card-bg: #fff;
+    --ui-card-blur: none;
+  }
+}
