@@ -37,9 +37,9 @@ cross join (values ('clients'), ('domains'), ('services')) m(module_id)
 where r.key = 'client_user'
 on conflict do nothing;
 
--- Three clients: WebStix, Midwest La Crosse, Midwest Eau Claire.
+-- Three clients: Webstix, Midwest La Crosse, Midwest Eau Claire.
 insert into public.organizations (id, brand_id, market_id, name) values
-  ('00000000-0000-4000-c000-000000000001', 'webstix', null, 'P1 Test WebStix Co'),
+  ('00000000-0000-4000-c000-000000000001', 'webstix', null, 'P1 Test Webstix Co'),
   ('00000000-0000-4000-c000-000000000002', 'midwest', (select id from public.markets where code = 'mwf_la_crosse'), 'P1 Test La Crosse Co'),
   ('00000000-0000-4000-c000-000000000003', 'midwest', (select id from public.markets where code = 'mwf_eau_claire'), 'P1 Test Eau Claire Co');
 update public.profiles set organization_id = '00000000-0000-4000-c000-000000000002' where email = 'p1-mwclient@test.local';
@@ -76,7 +76,7 @@ do $$ begin
   begin
     insert into public.organizations (brand_id, market_id, name)
     values ('webstix', (select id from public.markets where code = 'mwf_la_crosse'), 'P1 Test Wrong Market');
-    raise exception 'FAIL 1f: WebStix client with a Midwest market accepted';
+    raise exception 'FAIL 1f: Webstix client with a Midwest market accepted';
   exception when foreign_key_violation then null;
   end;
   begin
@@ -103,7 +103,7 @@ do $$ begin
 end $$;
 reset role;
 
--- ---------- 3. WebStix employee: both brands, can edit, cannot delete ----------
+-- ---------- 3. Webstix employee: both brands, can edit, cannot delete ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000a1","aal":"aal1"}';
 do $$ begin
@@ -132,7 +132,7 @@ do $$ begin
 end $$;
 reset role;
 
--- ---------- 4. WebStix manager: soft delete and catalog ----------
+-- ---------- 4. Webstix manager: soft delete and catalog ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000a5","aal":"aal1"}';
 insert into public.services (name, default_billing_cycle) values ('P1 Test Care Plan', 'monthly');
@@ -160,7 +160,7 @@ do $$ begin
   assert (select count(*) from public.domains where name like 'p1-%') = 1, 'FAIL 5d: domains of own market only';
   assert (select count(*) from public.client_services where organization_id::text like '00000000-0000-4000-c000-%') = 1,
          'FAIL 5e: services of own market only';
-  assert (select count(*) from public.services where name = 'P1 Test Hosting') = 1, 'FAIL 5f: WebStix catalog readable';
+  assert (select count(*) from public.services where name = 'P1 Test Hosting') = 1, 'FAIL 5f: Webstix catalog readable';
   begin
     insert into public.organizations (brand_id, market_id, name)
     values ('midwest', (select id from public.markets where code = 'mwf_eau_claire'), 'P1 Test Other Market');
@@ -168,8 +168,8 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    insert into public.organizations (brand_id, name) values ('webstix', 'P1 Test WebStix By Midwest');
-    raise exception 'FAIL 5h: created a WebStix client';
+    insert into public.organizations (brand_id, name) values ('webstix', 'P1 Test Webstix By Midwest');
+    raise exception 'FAIL 5h: created a Webstix client';
   exception when insufficient_privilege then null;
   end;
   begin
@@ -178,7 +178,7 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
--- may give the La Crosse client a WebStix service
+-- may give the La Crosse client a Webstix service
 insert into public.client_services (organization_id, service_id, billing_cycle)
 values ('00000000-0000-4000-c000-000000000002', '00000000-0000-4000-e000-000000000001', 'monthly');
 -- moving their client to another market is refused (row would leave their markets)
@@ -208,7 +208,7 @@ end $$;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000a4","aal":"aal1"}';
 do $$ begin
   assert (select count(*) from public.organizations) = 1
-     and (select name from public.organizations) = 'P1 Test WebStix Co', 'FAIL 6e: WebStix client sees only own org';
+     and (select name from public.organizations) = 'P1 Test Webstix Co', 'FAIL 6e: Webstix client sees only own org';
   assert (select count(*) from public.contacts) = 1, 'FAIL 6f: own contacts only';
 end $$;
 reset role;
@@ -230,7 +230,7 @@ update public.module_brands set enabled = false where module_id = 'clients' and 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000a1","aal":"aal1"}';
 do $$ begin
-  assert (select count(*) from public.organizations) = 0, 'FAIL 8: clients module off for WebStix';
+  assert (select count(*) from public.organizations) = 0, 'FAIL 8: clients module off for Webstix';
 end $$;
 reset role;
 

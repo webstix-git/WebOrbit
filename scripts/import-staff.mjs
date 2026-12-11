@@ -71,7 +71,7 @@ async function main() {
       note("skipped: no staff role WebOrbit knows");
       continue;
     }
-    // A WebStix role wins over a Midwest one for @webstix.com people; otherwise the highest role.
+    // A Webstix role wins over a Midwest one for @webstix.com people; otherwise the highest role.
     const wsx = p.email.endsWith("@webstix.com");
     const pick = mapped.toSorted((a, b) => {
       if (wsx && a[0] !== b[0]) return a[0] === "webstix" ? -1 : 1;

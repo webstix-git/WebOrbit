@@ -6,7 +6,7 @@
 begin;
 
 -- p1 employee A, p2 employee B (member), p3 employee C (task only), p4 manager leading A, p5 Midwest staff (La Crosse),
--- p6 WebStix client of org 1, p7 Super Admin, p8 Midwest staff (Eau Claire)
+-- p6 Webstix client of org 1, p7 Super Admin, p8 Midwest staff (Eau Claire)
 insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000000e1', 'pr-emp-a@test.local',  '{"kind":"staff","brand_id":"webstix"}'),
   ('00000000-0000-4000-a000-0000000000e2', 'pr-emp-b@test.local',  '{"kind":"staff","brand_id":"webstix"}'),
@@ -249,13 +249,13 @@ do $$ begin
   update public.projects set deleted_at = null where name = 'PR Internal';
 end $$;
 
--- ---------- 6. Midwest: market scope, view only, never WebStix or internal ----------
+-- ---------- 6. Midwest: market scope, view only, never Webstix or internal ----------
 reset role;
 insert into public.projects (id, name, type, organization_id, created_by)
 values ('00000000-0000-4000-b100-0000000000e3', 'PR Midwest site', 'website_regular', '00000000-0000-4000-c000-0000000000e3',
         '00000000-0000-4000-a000-0000000000e7');
 do $$ begin
-  -- a WebStix template on a Midwest project: stages are matched by name in the Midwest brand
+  -- a Webstix template on a Midwest project: stages are matched by name in the Midwest brand
   assert public.project_apply_template('00000000-0000-4000-b100-0000000000e3',
            (select id from public.project_templates where brand_id = 'webstix' and name = 'Website (Regular)')) = 8,
     'FAIL 6f: template applied to a Midwest project';

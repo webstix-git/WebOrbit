@@ -43,7 +43,7 @@ function byMonth<T>(rows: T[], dateOf: (r: T) => string, timezone?: string) {
 }
 
 /**
- * An SEO order (the project). Both companies work here: Midwest staff on midwestportal.com and WebStix staff on
+ * An SEO order (the project). Both companies work here: Midwest staff on midwestportal.com and Webstix staff on
  * crm.webstix.com see the same messages, live; client people added under People see the public ones in the portal.
  */
 export default function OrderDetail() {
@@ -317,7 +317,7 @@ export default function OrderDetail() {
               </div>
             )}
             <div className="divide-y divide-ink-100">
-              {byCompany(members, ["WebStix", "Midwest Family Support"]).map(([company, rows]) => (
+              {byCompany(members, ["Webstix", "Midwest Family Support"]).map(([company, rows]) => (
                 <section key={company} className="py-2">
                   <p className="px-5 pt-1 pb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
                   <ul>

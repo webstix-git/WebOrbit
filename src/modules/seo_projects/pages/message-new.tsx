@@ -19,11 +19,11 @@ import { isWebstixStaff, useMessagePaths } from "../components/messages/thread-l
 import { isBlank } from "../lib/html";
 import { messagesApi } from "../messages-api";
 
-const WEBSTIX = "WebStix";
+const WEBSTIX = "Webstix";
 
 /**
- * New message on an order (admin) or project (portal): title, rich text, files, who to notify. WebStix staff can
- * make it private: then only WebStix people can be notified, and nobody else will ever see it.
+ * New message on an order (admin) or project (portal): title, rich text, files, who to notify. Webstix staff can
+ * make it private: then only Webstix people can be notified, and nobody else will ever see it.
  */
 export default function MessageNew() {
   const { id = "" } = useParams();
@@ -48,7 +48,7 @@ export default function MessageNew() {
   const { order, members } = q.data;
   const others = members.filter((m) => m.profile_id !== me.id);
   const eligible = others.filter((m) => !isPrivate || (m.kind === "staff" && m.company === WEBSTIX));
-  // Everyone on the order is ticked to start with; a private message only keeps WebStix people.
+  // Everyone on the order is ticked to start with; a private message only keeps Webstix people.
   const chosen = new Set([...(notify ?? new Set(others.map((m) => m.profile_id)))].filter((p) => eligible.some((m) => m.profile_id === p)));
   const toggle = (p: string) => {
     const next = new Set(chosen);
@@ -106,7 +106,7 @@ export default function MessageNew() {
               label={
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <Lock className="size-4" />
-                  Private: WebStix only
+                  Private: Webstix only
                 </span>
               }
               hint="Midwest Family Support and the client never see it, its comments or its files."
@@ -134,7 +134,7 @@ export default function MessageNew() {
           </p>
           {!eligible.length && (
             <p className="mt-3 text-sm text-ink-500">
-              {isPrivate ? "No other WebStix people on this order." : "Nobody else on this order yet."}
+              {isPrivate ? "No other Webstix people on this order." : "Nobody else on this order yet."}
             </p>
           )}
           {eligible.length > 1 && (

@@ -60,8 +60,8 @@ statuses). Scope follows the platform: own / team / market / all (`app.perm_scop
 
 | Role                       | sees                                                                                                    | create / edit                                    | delete | settings |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------ | -------- |
-| WebStix employee           | projects they own, are a member of, or have a task on                                                   | create; edit the ones they own or are members of | –      | –        |
-| WebStix manager            | the same, plus their team's projects                                                                    | yes                                              | team   | –        |
+| Webstix employee           | projects they own, are a member of, or have a task on                                                   | create; edit the ones they own or are members of | –      | –        |
+| Webstix manager            | the same, plus their team's projects                                                                    | yes                                              | team   | –        |
 | Super Admin                | everything, internal projects included                                                                  | yes                                              | all    | yes      |
 | Midwest staff              | projects of organizations in their markets (not internal ones)                                          | view only                                        | –      | –        |
 | Client (portal, P5 logins) | their organization's projects: status, stage timeline, client-visible deliverables, comments, approvals | comment, approve / ask for changes               | –      | –        |

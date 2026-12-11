@@ -10,7 +10,7 @@ import { DataTable, type Column, type FilterDef } from "@/components/ui/data-tab
 import { api, type ProfileRow, type TeamRow } from "../api";
 
 const STATUS_TONE = { active: "green", invited: "amber", deactivated: "neutral" } as const;
-const BRAND = { webstix: "WebStix", midwest: "Midwest" } as const;
+const BRAND = { webstix: "Webstix", midwest: "Midwest" } as const;
 const personName = (p: ProfileRow) => p.display_name || p.full_name || p.email;
 
 type Row = ProfileRow & { teams: TeamRow[] };

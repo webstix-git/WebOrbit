@@ -77,7 +77,7 @@ export default function MessagePage() {
   const notSubscribed = members.filter(
     (m) =>
       !subscribers.some((s) => s.profile_id === m.profile_id) &&
-      (!t.is_private || (m.kind === "staff" && m.company === "WebStix")),
+      (!t.is_private || (m.kind === "staff" && m.company === "Webstix")),
   );
 
   async function run(fn: () => Promise<unknown>, done?: string) {
@@ -261,7 +261,7 @@ export default function MessagePage() {
                 label="Add a comment"
                 value=""
                 onChange={setComment}
-                placeholder={t.is_private ? "Add a comment (WebStix only)…" : "Add a comment…"}
+                placeholder={t.is_private ? "Add a comment (Webstix only)…" : "Add a comment…"}
               />
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <FilePicker id="comment-files" files={commentFiles} onChange={setCommentFiles} />
@@ -300,7 +300,7 @@ export default function MessagePage() {
               }
             />
             <div className="space-y-4 p-5">
-              {byCompany(subscribers, ["WebStix", "Midwest Family Support"]).map(([company, rows]) => (
+              {byCompany(subscribers, ["Webstix", "Midwest Family Support"]).map(([company, rows]) => (
                 <div key={company}>
                   <p className="mb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
                   <ul className="space-y-0.5 text-sm text-ink-800">
@@ -335,7 +335,7 @@ export default function MessagePage() {
           </Card>
           {t.is_private && (
             <p className="px-1 text-xs text-ink-500">
-              Private: only WebStix staff can see this message, its comments and files, or be notified about it.
+              Private: only Webstix staff can see this message, its comments and files, or be notified about it.
             </p>
           )}
         </div>

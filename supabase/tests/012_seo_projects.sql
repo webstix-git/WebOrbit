@@ -1,11 +1,11 @@
 -- =============================================================================
 -- SEO Projects (migration 202612100001_seo_projects_module): market access, cost protection, approval -> order,
--- the lock on approved estimates, cross-brand orders (WebStix works on Midwest orders), prospects, files.
+-- the lock on approved estimates, cross-brand orders (Webstix works on Midwest orders), prospects, files.
 -- One transaction, rolled back. Run: npm run db:test.
 -- =============================================================================
 begin;
 
--- w1 WebStix employee, w2 WebStix manager, m1 Midwest staff (market A), m2 Midwest staff (A + B),
+-- w1 Webstix employee, w2 Webstix manager, m1 Midwest staff (market A), m2 Midwest staff (A + B),
 -- m3 Midwest manager (A), sa Super Admin
 insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000012a1', 's-w1@test.local', '{"kind":"staff","brand_id":"webstix"}'),
@@ -40,13 +40,13 @@ insert into public.profile_markets (profile_id, market_id) values
   ('00000000-0000-4000-a000-0000000012a4', (select id from k where name = 'B')),
   ('00000000-0000-4000-a000-0000000012a5', (select id from k where name = 'A'));
 
--- Catalog (as the migration owner): a Midwest monthly + one-time product priced in A and B, a WebStix product.
+-- Catalog (as the migration owner): a Midwest monthly + one-time product priced in A and B, a Webstix product.
 insert into k select 'mwcamp', id from public.seo_campaigns where brand_id = 'midwest' and name = 'SEO Campaign';
 insert into k select 'wxcamp', id from public.seo_campaigns where brand_id = 'webstix' and name = 'SEO Campaign';
 insert into public.seo_products (id, campaign_id, name, billing_type, default_term_months) values
   ('00000000-0000-4000-d000-0000000012d1', (select id from k where name = 'mwcamp'), 'S Local SEO', 'monthly', 12),
   ('00000000-0000-4000-d000-0000000012d2', (select id from k where name = 'mwcamp'), 'S Setup', 'one_time', 1),
-  ('00000000-0000-4000-d000-0000000012d3', (select id from k where name = 'wxcamp'), 'S WebStix SEO', 'monthly', 6);
+  ('00000000-0000-4000-d000-0000000012d3', (select id from k where name = 'wxcamp'), 'S Webstix SEO', 'monthly', 6);
 insert into public.seo_product_prices (product_id, market_id, retail)
 select p, m, r from (values
   ('00000000-0000-4000-d000-0000000012d1'::uuid, (select id from k where name = 'A'), 499),
@@ -87,7 +87,7 @@ begin
   assert (select count(*) from public.seo_product_costs) = 0, 'FAIL 1d: a sales rep cannot read product costs';
   assert (select count(*) from public.seo_product_prices where product_id = '00000000-0000-4000-d000-0000000012d1') = 1,
     'FAIL 1e: a sales rep sees only their market''s prices';
-  assert (select count(*) from public.seo_products where brand_id = 'webstix') = 0, 'FAIL 1f: Midwest staff never see WebStix rows';
+  assert (select count(*) from public.seo_products where brand_id = 'webstix') = 0, 'FAIL 1f: Midwest staff never see Webstix rows';
 
   ok := false;
   begin
@@ -124,7 +124,7 @@ begin
   assert app.seo_file_ok('midwest/estimates/' || (select id from k where name = 'e1') || '/a.png', true), 'FAIL 1l: upload to my estimate';
   assert not app.seo_file_ok('midwest/templates/a.png', true), 'FAIL 1m: a sales rep cannot change template images';
   assert app.seo_file_ok('midwest/artwork/base-1.png', false), 'FAIL 1n: a sales rep can read the artwork';
-  assert not app.seo_file_ok('webstix/artwork/base-1.png', false), 'FAIL 1o: no WebStix files for Midwest staff';
+  assert not app.seo_file_ok('webstix/artwork/base-1.png', false), 'FAIL 1o: no Webstix files for Midwest staff';
 end $$;
 reset role;
 
@@ -150,26 +150,26 @@ do $$ begin
 end $$;
 reset role;
 
--- ---------- 3. WebStix employee (w1): own-brand estimates, sees Midwest work, no costs ----------
+-- ---------- 3. Webstix employee (w1): own-brand estimates, sees Midwest work, no costs ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a1","aal":"aal1"}';
 insert into k select 'e3', public.seo_save_estimate(jsonb_build_object(
-  'brand_id', 'webstix', 'name', 'S WebStix estimate', 'campaign_id', (select id from k where name = 'wxcamp'),
+  'brand_id', 'webstix', 'name', 'S Webstix estimate', 'campaign_id', (select id from k where name = 'wxcamp'),
   'items', jsonb_build_array(jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d3'))));
 do $$
 declare ok boolean := false;
 begin
   assert (select market_id from public.seo_estimates where id = (select id from k where name = 'e3')) is null,
-    'FAIL 3a: WebStix estimates have no market';
+    'FAIL 3a: Webstix estimates have no market';
   assert exists (select 1 from public.seo_estimates where id = (select id from k where name = 'e1')),
-    'FAIL 3b: WebStix staff see Midwest estimates';
+    'FAIL 3b: Webstix staff see Midwest estimates';
   assert (select count(*) from public.seo_estimate_item_costs) = 0, 'FAIL 3c: an employee cannot read costs';
   begin
     perform public.seo_save_estimate(jsonb_build_object('brand_id', 'midwest', 'market_id', (select id from k where name = 'A'),
       'name', 'S cross', 'campaign_id', (select id from k where name = 'mwcamp'),
       'items', jsonb_build_array(jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d1'))));
   exception when others then ok := true; end;
-  assert ok, 'FAIL 3d: WebStix staff do not make Midwest estimates';
+  assert ok, 'FAIL 3d: Webstix staff do not make Midwest estimates';
 end $$;
 reset role;
 
@@ -203,37 +203,37 @@ begin
 end $$;
 reset role;
 
--- ---------- 5. WebStix employee works on the Midwest order from their own site ----------
+-- ---------- 5. Webstix employee works on the Midwest order from their own site ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a1","aal":"aal1"}';
 do $$ begin
-  assert exists (select 1 from public.seo_orders where id = (select id from k where name = 'o1')), 'FAIL 5a: WebStix sees the Midwest order';
-  perform public.seo_post_comment((select id from k where name = 'th1'), 'S from WebStix');
+  assert exists (select 1 from public.seo_orders where id = (select id from k where name = 'o1')), 'FAIL 5a: Webstix sees the Midwest order';
+  perform public.seo_post_comment((select id from k where name = 'th1'), 'S from Webstix');
   insert into public.seo_order_reports (order_id, name, url) values ((select id from k where name = 'o1'), 'S January', 'https://r.example/1');
   insert into public.seo_order_members (order_id, profile_id) values ((select id from k where name = 'o1'), '00000000-0000-4000-a000-0000000012a1');
   assert (select comment_count from public.seo_threads where id = (select id from k where name = 'th1')) = 1
      and (select count(*) from public.seo_thread_comments where order_id = (select id from k where name = 'o1')) = 1,
-    'FAIL 5b: WebStix sees the Midwest message and comments on it';
+    'FAIL 5b: Webstix sees the Midwest message and comments on it';
 end $$;
 reset role;
 
--- ---------- 6. The Midwest rep sees the WebStix reply by name, and can pick WebStix people ----------
+-- ---------- 6. The Midwest rep sees the Webstix reply by name, and can pick Webstix people ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a3","aal":"aal1"}';
 do $$
 declare ok boolean := false;
 begin
-  assert (select author_name || ' / ' || author_company from public.seo_thread_comments where body = 'S from WebStix')
+  assert (select author_name || ' / ' || author_company from public.seo_thread_comments where body = 'S from Webstix')
          = 'S s-w1 / ' || (select name from public.brands where id = 'webstix'), 'FAIL 6a: author name and company shown';
   assert (select display_name from public.seo_order_members where profile_id = '00000000-0000-4000-a000-0000000012a1') = 'S s-w1',
     'FAIL 6b: member name shown';
   assert exists (select 1 from public.seo_order_people_options((select id from k where name = 'o1')) x
-                 where x.id = '00000000-0000-4000-a000-0000000012a1'), 'FAIL 6c: WebStix staff can be put on the order';
+                 where x.id = '00000000-0000-4000-a000-0000000012a1'), 'FAIL 6c: Webstix staff can be put on the order';
   assert (select count(*) from public.seo_order_reports) = 1, 'FAIL 6d: report link visible';
   -- someone else's message cannot be deleted
-  begin perform public.seo_delete_comment((select id from public.seo_thread_comments where body = 'S from WebStix'));
+  begin perform public.seo_delete_comment((select id from public.seo_thread_comments where body = 'S from Webstix'));
   exception when others then ok := true; end;
-  assert ok and (select count(*) from public.seo_thread_comments where body = 'S from WebStix') = 1,
+  assert ok and (select count(*) from public.seo_thread_comments where body = 'S from Webstix') = 1,
     'FAIL 6e: a rep cannot delete someone else''s comment';
   -- market B work is invisible to m1
   assert not exists (select 1 from public.seo_estimates where id = (select id from k where name = 'e2')), 'FAIL 6f: other market hidden';

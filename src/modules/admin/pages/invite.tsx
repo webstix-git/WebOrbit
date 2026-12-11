@@ -78,7 +78,7 @@ export default function InvitePage() {
                 setMarketIds([]);
               }}
               options={[
-                { value: "webstix", label: "WebStix" },
+                { value: "webstix", label: "Webstix" },
                 { value: "midwest", label: "Midwest" },
               ]}
             />

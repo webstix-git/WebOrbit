@@ -9,12 +9,12 @@ import { messagesApi, type ThreadFile } from "../../messages-api";
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-/** "Private · WebStix only" */
+/** "Private · Webstix only" */
 export function PrivateBadge() {
   return (
     <Badge tone="red">
       <Lock className="size-3" />
-      Private · WebStix only
+      Private · Webstix only
     </Badge>
   );
 }
@@ -136,7 +136,7 @@ export function FileList({
   );
 }
 
-/** People grouped by company (WebStix, Midwest Family Support, the client), like the old project sidebar. */
+/** People grouped by company (Webstix, Midwest Family Support, the client), like the old project sidebar. */
 export function byCompany<T extends { company: string }>(rows: T[], order: string[] = []): [string, T[]][] {
   const groups = new Map<string, T[]>();
   for (const r of rows) groups.set(r.company || "Other", [...(groups.get(r.company || "Other") ?? []), r]);

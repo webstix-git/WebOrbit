@@ -416,7 +416,7 @@ export const api = {
       .then(unwrap) as Promise<TaskTypeItem[]>,
   removeListItem: (table: ListTable, id: string) => done(supabase.from(table).delete().eq("id", id)),
 
-  /** WebStix staff (anyone can be assigned). Staff-only module, so names are fine. */
+  /** Webstix staff (anyone can be assigned). Staff-only module, so names are fine. */
   people: async () => {
     const [team, res] = await Promise.all([
       supabase.rpc("my_team").then(unwrap) as Promise<string[] | null>,

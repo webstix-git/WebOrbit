@@ -13,21 +13,21 @@ A separate **SEO Reports** app comes next.
 | ---------------------------- | -------------------------------------------------------- | ---------------- | ---------------------------- |
 | Midwest staff (Sales Rep)    | create, edit, delete, approve, **in their markets only** | no               | no                           |
 | Midwest manager (Management) | the same, in their markets                               | **yes**          | no                           |
-| WebStix employee             | WebStix estimates; sees **all** orders and works on them | no               | no                           |
-| WebStix manager              | the same + approve, delete                               | yes              | no                           |
+| Webstix employee             | Webstix estimates; sees **all** orders and works on them | no               | no                           |
+| Webstix manager              | the same + approve, delete                               | yes              | no                           |
 | Super Admin                  | everything, either company                               | yes              | **yes**                      |
 
 Permissions are on the existing roles and can be changed in Admin → Roles (`seo_projects.view, create, edit, delete,
 approve, view_cost, manage_catalog, manage_templates`).
 
-**WebStix staff never sign in to the Midwest site.** They see Midwest orders on crm.webstix.com; Midwest staff see the
+**Webstix staff never sign in to the Midwest site.** They see Midwest orders on crm.webstix.com; Midwest staff see the
 same order on midwestportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
 
 ## Screens
 
 - **Estimates** (list): search, Mine, status, market (when there is more than one). Monthly and one-time totals.
 - **New estimate** (wizard): Market → Client → Campaign → Products → Investment.
-  - Market is skipped when the person has one market; WebStix (no markets) never sees it; a Super Admin picks the
+  - Market is skipped when the person has one market; Webstix (no markets) never sees it; a Super Admin picks the
     company first.
   - Client: an existing client in that market, a **new prospect** (added to Clients with status "prospect"), or no
     client (a name only).
@@ -43,7 +43,7 @@ same order on midwestportal.com. Messages appear live on both; clients see publi
   at today's prices), Delete (confirm). Approving asks first, creates the order and **locks** the estimate.
 - **Proposal**: slides from the company's templates, edit text and image, reorder, add, delete, rebuild; **Download
   .pptx** (made in the browser, cleaned so PowerPoint opens it without a repair prompt).
-- **Orders** and **order**: Messages, report links by month, People (WebStix, Midwest Family Support and the
+- **Orders** and **order**: Messages, report links by month, People (Webstix, Midwest Family Support and the
   client's logins, grouped by company), investment, Active/Completed.
 - **Activity**: the latest messages, comments and files across your SEO projects, grouped by project and day.
 - **Campaigns & products** (catalog): products with package group, billing, features, price per market (off = not
@@ -58,12 +58,12 @@ same order on midwestportal.com. Messages appear live on both; clients see publi
 Each order (= SEO project) has **messages**: a title, a rich-text body (bold, italic, lists, links, headings, quotes)
 and attachments (up to 25 MB each). People reply with **comments**, which can also have files. Everything updates live.
 
-- **Three companies take part**: WebStix, Midwest Family Support and the client. Bylines show name and company;
+- **Three companies take part**: Webstix, Midwest Family Support and the client. Bylines show name and company;
   staff are shown by display name, never by email.
-- **Private (WebStix only)**: only WebStix staff see the switch. A private message, its comments and its files are
-  invisible to Midwest staff and the client (not in lists, Activity or by URL). Only WebStix people can be subscribed
+- **Private (Webstix only)**: only Webstix staff see the switch. A private message, its comments and its files are
+  invisible to Midwest staff and the client (not in lists, Activity or by URL). Only Webstix people can be subscribed
   to it or notified. The database enforces this (RLS and triggers), not the screen.
-- **Subscribers**: on a new message you tick who is notified (all project people by default, WebStix only when
+- **Subscribers**: on a new message you tick who is notified (all project people by default, Webstix only when
   private). The author and anyone who comments are subscribed; anyone can subscribe or unsubscribe, or add someone.
 - **Unread**: a dot on messages with activity since you last opened them.
 - **Edit / delete**: your own messages and comments (Super Admin can delete any).
@@ -87,14 +87,14 @@ estimates or investment. Removing a client from People ends their access to that
 - Costs live in separate tables (`seo_product_costs`, `seo_estimate_item_costs`) readable only with `view_cost`.
   The old app sent wholesale prices to every rep; this one never does.
 - Market reps only see their markets' estimates and orders; people added to an order can see it and its estimate.
-- Names on orders (authors, people) are copied when written, because Midwest staff cannot read WebStix profiles.
+- Names on orders (authors, people) are copied when written, because Midwest staff cannot read Webstix profiles.
 - Files: private bucket `seo-proposals`, paths `<brand>/templates|artwork/…` and `<brand>/estimates/<id>/…`.
 - A new market gets prices copied from the brand's highest-priced market.
 
 ## Catalog import
 
 The old Estimator's products, features, prices and costs were imported on 2026-12-11 from its product export
-([seo-products-import.md](../migration/seo-products-import.md)). The old "Webstix" market became WebStix's own catalog
+([seo-products-import.md](../migration/seo-products-import.md)). The old "Webstix" market became Webstix's own catalog
 (no markets); from then on the two catalogs are kept separately.
 
 ## Not done yet
@@ -102,6 +102,6 @@ The old Estimator's products, features, prices and costs were imported on 2026-1
 - **Import** from the old Estimator (estimates, orders, messages, templates, images): needs a database dump or
   read-only access to that Lovable project. Estimate numbers continue after the old highest.
 - **Proposal artwork**: the designed layout needs the 11 artwork pages (upload in Proposal settings). Until then
-  proposals use a plain layout in the company's colours. WebStix uses the plain layout until it has its own artwork.
+  proposals use a plain layout in the company's colours. Webstix uses the plain layout until it has its own artwork.
 - **Emails** (new message or comment to subscribers from the `seo_notifications` outbox, estimate approved), branded
   by the record's company: with the email service. Until then the portal invite uses Supabase's built-in email.

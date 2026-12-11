@@ -22,7 +22,7 @@ export const emptyOrganization = (brandId: OrganizationInput["brand_id"]): Organ
   notes: "",
 });
 
-/** Fields of a client. `brands` has more than one entry only for WebStix staff. */
+/** Fields of a client. `brands` has more than one entry only for Webstix staff. */
 export function OrganizationFields({
   value,
   onChange,

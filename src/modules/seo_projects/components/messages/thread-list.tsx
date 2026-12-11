@@ -34,7 +34,7 @@ export function isUnread(t: Thread, read: string | undefined, me: string) {
   return t.last_activity_at > read;
 }
 
-/** The Messages tab: newest activity first, unread marked, private ones tinted (WebStix only ever gets those). */
+/** The Messages tab: newest activity first, unread marked, private ones tinted (Webstix only ever gets those). */
 export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n: number) => void }) {
   const me = useMe();
   const paths = useMessagePaths(orderId);

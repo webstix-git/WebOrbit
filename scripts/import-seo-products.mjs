@@ -6,7 +6,7 @@
 //   node scripts/import-seo-products.mjs --file <export.json> --apply   import
 //
 // Midwest: the campaign, every product (same id, deleted ones stay deleted; test rows skipped), features, the price
-// and cost per market. WebStix: a copy of each live product in the WebStix campaign, priced at the old "Webstix"
+// and cost per market. Webstix: a copy of each live product in the Webstix campaign, priced at the old "Webstix"
 // market's price. Re-runnable: updates what exists, adds what is new. One transaction; counts only.
 // The export holds wholesale prices: keep it out of the repo. Needs SUPABASE_ACCESS_TOKEN.
 
@@ -18,7 +18,7 @@ if (!file) die("--file <export.json> is required");
 const apply = flag("--apply");
 const write = connectTarget();
 
-/** Old market name -> WebOrbit Midwest market name. "Webstix" is not a market here: it becomes the WebStix catalog. */
+/** Old market name -> WebOrbit Midwest market name. "Webstix" is not a market here: it becomes the Webstix catalog. */
 const MARKET = {
   "Eau Claire": "Eau Claire",
   "La Crosse": "La Crosse",
@@ -101,7 +101,7 @@ async function main() {
       note("midwest prices");
     }
 
-    // WebStix copy: live products only, priced at the old "Webstix" market.
+    // Webstix copy: live products only, priced at the old "Webstix" market.
     if (deleted || !webstixPrice) continue;
     const wid = stableId("seo-product", "webstix", p.id);
     products.push({

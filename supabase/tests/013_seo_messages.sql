@@ -1,11 +1,11 @@
 -- =============================================================================
 -- SEO Messages (migration 202612110002_seo_projects_messages): three companies on one order, private messages
--- for WebStix only, client logins see only their own orders' public messages, the email outbox follows the same
+-- for Webstix only, client logins see only their own orders' public messages, the email outbox follows the same
 -- rule, files follow their message. One transaction, rolled back. Run: npm run db:test.
 -- =============================================================================
 begin;
 
--- w1, w2 WebStix staff; m1 Midwest rep (market A); c1 client of X; c2 client of Y (another company)
+-- w1, w2 Webstix staff; m1 Midwest rep (market A); c1 client of X; c2 client of Y (another company)
 insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000013a1', 'm-w1@test.local', '{"kind":"staff","brand_id":"webstix"}'),
   ('00000000-0000-4000-a000-0000000013a2', 'm-w2@test.local', '{"kind":"staff","brand_id":"webstix"}'),
@@ -67,7 +67,7 @@ begin
   assert ok, 'FAIL 0c: a login of another client cannot be put on the order';
 end $$;
 
--- ---------- 1. WebStix posts a public and a private message ----------
+-- ---------- 1. Webstix posts a public and a private message ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a1","aal":"aal1"}';
 insert into k select 'pub', public.seo_post_thread((select id from k where name = 'o'), 'M Monthly report', '<p>M public</p>', false,
@@ -79,7 +79,7 @@ do $$ begin
     'FAIL 1a: public message: author + the two people ticked are subscribed';
   assert (select array_agg(profile_id order by profile_id) from public.seo_thread_subscribers where thread_id = (select id from k where name = 'prv'))
          = array['00000000-0000-4000-a000-0000000013a1', '00000000-0000-4000-a000-0000000013a2']::uuid[],
-    'FAIL 1b: private message: Midwest and client people ticked are skipped, WebStix kept';
+    'FAIL 1b: private message: Midwest and client people ticked are skipped, Webstix kept';
   assert (select author_company from public.seo_threads where id = (select id from k where name = 'prv')) = (select name from public.brands where id = 'webstix'),
     'FAIL 1c: author company copied';
 end $$;
@@ -89,7 +89,7 @@ do $$ begin
   assert (select count(*) from public.seo_notifications where thread_id = (select id from k where name = 'prv')) = 1
      and not exists (select 1 from public.seo_notifications n join public.profiles p on p.id = n.recipient_id
                      where n.thread_id = (select id from k where name = 'prv') and not (p.kind = 'staff' and p.brand_id = 'webstix')),
-    'FAIL 1d: the private message only tells WebStix staff';
+    'FAIL 1d: the private message only tells Webstix staff';
   assert (select count(*) from public.seo_notifications where thread_id = (select id from k where name = 'pub')) = 2,
     'FAIL 1e: the public message tells the rep and the client (not the author)';
 end $$;
@@ -187,11 +187,11 @@ begin
 end $$;
 reset role;
 
--- ---------- 5. WebStix: sees both; staff list the client's contacts ----------
+-- ---------- 5. Webstix: sees both; staff list the client's contacts ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a2","aal":"aal1"}';
 do $$ begin
-  assert (select count(*) from public.seo_threads where order_id = (select id from k where name = 'o')) = 2, 'FAIL 5a: WebStix sees both messages';
+  assert (select count(*) from public.seo_threads where order_id = (select id from k where name = 'o')) = 2, 'FAIL 5a: Webstix sees both messages';
   assert (select count(*) from public.seo_order_client_options((select id from k where name = 'o'))) = 2, 'FAIL 5b: contacts listed for People';
   assert (select count(*) from public.seo_client_invite_target((select id from k where name = 'o'),
             (select id from public.contacts where email = 'm-new@test.local'))) = 1, 'FAIL 5c: a contact without a login can be invited';

@@ -28,7 +28,7 @@ export default function ModulesPage() {
     if (res.error) toast.error(res.error.message);
     else
       toast.success(
-        `${enabled ? "Switched on" : "Switched off"} for ${brand_id === "webstix" ? "WebStix" : "Midwest"}.`,
+        `${enabled ? "Switched on" : "Switched off"} for ${brand_id === "webstix" ? "Webstix" : "Midwest"}.`,
       );
     void q.reload();
   }

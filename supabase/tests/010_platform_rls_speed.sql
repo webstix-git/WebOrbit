@@ -6,8 +6,8 @@
 -- =============================================================================
 begin;
 
--- u1 WebStix employee, u2 WebStix manager (leads u1), u3 Midwest staff (one market), u4 Midwest manager,
--- u5 WebStix client user (of a client with a project), u6 Super Admin
+-- u1 Webstix employee, u2 Webstix manager (leads u1), u3 Midwest staff (one market), u4 Midwest manager,
+-- u5 Webstix client user (of a client with a project), u6 Super Admin
 insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000010a1', 'v-emp@test.local',     '{"kind":"staff","brand_id":"webstix"}'),
   ('00000000-0000-4000-a000-0000000010a2', 'v-manager@test.local', '{"kind":"staff","brand_id":"webstix"}'),

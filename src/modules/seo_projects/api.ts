@@ -130,7 +130,7 @@ export interface Member {
   profile_id: string;
   display_name: string;
   kind: "staff" | "client";
-  /** WebStix, Midwest Family Support, or the client's name */
+  /** Webstix, Midwest Family Support, or the client's name */
   company: string;
 }
 export interface Report {

@@ -1,7 +1,7 @@
 /*
   Midwest look (MWF dashboard kit, docs/engineering/brands.md). Only tokens: every component reads the same
   variables and semantic classes (ui-card, ui-sidebar, …) defined in src/index.css; this file changes their values
-  when <html data-brand="midwest">. WebStix keeps the defaults.
+  when <html data-brand="midwest">. Webstix keeps the defaults.
 */
 html[data-brand="midwest"] {
   --font-sans: "Libre Franklin", ui-sans-serif, system-ui, sans-serif;

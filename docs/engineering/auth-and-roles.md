@@ -53,11 +53,11 @@ manager, organization or email, even on their own row.
 
 - Key: `<module>.<action>`, declared in the module manifest and registered by its migration.
 - Granted to roles in `role_permissions` with a **scope**: `own`, `team`, `market` or `all`.
-- **Super Admin** (`super_admin` role, WebStix) has every permission on every module that is switched on.
+- **Super Admin** (`super_admin` role, Webstix) has every permission on every module that is switched on.
 - **MFA**: when the `admin.require_staff_mfa` setting is on, staff without an `aal2` session have no permissions
   at all (enforced in `app.has_perm`).
 - **Modules switched off** for a site give no permissions on that site, even to Super Admin.
-- WebStix staff work on Midwest data from crm.webstix.com: module switches follow the person's own site.
+- Webstix staff work on Midwest data from crm.webstix.com: module switches follow the person's own site.
 
 In the UI use `can(me, "module.action")`, `usePermission()` or `<Can perm="…">`. These only hide things;
 the database enforces the same rules.
@@ -66,9 +66,9 @@ the database enforces the same rules.
 
 | Brand   | Area   | Role                      | Default permissions      |
 | ------- | ------ | ------------------------- | ------------------------ |
-| WebStix | admin  | Super Admin               | everything               |
-| WebStix | admin  | Employee                  | home                     |
-| WebStix | admin  | Manager                   | home, Admin → view users |
+| Webstix | admin  | Super Admin               | everything               |
+| Webstix | admin  | Employee                  | home                     |
+| Webstix | admin  | Manager                   | home, Admin → view users |
 | Midwest | admin  | Midwest staff             | home (scope: market)     |
 | Midwest | admin  | Midwest manager           | home                     |
 | both    | portal | Client admin, Client user | home                     |

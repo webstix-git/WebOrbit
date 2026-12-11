@@ -138,7 +138,7 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
             {STATUS[p.status]}
           </Badge>
         }
-        subtitle={`${p.email} · ${p.brand_id === "webstix" ? "WebStix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at)}`}
+        subtitle={`${p.email} · ${p.brand_id === "webstix" ? "Webstix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at)}`}
         mode={edit.editing ? "edit" : "view"}
         busy={busy}
         canEdit={canManage}

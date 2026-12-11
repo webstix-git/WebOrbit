@@ -36,5 +36,5 @@ export function brandConfig(id: string | null | undefined): BrandConfig {
   return brands[id as keyof typeof brands] ?? brand;
 }
 
-/** Every brand, for pickers shown to people who work across both (WebStix staff, Super Admin). */
+/** Every brand, for pickers shown to people who work across both (Webstix staff, Super Admin). */
 export const allBrands: readonly BrandConfig[] = Object.values(brands);

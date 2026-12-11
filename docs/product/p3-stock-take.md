@@ -1,7 +1,7 @@
 # P3 (Operational): stock-take, 2026-12-07
 
 P3 in the architecture (v1.4): **Projects, Tickets (incl. inbound email), SEO, Questionnaires + reminders, branded email
-templates**, for WebStix and Midwest staff. Row counts are from the old app (see
+templates**, for Webstix and Midwest staff. Row counts are from the old app (see
 [lovable-inventory.md](../migration/lovable-inventory.md)).
 
 ## Where each part stands
@@ -35,7 +35,7 @@ questionnaire reminders, Tickets' inbound email.
 
 ## Started 2026-12-09
 
-- **Super Admin on both sites + View as anyone** (done): a Super Admin can sign in on the WebStix and the Midwest site;
+- **Super Admin on both sites + View as anyone** (done): a Super Admin can sign in on the Webstix and the Midwest site;
   View as works for staff of either brand and for customers, opening the person's own site when its address is set.
   See [auth-and-roles.md](../engineering/auth-and-roles.md).
 
@@ -51,5 +51,5 @@ questionnaire reminders, Tickets' inbound email.
 2. **Email provider account** (Postmark recommended, Resend also fine): an account, the server API token (saved as a
    network secret), and the DNS records it shows added for `webstix.com` and `midwestportal.com` (DKIM +
    Return-Path) by whoever manages DNS.
-3. **Sender names and addresses** per brand (e.g. "WebStix <notifications@…>", "Midwest Family Support <…>").
+3. **Sender names and addresses** per brand (e.g. "Webstix <notifications@…>", "Midwest Family Support <…>").
 4. **Confirm the order** above.

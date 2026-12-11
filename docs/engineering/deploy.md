@@ -2,7 +2,7 @@
 
 | Environment | Supabase                          | Sites                                                                                  |
 | ----------- | --------------------------------- | -------------------------------------------------------------------------------------- |
-| Local       | the dev project                   | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173                      |
+| Local       | the dev project                   | `npm run dev` (Webstix) / `npm run dev:midwest` on localhost:5173                      |
 | Dev         | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
 | Production  | `weborbit-prod` (later)           | crm.webstix.com, midwestportal.com                                                     |
 

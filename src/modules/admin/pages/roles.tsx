@@ -83,7 +83,7 @@ export default function RolesPage() {
               g.items.length > 0 && (
                 <div key={`${g.b}-${g.a}`} className="mb-2">
                   <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
-                    {g.b === "webstix" ? "WebStix" : "Midwest"} · {g.a === "admin" ? "Staff" : "Customers"}
+                    {g.b === "webstix" ? "Webstix" : "Midwest"} · {g.a === "admin" ? "Staff" : "Customers"}
                   </p>
                   {g.items.map((r) => (
                     <button
@@ -212,7 +212,7 @@ function NewRoleSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
           value={brand}
           onChange={setBrand}
           options={[
-            { value: "webstix", label: "WebStix" },
+            { value: "webstix", label: "Webstix" },
             { value: "midwest", label: "Midwest" },
           ]}
         />

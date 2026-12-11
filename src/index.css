@@ -36,7 +36,7 @@
 
 /*
   Brand look tokens. Components use these (directly or through the ui-* classes below), never brand checks.
-  Defaults are the WebStix look; src/brands/midwest/theme.css overrides them for <html data-brand="midwest">.
+  Defaults are the Webstix look; src/brands/midwest/theme.css overrides them for <html data-brand="midwest">.
 */
 :root {
   --ui-canvas: var(--color-ink-50);
@@ -196,7 +196,7 @@
     pointer-events: none;
     color: var(--color-ink-400);
   }
-  /* WebStix-only (private) messages: a warm tint everyone on the team recognises. */
+  /* Webstix-only (private) messages: a warm tint everyone on the team recognises. */
   .ui-private {
     border-color: color-mix(in srgb, #e11d48 30%, transparent);
     background: color-mix(in srgb, #ffe4e6 55%, var(--ui-card-bg));

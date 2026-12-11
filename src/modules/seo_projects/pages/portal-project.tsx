@@ -76,7 +76,7 @@ export default function PortalProject() {
         <Card>
           <CardHeader title="People on this project" />
           <div className="space-y-4 p-5">
-            {byCompany(members, ["WebStix", "Midwest Family Support"]).map(([company, rows]) => (
+            {byCompany(members, ["Webstix", "Midwest Family Support"]).map(([company, rows]) => (
               <div key={company}>
                 <p className="mb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
                 <ul className="space-y-0.5 text-sm text-ink-800">

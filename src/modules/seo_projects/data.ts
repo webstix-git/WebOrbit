@@ -20,7 +20,7 @@ export const marketName = (l: Lookups | undefined, id: string | null) =>
   id ? (l?.markets.find((m) => m.id === id)?.name ?? "—") : "—";
 export const personName = (l: Lookups | undefined, id: string | null) =>
   id ? (l?.people.find((p) => p.id === id)?.name ?? "—") : "—";
-/** Market, or the company name for brands without markets (WebStix). */
+/** Market, or the company name for brands without markets (Webstix). */
 export const placeOf = (l: Lookups | undefined, brandId: string, marketId: string | null) =>
   marketId ? marketName(l, marketId) : brandConfig(brandId).name;
 

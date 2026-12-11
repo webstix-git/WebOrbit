@@ -5,7 +5,7 @@ import { estimateTotals, lineTotal, money, monthlyBreakdown, type PricedItem } f
  * The proposal PowerPoint (ported from the MWF Estimator's proposal-reference.ts).
  *  - With the brand's 11 artwork pages: the approved design. Artwork is a full-bleed background per page; client text,
  *    prices, tables and the donut are native, editable PowerPoint text and shapes.
- *  - Without artwork (WebStix today, or Midwest until the artwork is uploaded): a clean layout in the brand's colours.
+ *  - Without artwork (Webstix today, or Midwest until the artwork is uploaded): a clean layout in the brand's colours.
  * Coordinates are in the approved design's 960 × 540 point units.
  */
 export type ProposalItem = PricedItem & { product_name: string; product_id?: string | null };

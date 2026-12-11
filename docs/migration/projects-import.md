@@ -54,17 +54,17 @@ Rules:
 | ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-07 | active projects, dev | 51 projects, 364 deliverables (206 with a stage), 710 comments (70 attachments listed), 211 members, 40 clients (3 need review, + Unassigned), 37 contacts. Re-run: no changes. |
 | 2026-12-07 | `--all`, dev         | + 39 old projects (31 completed, 8 with no status → Yet to start): 90 projects, 726 deliverables (291 with a stage), 1,267 comments (163 attachments listed), 321 members.      |
-| 2026-12-07 | clients, dev         | All 484 organizations (430 WebStix incl. 4 partners and Unassigned, 55 Midwest; 19 need review) and 354 contacts (9 duplicates merged). Re-run of both: no changes.             |
+| 2026-12-07 | clients, dev         | All 484 organizations (430 Webstix incl. 4 partners and Unassigned, 55 Midwest; 19 need review) and 354 contacts (9 duplicates merged). Re-run of both: no changes.             |
 
 | 2026-12-07 | clients re-run, dev | + 2 contacts for people who are contacts at a second client (old `contact_organizations`); phone and job title kept from 2 merged duplicates: 356 contacts. Organization fields checked against the old app: all equal. |
 | 2026-12-07 | domains, dev | 538 domains (84 under Unassigned, 23 given their contacts' client, 4 names cleaned, 4 `www.` duplicates merged), 305 domain contacts, catalog 6 categories / 9 services (3 duplicate names merged), 201 client services. 81 vendor-tool "domains" left for the Vault app. |
-| 2026-12-07 | staff, dev | 78 staff logins (62 Midwest staff, 5 Midwest managers, 7 Midwest + 3 WebStix deactivated, 1 WebStix employee), 97 market links; old ids kept, no passwords, no e-mails sent. |
+| 2026-12-07 | staff, dev | 78 staff logins (62 Midwest staff, 5 Midwest managers, 7 Midwest + 3 Webstix deactivated, 1 Webstix employee), 97 market links; old ids kept, no passwords, no e-mails sent. |
 | 2026-12-07 | projects re-run, dev | People linked back: all 497 deliverable assignees, 509 members (106 owners), 40 sales reps; only the 119 client-written comments still show a name. |
 | 2026-12-07 | passwords, dev | 91 logins now take their old-app password; 5 that had already signed in to WebOrbit kept theirs; 10 deactivated skipped. Re-run: no changes. |
 | 2026-12-07 | Day Planner, dev | 12,643 tasks (2,498 internal, 3,041 on a project, 4,156 under Unassigned), 12,644 assignees, 16,455 day logs (17,196 logs + 15,077 day plans merged per task, person and day), 6,196 timer entries, 92,637 history events, 486 late-work sessions. Hours old vs new: logged 14,106 / 14,105 (rounding), billable 11,708 / 11,708, overrun 3,158 / 3,158. Re-run: no changes. |
 
 Check report of the first projects run: 125 staff memberships, 6 owners and 47 assignees wait for their people
-(mostly Midwest staff and 3 former WebStix staff); 229 comments are shown by author name for now (Midwest staff,
+(mostly Midwest staff and 3 former Webstix staff); 229 comments are shown by author name for now (Midwest staff,
 clients); 6 internal projects lost a client link; 2 client projects went under Unassigned; 1 project had no type
 (imported as Regular).
 

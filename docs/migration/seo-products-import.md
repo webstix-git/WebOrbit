@@ -32,12 +32,12 @@ Needs `SUPABASE_ACCESS_TOKEN`. One transaction; prints counts and a check report
 | Springfield     | Springfield, MO                        |
 | Springfield, IL | Springfield, IL                        |
 | SW MI           | SW Michigan                            |
-| Webstix         | WebStix catalog (no market), see below |
+| Webstix         | Webstix catalog (no market), see below |
 
 An unknown market name stops the run. Markets are not switched on or off by the import.
 
-**WebStix copy** (decided 2026-12-11): the old "Webstix" prices become WebStix's own products in its "SEO Campaign"
-(live products only), each with one price and cost (WebStix has no markets) and the same features. They are found
+**Webstix copy** (decided 2026-12-11): the old "Webstix" prices become Webstix's own products in its "SEO Campaign"
+(live products only), each with one price and cost (Webstix has no markets) and the same features. They are found
 again on a re-run by `legacy_id` = `webstix:<old id>`. After import the two catalogs are separate: changing one does
 not change the other.
 
@@ -50,5 +50,5 @@ run it again with an old export.
 ## Result on dev (2026-12-11)
 
 Midwest: 11 live + 5 deleted products, 8 markets priced (88 live prices, 108 with deleted products), 7 products
-offered per market (Springfield, IL: 11, it also sells the four hourly packages). WebStix: 11 products, one price each.
+offered per market (Springfield, IL: 11, it also sells the four hourly packages). Webstix: 11 products, one price each.
 170 features. Every price has a cost.
