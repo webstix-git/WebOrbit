@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { BellOff, BellRing, Pencil, Send, Trash2, UserPlus } from "lucide-react";
+import { BellOff, BellRing, MessagesSquare, Pencil, Trash2, UserPlus } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { RecordHeader } from "@/platform/layout/detail-page";
@@ -15,13 +15,12 @@ import { cn } from "@/lib/utils";
 import { api } from "../api";
 import { when } from "../data";
 import { RichTextEditor } from "../components/messages/editor";
-import { byCompany, Byline, FileList, FilePicker, PersonRow, PrivateBadge } from "../components/messages/parts";
+import { byCompany, Byline, FileList, PersonRow, PrivateBadge } from "../components/messages/parts";
+import { Conversation, ReactionBar } from "../components/messages/conversation";
 import { useMessagePaths } from "../components/messages/thread-list";
-import { isBlank } from "../lib/html";
+import { isBlank, mentionsIn } from "../lib/html";
 import { sanitize } from "../lib/sanitize";
-import { messagesApi, type Comment, type ThreadFile } from "../messages-api";
-
-const SHOW_AT_ONCE = 50;
+import { messagesApi, type Comment, type ReactionKey, type ThreadFile } from "../messages-api";
 
 /** One message with its comments, files and subscribers. Same page for staff (both sites) and clients (portal). */
 export default function MessagePage() {
@@ -34,25 +33,25 @@ export default function MessagePage() {
   const q = useQuery(async () => {
     const t = await messagesApi.thread(thread);
     if (!t) return { t: null } as const;
-    const [order, comments, files, subscribers, members] = await Promise.all([
+    const [order, comments, files, subscribers, members, reactions, reads] = await Promise.all([
       api.order(t.order_id),
       messagesApi.comments(thread),
       messagesApi.files(thread),
       messagesApi.subscribers(thread),
       api.members(t.order_id),
+      messagesApi.reactions(thread),
+      messagesApi.reads([thread]),
     ]);
-    return { t, order, comments, files, subscribers, members };
+    return { t, order, comments, files, subscribers, members, reactions, lastRead: reads.get(thread) ?? null };
   }, [thread]);
   const reload = q.reload;
-  const [comment, setComment] = useState("");
-  const [commentKey, setCommentKey] = useState(0);
-  const [commentFiles, setCommentFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ title: string; body: string } | null>(null);
-  const [editingComment, setEditingComment] = useState<{ id: string; body: string } | null>(null);
-  const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState("");
   const marked = useRef("");
+  // When I last had it open before this visit: comments after that are New (kept while I stay on the page).
+  const [lastRead, setLastRead] = useState<string | null | undefined>(undefined);
+  if (q.data?.t && lastRead === undefined) setLastRead(q.data.lastRead);
 
   // Live: new comments from either company or the client appear without reloading.
   useEffect(() => messagesApi.watch(id, () => void reload()), [id, reload]);
@@ -68,12 +67,21 @@ export default function MessagePage() {
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
   if (!q.data.t) return <ErrorNote error="This message does not exist, was deleted, or is not shared with you." />;
-  const { t, order, comments, files, subscribers, members } = q.data;
+  const { t, order, comments, files, subscribers, members, reactions } = q.data;
   const isAuthor = t.author_id === me.id;
   const canDeleteAny = me.is_super_admin;
   const subscribed = subscribers.some((s) => s.profile_id === me.id);
   const filesOf = (commentId: string | null) => files.filter((f) => f.comment_id === commentId);
-  const shown = showAll || comments.length <= SHOW_AT_ONCE ? comments : comments.slice(-SHOW_AT_ONCE);
+  const canSee = (m: { kind: string; company: string }) =>
+    !t.is_private || (m.kind === "staff" && m.company === "Webstix");
+  // @mentions: people on the project who may see this message.
+  const people = members
+    .filter((m) => m.profile_id !== me.id && canSee(m))
+    .map((m) => ({ id: m.profile_id, name: m.display_name, hint: m.company }));
+  const clientCompany = members.find((m) => m.kind === "client")?.company ?? order.name;
+  const audience = t.is_private
+    ? "only Webstix staff see this"
+    : `everyone on the project${clientCompany ? `, including ${clientCompany}` : ""}`;
   const notSubscribed = members.filter(
     (m) =>
       !subscribers.some((s) => s.profile_id === m.profile_id) &&
@@ -95,16 +103,37 @@ export default function MessagePage() {
     }
   }
 
-  async function postComment() {
-    if (isBlank(comment) && !commentFiles.length) return toast.error("Write a comment or attach a file.");
-    const ok = await run(async () => {
-      const commentId = await messagesApi.postComment(t.id, isBlank(comment) ? "<p>(file attached)</p>" : comment);
-      if (commentFiles.length) await messagesApi.attach(t, commentId, commentFiles);
-    }, "Comment posted.");
-    if (ok) {
-      setComment("");
-      setCommentFiles([]);
-      setCommentKey((k) => k + 1);
+  async function postComment(body: string, parent: string | null, attach: File[]) {
+    if (isBlank(body) && !attach.length) {
+      toast.error(parent ? "Write a reply first." : "Write a comment or attach a file.");
+      return false;
+    }
+    const mentions = mentionsIn(body);
+    return run(
+      async () => {
+        const commentId = await messagesApi.postComment(
+          t.id,
+          isBlank(body) ? "<p>(file attached)</p>" : body,
+          parent,
+          mentions,
+        );
+        if (attach.length) await messagesApi.attach(t, commentId, attach);
+      },
+      mentions.length
+        ? `${parent ? "Reply" : "Comment"} posted. ${people
+            .filter((x) => mentions.includes(x.id))
+            .map((x) => x.name)
+            .join(", ")} will be told.`
+        : `${parent ? "Reply" : "Comment"} posted.`,
+    );
+  }
+
+  async function react(commentId: string | null, emoji: ReactionKey) {
+    try {
+      await messagesApi.toggleReaction(t.id, commentId, emoji);
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -214,115 +243,66 @@ export default function MessagePage() {
                 />
               </div>
             )}
+            {!editing && (
+              <div className="mt-4">
+                <ReactionBar
+                  reactions={reactions.filter((r) => !r.comment_id)}
+                  me={me.id}
+                  label="the message"
+                  onToggle={(e) => void react(null, e)}
+                />
+              </div>
+            )}
           </Card>
 
           <Card>
-            <CardHeader title={`Comments (${comments.length})`} />
-            {comments.length > shown.length && (
-              <button
-                type="button"
-                className="w-full border-b border-ink-100 px-5 py-2.5 text-left text-sm text-brand-700 hover:bg-ink-50"
-                onClick={() => setShowAll(true)}
-              >
-                These are the last {shown.length} of {comments.length} comments. Show all
-              </button>
-            )}
-            <ul className="divide-y divide-ink-100">
-              {shown.map((c) => (
-                <li key={c.id} className="px-5 py-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <Byline
-                      id={c.author_id}
-                      name={c.author_name}
-                      company={c.author_company}
-                      at={when(c.created_at, me.timezone, true)}
-                      extra={c.edited_at ? " · edited" : undefined}
-                    />
-                    <div className="flex shrink-0 gap-1">
-                      {c.author_id === me.id && editingComment?.id !== c.id && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label="Edit comment"
-                          onClick={() => setEditingComment({ id: c.id, body: c.body })}
-                        >
-                          <Pencil />
-                        </Button>
-                      )}
-                      {(c.author_id === me.id || canDeleteAny) && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label="Delete comment"
-                          onClick={() => void removeComment(c)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {editingComment?.id === c.id ? (
-                    <div className="mt-3 space-y-2 sm:pl-10">
-                      <RichTextEditor
-                        label="Comment"
-                        value={editingComment.body}
-                        onChange={(body) => setEditingComment({ id: c.id, body })}
-                      />
-                      <div className="flex justify-end gap-2">
-                        <Button variant="ghost" size="sm" onClick={() => setEditingComment(null)}>
-                          Cancel
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busy || isBlank(editingComment.body)}
-                          onClick={() =>
-                            void run(() => messagesApi.editComment(c.id, editingComment.body), "Comment saved.").then(
-                              (ok) => ok && setEditingComment(null),
-                            )
-                          }
-                        >
-                          Save comment
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="ui-prose mt-2 sm:pl-10" dangerouslySetInnerHTML={{ __html: sanitize(c.body) }} />
-                  )}
-                  {filesOf(c.id).length > 0 && (
-                    <div className="mt-3 sm:pl-10">
-                      <FileList
-                        files={filesOf(c.id)}
-                        me={me.id}
-                        canDeleteAny={canDeleteAny}
-                        onDeleted={(f) => void removeFile(f)}
-                      />
-                    </div>
-                  )}
-                </li>
-              ))}
-              {!comments.length && <li className="px-5 py-4 text-sm text-ink-500">No comments yet.</li>}
-            </ul>
-            <div className="space-y-3 border-t border-ink-100 p-4 sm:p-5">
-              <RichTextEditor
-                key={commentKey}
-                label="Add a comment"
-                value=""
-                onChange={setComment}
-                placeholder={t.is_private ? "Add a comment (Webstix only)…" : "Add a comment…"}
-              />
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <FilePicker id="comment-files" files={commentFiles} onChange={setCommentFiles} />
-                <Button disabled={busy} onClick={() => void postComment()}>
-                  <Send />
-                  Post comment
-                </Button>
-              </div>
-              <p className="text-xs text-ink-500">
-                {subscribers.length - (subscribed ? 1 : 0)} other subscriber
-                {subscribers.length - (subscribed ? 1 : 0) === 1 ? "" : "s"} will be notified. Commenting subscribes
-                you.
-              </p>
+            <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 px-5 py-4">
+              <span className="ui-section-icon grid size-9 place-items-center rounded-xl border border-ink-200 bg-white text-ink-600">
+                <MessagesSquare className="size-4" />
+              </span>
+              <h2 className="font-display text-lg font-bold text-ink-900">
+                Conversation{comments.length ? ` · ${comments.length}` : ""}
+              </h2>
+              {(() => {
+                const fresh = comments.filter((c) => lastRead && c.author_id !== me.id && c.created_at > lastRead);
+                return fresh.length ? (
+                  <button
+                    type="button"
+                    className="ml-auto rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+                    onClick={() =>
+                      document
+                        .getElementById(`comment-${fresh[0].id}`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                    }
+                  >
+                    {fresh.length} new since your last visit
+                  </button>
+                ) : null;
+              })()}
             </div>
+            <Conversation
+              comments={comments}
+              reactions={reactions}
+              files={files}
+              me={me.id}
+              timezone={me.timezone}
+              canDeleteAny={canDeleteAny}
+              lastRead={lastRead ?? null}
+              people={people}
+              audience={audience}
+              isPrivate={t.is_private}
+              busy={busy}
+              onPost={postComment}
+              onEdit={(c, body) => run(() => messagesApi.editComment(c.id, body), "Comment saved.")}
+              onDelete={(c) => void removeComment(c)}
+              onDeleteFile={(f) => void removeFile(f)}
+              onReact={(c, e) => void react(c, e)}
+            />
+            <p className="border-t border-ink-100 px-5 py-3 text-xs text-ink-500">
+              {subscribers.length - (subscribed ? 1 : 0)} other subscriber
+              {subscribers.length - (subscribed ? 1 : 0) === 1 ? "" : "s"} will be notified. Commenting subscribes you;
+              @mention someone to bring them in.
+            </p>
           </Card>
         </div>
 
