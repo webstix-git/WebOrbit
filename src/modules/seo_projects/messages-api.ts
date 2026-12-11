@@ -120,6 +120,17 @@ export const messagesApi = {
     ) as { thread_id: string; last_read_at: string }[];
     return new Map(rows.map((r) => [r.thread_id, r.last_read_at]));
   },
+  /** Every comment's author and time on these messages, newest first: for the list's last reply, people and new counts. */
+  recentComments: async (threadIds: string[]) =>
+    threadIds.length
+      ? ((await supabase
+          .from("seo_thread_comments")
+          .select("id, thread_id, body, author_id, author_name, author_company, created_at")
+          .in("thread_id", threadIds)
+          .order("created_at", { ascending: false })
+          .limit(1000)
+          .then(unwrap)) as (Omit<Comment, "parent_id" | "edited_at"> & { thread_id: string })[])
+      : [],
   comments: (threadId: string) =>
     supabase
       .from("seo_thread_comments")
