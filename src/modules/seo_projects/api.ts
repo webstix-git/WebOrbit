@@ -76,6 +76,8 @@ export interface Estimate {
   approved_at: string | null;
   created_at: string;
   created_by: string | null;
+  /** Last change; for a sent estimate, when it was sent or last followed up (flow.ts). */
+  updated_at: string;
   seo_estimate_items: Item[];
   seo_orders: { id: string; code: string } | null;
 }
@@ -143,7 +145,7 @@ export interface Report {
 const ITEM_COLS =
   "id, product_id, product_name, billing_type, quantity, term_months, start_offset, retail_price, sort_order";
 const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, campaign_id, status, start_month, notes,
-  approved_at, created_at, created_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
+  approved_at, created_at, created_by, updated_at, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;

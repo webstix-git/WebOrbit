@@ -1,6 +1,18 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CheckCircle2, Copy, Presentation, Rocket } from "lucide-react";
+import {
+  BellRing,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Pencil,
+  Presentation,
+  RotateCcw,
+  Rocket,
+  Send,
+  ThumbsDown,
+} from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { can } from "@/platform/permissions/can";
@@ -9,17 +21,22 @@ import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Segmented } from "@/components/ui/field";
 import { SummaryPanel } from "@/components/ui/summary-panel";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import { api, STATUS_LABEL, type EstimateStatus } from "../api";
 import { Investment } from "../components/investment";
 import { canSeeCost, loadLookups, personName, placeOf, regenerateSlides, totalsOf, when } from "../data";
+import { downloadProposal } from "../download";
+import { daysSince, FOLLOW_UP_DAYS, followUpDue, nextStepText } from "../lib/flow";
 import { money, monthLabel } from "../lib/pricing";
 import { STATUS_TONE } from "./estimates";
 
-/** One estimate, read-only. Edit reopens the wizard; Approve turns it into a project and locks it. */
+/**
+ * One estimate, read-only, with the one thing to do next (send → follow up → approved, or reopen).
+ * Edit reopens the wizard; Approve turns it into a project and locks it.
+ */
 export default function EstimateDetail() {
   const { id = "" } = useParams();
   const me = useMe();
@@ -46,12 +63,14 @@ export default function EstimateDetail() {
   const canApprove = can(me, "seo_projects.approve");
   const totals = totalsOf(e);
   const client = org?.name ?? e.name;
+  const due = followUpDue(e.status, e.updated_at);
+  const waited = daysSince(e.updated_at);
 
-  async function run(fn: () => Promise<unknown>, done: string) {
+  async function run(fn: () => Promise<unknown>, after?: () => void) {
     setBusy(true);
     try {
       await fn();
-      toast.success(done);
+      after?.();
       await q.reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -60,27 +79,63 @@ export default function EstimateDetail() {
     }
   }
 
-  async function changeStatus(status: EstimateStatus) {
-    if (status === e.status) return;
-    if (status === "approved") {
-      const ok = await confirm({
-        title: `Approve ${e.code}?`,
-        message: "This creates the SEO project and locks the estimate. It cannot be edited or deleted afterwards.",
-        confirmLabel: "Approve",
-      });
-      if (!ok) return;
-    }
-    await run(
+  /** Change status with an Undo on the toast (back to the status it had). */
+  function moveTo(status: EstimateStatus, message: string) {
+    const before = e.status;
+    void run(
       () => api.setStatus(e.id, status),
-      status === "approved" ? "Approved. The project is ready." : `Marked ${STATUS_LABEL[status].toLowerCase()}.`,
+      () =>
+        toast.success(message, {
+          label: "Undo",
+          run: () => void run(() => api.setStatus(e.id, before), () => toast.info(`${e.code} is ${STATUS_LABEL[before].toLowerCase()} again.`)),
+        }),
+    );
+  }
+
+  async function download(markSent: boolean) {
+    setBusy(true);
+    try {
+      let slides = await api.slides(e.id);
+      if (!slides.length) {
+        await regenerateSlides(e.id, me.display_name);
+        slides = await api.slides(e.id);
+      }
+      await downloadProposal(e, slides, lookups, client);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    if (markSent) moveTo("sent", `Proposal downloaded and ${e.code} marked as sent. Email it to ${client}.`);
+  }
+
+  async function approve() {
+    const ok = await confirm({
+      title: `${client} approved ${e.code}?`,
+      message: "This starts the SEO project and locks the estimate. It cannot be edited or deleted afterwards.",
+      confirmLabel: "Yes, start the project",
+    });
+    if (!ok) return;
+    await run(
+      () => api.setStatus(e.id, "approved"),
+      () => toast.success(`${e.code} approved. The project is ready.`),
+    );
+  }
+
+  function followedUp() {
+    // Marking it sent again restarts the reminder clock (updated_at); the audit log keeps the history.
+    void run(
+      () => api.setStatus(e.id, "sent"),
+      () => toast.success(`Follow-up noted. We will remind you again in ${FOLLOW_UP_DAYS} days.`),
     );
   }
 
   async function remove() {
     const ok = await confirm({
       title: `Delete ${e.code}?`,
-      message: "The estimate and its proposal slides are removed.",
-      confirmLabel: "Delete",
+      message: "The estimate and its proposal slides are removed. This cannot be undone.",
+      confirmLabel: "Delete estimate",
       tone: "danger",
     });
     if (!ok) return;
@@ -120,13 +175,6 @@ export default function EstimateDetail() {
     }
   }
 
-  const statuses: EstimateStatus[] = [
-    "draft",
-    "sent",
-    "lost",
-    ...(canApprove || approved ? (["approved"] as const) : []),
-  ];
-
   return (
     <div>
       <RecordHeader
@@ -137,37 +185,105 @@ export default function EstimateDetail() {
         badges={<Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>}
         mode="view"
         busy={busy}
-        canEdit={canEdit}
         canDelete={canDelete}
-        onEdit={() => navigate("edit")}
         onDelete={() => void remove()}
         extra={
           <>
+            <LinkButton variant="outline" to="proposal">
+              <Presentation />
+              Proposal
+            </LinkButton>
             {can(me, "seo_projects.create") && (
               <Button variant="outline" disabled={busy} onClick={() => void duplicate()}>
                 <Copy />
                 Duplicate
               </Button>
             )}
-            <LinkButton variant="outline" to="proposal">
-              <Presentation />
-              Proposal
-            </LinkButton>
+            {canEdit && (
+              <Button variant="outline" disabled={busy} onClick={() => navigate("edit")}>
+                <Pencil />
+                Edit
+              </Button>
+            )}
           </>
         }
       />
 
-      {approved && e.seo_orders && (
-        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-emerald-200 bg-emerald-50/60 p-4">
-          <p className="flex items-center gap-2 text-sm text-emerald-900">
-            <CheckCircle2 className="size-4" />
-            Approved{e.approved_at ? ` on ${when(e.approved_at, me.timezone)}` : ""}. Project {e.seo_orders.code} is
-            ready.
-          </p>
-          <LinkButton size="sm" to={`/admin/seo_projects/projects/${e.seo_orders.id}`}>
+      <NextStep
+        status={e.status}
+        updatedAt={e.updated_at}
+        className="mb-5"
+        note={
+          e.status === "approved" && e.approved_at
+            ? `Approved ${when(e.approved_at, me.timezone)}.`
+            : e.status === "draft"
+              ? "Download the proposal, email it to the client, and it is marked as sent."
+              : undefined
+        }
+      >
+        {e.status === "draft" && canEdit && (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={() => moveTo("sent", `${e.code} marked as sent.`)}>
+              <Send />
+              Already sent? Mark as sent
+            </Button>
+            <Button disabled={busy} onClick={() => void download(true)}>
+              <Download />
+              Download proposal to send
+            </Button>
+          </>
+        )}
+        {e.status === "sent" && (
+          <>
+            {canEdit && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => moveTo("lost", `${e.code} marked as lost.`)}
+              >
+                <ThumbsDown />
+                Client said no
+              </Button>
+            )}
+            <Button variant="outline" disabled={busy} onClick={() => void download(false)}>
+              <Download />
+              Download again
+            </Button>
+            {canApprove && (
+              <Button disabled={busy} onClick={() => void approve()}>
+                <Check />
+                Client approved
+              </Button>
+            )}
+          </>
+        )}
+        {approved && e.seo_orders && (
+          <LinkButton to={`/admin/seo_projects/projects/${e.seo_orders.id}`}>
             <Rocket />
-            Open project
+            Open project {e.seo_orders.code}
           </LinkButton>
+        )}
+        {e.status === "lost" && canEdit && (
+          <Button disabled={busy} onClick={() => moveTo("draft", `${e.code} reopened as a draft.`)}>
+            <RotateCcw />
+            Reopen as draft
+          </Button>
+        )}
+      </NextStep>
+
+      {due && canEdit && (
+        <Card className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-amber-300 bg-amber-50 p-4">
+          <BellRing className="size-5 shrink-0 text-amber-800" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-amber-900">Time to follow up with {client}</p>
+            <p className="text-sm text-amber-900/80">
+              The proposal went out {waited} days ago and there is no answer yet. Call or email them, then note it
+              here.
+            </p>
+          </div>
+          <Button variant="outline" disabled={busy} onClick={followedUp}>
+            I followed up
+          </Button>
         </Card>
       )}
 
@@ -193,16 +309,6 @@ export default function EstimateDetail() {
               />
             </div>
           </Card>
-          {!approved && (canEdit || canApprove) && (
-            <Card className="p-5">
-              <p className="mb-3 text-sm font-medium text-ink-800">Status</p>
-              <Segmented
-                value={e.status}
-                onChange={(v) => void changeStatus(v)}
-                options={statuses.map((s) => ({ value: s, label: s === "approved" ? "Approve" : STATUS_LABEL[s] }))}
-              />
-            </Card>
-          )}
           <Investment items={e.seo_estimate_items} startMonth={e.start_month} costs={costs} />
         </div>
         <SummaryPanel
@@ -216,7 +322,7 @@ export default function EstimateDetail() {
           totalLabel="Per month"
           total={money(totals.monthly)}
           footer={
-            !approved && canEdit ? (
+            canEdit ? (
               <Link to="edit" className="text-sm font-medium text-brand-700 hover:underline">
                 Change products or terms
               </Link>
@@ -225,5 +331,64 @@ export default function EstimateDetail() {
         />
       </div>
     </div>
+  );
+}
+
+const JOURNEY: { status: EstimateStatus; label: string }[] = [
+  { status: "draft", label: "Draft" },
+  { status: "sent", label: "Sent" },
+  { status: "approved", label: "Approved" },
+];
+
+/** Where the estimate is on Draft → Sent → Approved, what is next, and the button(s) for it. */
+function NextStep({
+  status,
+  updatedAt,
+  note,
+  className,
+  children,
+}: {
+  status: EstimateStatus;
+  updatedAt: string;
+  note?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const at = status === "lost" ? 1 : JOURNEY.findIndex((j) => j.status === status);
+  return (
+    <Card className={cn("p-4 sm:p-5", className)}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <ol className="flex items-center gap-2" aria-label="Estimate progress">
+          {JOURNEY.map((j, i) => {
+            const done = i < at || (i === at && status === "approved");
+            const here = i === at && status !== "approved";
+            const lostHere = status === "lost" && i === 2;
+            return (
+              <li key={j.status} className="flex items-center gap-2">
+                {i > 0 && <span className={cn("h-0.5 w-5 rounded", i <= at ? "bg-brand-300" : "bg-ink-200")} />}
+                <span
+                  aria-current={here ? "step" : undefined}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
+                    done && "bg-emerald-50 text-emerald-800",
+                    here && "bg-brand-600 text-white",
+                    lostHere && "bg-red-50 text-red-700 line-through",
+                    !done && !here && !lostHere && "text-ink-500 ring-1 ring-ink-200",
+                  )}
+                >
+                  {done && <CheckCircle2 className="size-3.5" />}
+                  {lostHere ? "Lost" : j.label}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="min-w-48 flex-1">
+          <p className="text-sm font-semibold text-ink-900">{nextStepText(status, updatedAt)}</p>
+          {note && <p className="text-xs text-ink-500">{note}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
+      </div>
+    </Card>
   );
 }

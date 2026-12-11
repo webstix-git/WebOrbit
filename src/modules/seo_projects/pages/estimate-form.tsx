@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Columns3, List, TriangleAlert } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { allBrands, brand as site } from "@/platform/brand/brand";
@@ -10,16 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Combobox } from "@/components/ui/combobox";
-import { Dialog } from "@/components/ui/dialog";
 import { Input, Segmented, Textarea } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Stepper } from "@/components/ui/stepper";
 import { SummaryPanel } from "@/components/ui/summary-panel";
 import { useToast } from "@/components/ui/toast";
-import { api, type Estimate, type Product } from "../api";
+import { cn } from "@/lib/utils";
+import { api, type Estimate, type Org, type Product } from "../api";
 import type { Me } from "@/platform/types";
-import { canSeeCost, loadLookups, marketsFor, regenerateSlides, type Lookups } from "../data";
+import { canSeeCost, loadLookups, marketName, marketsFor, regenerateSlides, type Lookups } from "../data";
 import {
   estimateTotals,
   firstOfMonth,
@@ -30,17 +30,21 @@ import {
   type PricedItem,
 } from "../lib/pricing";
 import { bareDomain, clientDomain } from "../lib/domain";
+import { findDuplicates, nameTokens, splitFeatures } from "../lib/flow";
 import { groupProducts, togglePick, type PickedItem } from "../lib/products";
+import {
+  clearSavedDraft,
+  readPackageView,
+  readSavedDraft,
+  writePackageView,
+  writeSavedDraft,
+  type PackageView,
+} from "../lib/saved-draft";
 
 type ClientMode = "client" | "prospect" | "none";
-type Step = "market" | "client" | "campaign" | "products" | "investment";
-const STEP_LABEL: Record<Step, string> = {
-  market: "Market",
-  client: "Client",
-  campaign: "Campaign",
-  products: "Products",
-  investment: "Investment",
-};
+type Step = "client" | "products" | "terms";
+const STEPS: Step[] = ["client", "products", "terms"];
+const STEP_LABEL: Record<Step, string> = { client: "Client", products: "Products", terms: "Terms" };
 
 interface Draft {
   brand_id: string;
@@ -56,9 +60,11 @@ interface Draft {
   start_month: string;
   notes: string;
   picked: PickedItem[];
+  /** "name|website" the rep said is not one of the similar existing clients. */
+  notDuplicate: string;
 }
 
-/** New estimate (/new) and edit (/:id/edit): Market → Client → Campaign → Products → Investment. */
+/** New estimate (/new) and edit (/:id/edit): Client → Products → Terms. */
 export default function EstimateForm() {
   const { id } = useParams();
   const me = useMe();
@@ -80,7 +86,7 @@ export default function EstimateForm() {
 
 type Loaded = { lookups: Lookups; products: Product[]; costs: Map<string, number>; existing: Estimate | null };
 
-/** The draft a new estimate starts from (my brand and, if only one, my market), or the estimate being edited. */
+/** The draft a new estimate starts from (an unfinished one on this device, else my brand and market). */
 function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
   if (existing)
     return {
@@ -98,7 +104,10 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
       picked: existing.seo_estimate_items
         .filter((i) => i.product_id)
         .map((i) => ({ product_id: i.product_id!, term_months: i.term_months, start_offset: i.start_offset })),
+      notDuplicate: "",
     };
+  const saved = readSavedDraft<Draft>(me.id);
+  if (saved) return saved.draft;
   // A Super Admin starts on the company of the site they are on; everyone else on their own.
   const brandId = me.is_super_admin ? site.id : me.brand_id;
   const mine = marketsFor(me, lookups.markets, brandId);
@@ -116,6 +125,7 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
     start_month: firstOfMonth(new Date(Date.now() + 15 * 86400000)),
     notes: "",
     picked: [],
+    notDuplicate: "",
   };
 }
 
@@ -124,32 +134,32 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const navigate = useNavigate();
   const toast = useToast();
   const showCost = canSeeCost(me);
+  const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState<Draft>(() => startDraft(me, data));
-  const [step, setStep] = useState(0);
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [compare, setCompare] = useState<Product[] | null>(null);
+  const [view, setView] = useState<PackageView>(readPackageView);
   const [domains, setDomains] = useState<{ org: string; names: string[] } | null>(null);
   const orgsQ = useQuery(() => api.orgs(draft.brand_id), [draft.brand_id]);
   const lookups = data.lookups;
+  const existing = data.existing;
   const brandMarkets = marketsFor(me, lookups.markets, draft.brand_id);
   const hasMarkets = lookups.markets.some((m) => m.brand_id === draft.brand_id && m.is_active);
-  const steps: Step[] = [
-    ...((me.is_super_admin && !id) || (hasMarkets && brandMarkets.length !== 1) ? (["market"] as const) : []),
-    "client",
-    "campaign",
-    "products",
-    "investment",
-  ];
-  const current = steps[Math.min(step, steps.length - 1)];
+  const chooseCompany = me.is_super_admin && !id;
+  const chooseMarket = hasMarkets && brandMarkets.length !== 1;
 
-  const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+  const set = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setDirty(true);
+  };
   const marketId = hasMarkets ? draft.market_id || null : null;
   const campaigns = lookups.campaigns.filter((c) => c.brand_id === draft.brand_id && c.is_active);
   const priceOf = (p: Product) => p.seo_product_prices.find((x) => x.market_id === marketId && x.is_enabled);
   const offered = data.products.filter(
     (p) => p.campaign_id === draft.campaign_id && !p.deleted_at && p.is_active && priceOf(p),
   );
-  const orgs = (orgsQ.data ?? []).filter((o) => !marketId || !o.market_id || o.market_id === marketId);
+  const allOrgs = orgsQ.data ?? [];
+  const orgs = allOrgs.filter((o) => !marketId || !o.market_id || o.market_id === marketId);
   const items: (PricedItem & { product: Product })[] = draft.picked.flatMap((pk) => {
     const product = offered.find((p) => p.id === pk.product_id);
     const price = product && priceOf(product);
@@ -169,17 +179,61 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const totals = estimateTotals(items);
   const schedule = monthlyBreakdown(items);
 
+  // Possible duplicates of a new prospect (all of my company's clients I can see, any market).
+  const dupKey = `${nameTokens(draft.prospect).join(" ")}|${bareDomain(draft.website)}`;
+  const dups =
+    draft.mode === "prospect" && draft.prospect.trim().length >= 3 && draft.notDuplicate !== dupKey
+      ? findDuplicates(draft.prospect, draft.website, allOrgs)
+      : [];
+  const usable = (o: Org) => !marketId || !o.market_id || o.market_id === marketId;
+
   function problem(s: Step): string | null {
-    if (s === "market" && hasMarkets && !draft.market_id) return "Choose a market.";
     if (s === "client") {
+      if (hasMarkets && !draft.market_id) return "Choose a market.";
       if (draft.mode === "client" && !draft.organization_id) return "Choose a client, or pick another option.";
       if (draft.mode === "prospect" && !draft.prospect.trim()) return "Give the prospect a name.";
+      if (draft.mode === "prospect" && dups.length)
+        return "Check the similar clients first: use one, or say it is a different business.";
       if (draft.mode === "none" && !draft.name.trim()) return "Give the estimate a name.";
     }
-    if (s === "campaign" && !draft.campaign_id) return "Choose a campaign.";
-    if (s === "products" && !items.length) return "Choose at least one product.";
+    if (s === "products") {
+      if (!draft.campaign_id) return "Choose a campaign.";
+      if (!items.length) return "Choose at least one product.";
+    }
     return null;
   }
+
+  // The step lives in the URL (?step=2) so Back in the browser moves between steps; a link to a later step
+  // than the draft allows lands on the first step that still needs something.
+  const asked = Math.max(0, Math.min(STEPS.length - 1, Number(params.get("step") ?? "1") - 1 || 0));
+  const firstOpen = STEPS.findIndex((s) => problem(s));
+  const stepIndex = firstOpen === -1 ? asked : Math.min(asked, firstOpen);
+  const current = STEPS[stepIndex];
+  const goStep = (i: number) =>
+    setParams((p) => {
+      p.set("step", String(i + 1));
+      return p;
+    });
+
+  // Keep an unfinished new estimate on this device (Estimates list offers Resume / Discard).
+  useEffect(() => {
+    if (id || !dirty) return;
+    const label =
+      draft.mode === "prospect"
+        ? draft.prospect
+        : draft.mode === "none"
+          ? draft.name
+          : (orgsQ.data?.find((o) => o.id === draft.organization_id)?.name ?? "");
+    writeSavedDraft(me.id, { draft, step: stepIndex, label, savedAt: new Date().toISOString() });
+  }, [draft, dirty, id, me.id, stepIndex, orgsQ.data]);
+
+  // Editing: leaving the tab with changes asks first.
+  useEffect(() => {
+    if (!id || !dirty) return;
+    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [id, dirty]);
 
   async function next() {
     const err = problem(current);
@@ -189,30 +243,30 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
       try {
         const orgId = await api.addProspect(draft.brand_id, marketId, draft.prospect.trim(), draft.website.trim());
         await orgsQ.reload();
-        setDraft({
-          ...draft,
+        set({
           mode: "client",
           organization_id: orgId,
           prospect: "",
           website: "",
           domain: bareDomain(draft.website),
+          notDuplicate: "",
         });
         setDomains({ org: orgId, names: [] });
-        toast.success("Prospect added to Clients.");
+        toast.success(`“${draft.prospect.trim()}” added to Clients as a prospect.`);
       } catch (e) {
         setBusy(false);
         return toast.error(e instanceof Error ? e.message : String(e));
       }
       setBusy(false);
     }
-    setStep(steps.indexOf(current) + 1);
+    goStep(stepIndex + 1);
   }
 
   async function finish() {
-    for (const s of steps) {
+    for (const s of STEPS) {
       const err = problem(s);
       if (err) {
-        setStep(steps.indexOf(s));
+        goStep(STEPS.indexOf(s));
         return toast.error(err);
       }
     }
@@ -234,11 +288,20 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           start_offset: i.start_offset,
         })),
       });
+      // A changed proposal has not been sent yet.
+      const backToDraft = existing && existing.status !== "draft";
+      if (backToDraft) await api.setStatus(saved, "draft");
       await regenerateSlides(saved, me.display_name);
+      if (!id) clearSavedDraft(me.id);
+      setDirty(false);
       toast.success(
-        id ? "Estimate saved. The proposal was rebuilt from it." : "Estimate created. Now shape the proposal.",
+        id
+          ? backToDraft
+            ? "Estimate saved and moved back to Draft. Send the new proposal when it is ready."
+            : "Estimate saved. The proposal was rebuilt from it."
+          : "Estimate created. Check the proposal, then send it.",
       );
-      navigate(`/admin/seo_projects/${saved}/proposal`);
+      navigate(`/admin/seo_projects/${saved}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -247,7 +310,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
 
   /** Picking a client fills Domain from the client's domains (Domains app), else its website, else leaves it empty. */
   async function pickClient(orgId: string) {
-    setDraft((d) => ({ ...d, organization_id: orgId, domain: "" }));
+    set({ organization_id: orgId, domain: "" });
     setDomains(null);
     if (!orgId) return;
     let names: string[] = [];
@@ -256,73 +319,108 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
     } catch {
       // No access to the client's domains: fall back to the website.
     }
-    const website = orgsQ.data?.find((o) => o.id === orgId)?.website;
+    const website = allOrgs.find((o) => o.id === orgId)?.website;
     setDraft((d) => (d.organization_id === orgId ? { ...d, domain: clientDomain(names, website) } : d));
     setDomains({ org: orgId, names });
   }
   const otherDomains = domains?.org === draft.organization_id ? domains.names.filter((n) => n !== draft.domain) : [];
 
+  function changeView(v: PackageView) {
+    setView(v);
+    writePackageView(v);
+  }
+  const toggle = (productId: string) => set({ picked: togglePick(offered, draft.picked, productId) });
+  const isPicked = (productId: string) => draft.picked.some((p) => p.product_id === productId);
   const rate = (p: Product) => {
     const price = priceOf(p);
     return price ? `${money(price.retail)}${p.billing_type === "monthly" ? "/mo" : " one-time"}` : "";
   };
-  const isLast = steps.indexOf(current) === steps.length - 1;
+  const isLast = stepIndex === STEPS.length - 1;
+  const leaveTo = id ? `/admin/seo_projects/${id}` : "/admin/seo_projects";
+  const groups = groupProducts(offered);
+  const stepNav = (
+    <>
+      <Button variant="outline" disabled={stepIndex === 0 || busy} onClick={() => goStep(stepIndex - 1)}>
+        <ChevronLeft />
+        Back
+      </Button>
+      <span className="text-sm tabular-nums text-ink-600 xl:hidden">{money(totals.monthly)}/mo</span>
+      {isLast ? (
+        <Button disabled={busy} onClick={() => void finish()}>
+          {id ? "Save estimate" : "Create estimate"}
+        </Button>
+      ) : (
+        <Button disabled={busy} onClick={() => void next()}>
+          Next: {STEP_LABEL[STEPS[stepIndex + 1]]}
+          <ChevronRight />
+        </Button>
+      )}
+    </>
+  );
 
   return (
-    <div>
+    <div className="pb-20 xl:pb-0">
       <RecordHeader
-        backTo={id ? `/admin/seo_projects/${id}` : "/admin/seo_projects"}
+        backTo={leaveTo}
         backLabel={id ? "Estimate" : "Estimates"}
-        title={id ? `Edit ${data.existing?.code ?? "estimate"}` : "New estimate"}
-        subtitle={id ? "Saving rebuilds the proposal slides from the templates." : undefined}
-        mode="create"
+        title={id ? `Edit ${existing?.code ?? "estimate"}` : "New estimate"}
+        subtitle={id ? "Saving rebuilds the proposal slides from the templates." : "Saved on this device as you go."}
+        // New: the steps' own Next / Create is the one main button (the draft is kept as you go).
+        // Edit: Save works from any step.
+        mode={id ? "create" : "view"}
         busy={busy}
-        saveLabel={id ? "Save estimate" : "Create estimate"}
-        onCancel={() => navigate(id ? `/admin/seo_projects/${id}` : "/admin/seo_projects")}
+        saveLabel="Save estimate"
+        onCancel={() => navigate(leaveTo)}
         onSave={() => void finish()}
       />
+      {existing && existing.status !== "draft" && (
+        <Card className="mb-5 flex items-start gap-3 border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          <p>
+            This estimate is marked <strong>{existing.status === "sent" ? "sent" : "lost"}</strong>. Saving changes
+            moves it back to Draft, so you send the client the new proposal.
+          </p>
+        </Card>
+      )}
       <Card className="mb-5 p-4">
-        <Stepper steps={steps.map((s) => STEP_LABEL[s])} current={steps.indexOf(current)} onStep={(i) => setStep(i)} />
+        <Stepper steps={STEPS.map((s) => STEP_LABEL[s])} current={stepIndex} onStep={(i) => goStep(i)} />
       </Card>
-      <div className="grid items-start gap-5 xl:grid-cols-[1fr_360px]">
-        <Card className="p-5 sm:p-6">
-          {current === "market" && (
-            <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-ink-900">Which market is this estimate for?</h2>
-              {me.is_super_admin && !id && (
-                <FormField label="Company">
-                  <Segmented
-                    value={draft.brand_id}
-                    onChange={(v) =>
-                      set({ brand_id: v, market_id: "", organization_id: "", campaign_id: "", picked: [] })
-                    }
-                    options={allBrands.map((b) => ({ value: b.id, label: b.name }))}
-                  />
-                </FormField>
-              )}
-              {hasMarkets ? (
-                <FormField label="Market" htmlFor="seo-market" hint="Products and prices follow the market.">
-                  <Combobox
-                    id="seo-market"
-                    value={draft.market_id}
-                    onChange={(v) => set({ market_id: v, organization_id: "", picked: [] })}
-                    options={brandMarkets.map((m) => ({ value: m.id, label: m.name }))}
-                    placeholder="Choose a market"
-                  />
-                </FormField>
-              ) : (
-                <p className="text-sm text-ink-600">This company has no markets: one price list applies.</p>
-              )}
-            </div>
-          )}
-
+      <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
+        <Card className="relative z-10 min-w-0 p-5 sm:p-6">
           {current === "client" && (
             <div className="space-y-5">
               <h2 className="text-lg font-semibold text-ink-900">Who is it for?</h2>
+              {(chooseCompany || chooseMarket) && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {chooseCompany && (
+                    <FormField label="Company">
+                      <Segmented
+                        value={draft.brand_id}
+                        onChange={(v) =>
+                          set({ brand_id: v, market_id: "", organization_id: "", campaign_id: "", picked: [] })
+                        }
+                        options={allBrands.map((b) => ({ value: b.id, label: b.name }))}
+                      />
+                    </FormField>
+                  )}
+                  {chooseMarket && (
+                    <FormField label="Market" htmlFor="seo-market" hint="Products and prices follow the market.">
+                      <Combobox
+                        id="seo-market"
+                        value={draft.market_id}
+                        onChange={(v) => set({ market_id: v, organization_id: "", picked: [] })}
+                        options={brandMarkets.map((m) => ({ value: m.id, label: m.name }))}
+                        placeholder="Choose a market"
+                      />
+                    </FormField>
+                  )}
+                </div>
+              )}
               <RadioGroup
                 name="seo-client-mode"
                 value={draft.mode}
-                onChange={(v) => set({ mode: v })}
+                // Switching mode clears what belonged to the other one (e.g. a website typed for a prospect).
+                onChange={(v) => set({ mode: v, website: v === "prospect" ? draft.website : "" })}
                 options={[
                   { value: "client", label: "Existing client" },
                   { value: "prospect", label: "New prospect" },
@@ -334,7 +432,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                   <FormField
                     label="Client"
                     htmlFor="seo-client"
-                    hint={marketId ? "Clients in this market." : undefined}
+                    hint={marketId ? `Clients in ${marketName(lookups, marketId)}.` : undefined}
                   >
                     <Combobox
                       id="seo-client"
@@ -384,25 +482,74 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 </div>
               )}
               {draft.mode === "prospect" && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label="Business name" htmlFor="seo-prospect">
-                    <Input
-                      id="seo-prospect"
-                      value={draft.prospect}
-                      onChange={(e) => set({ prospect: e.target.value })}
-                    />
-                  </FormField>
-                  <FormField label="Website (optional)" htmlFor="seo-website">
-                    <Input
-                      id="seo-website"
-                      value={draft.website}
-                      placeholder="https://"
-                      onChange={(e) => set({ website: e.target.value })}
-                    />
-                  </FormField>
-                  <p className="text-xs text-ink-500 sm:col-span-2">
-                    Added to Clients as a prospect{marketId ? " in this market" : ""} when you continue.
-                  </p>
+                <div className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Business name" htmlFor="seo-prospect">
+                      <Input
+                        id="seo-prospect"
+                        value={draft.prospect}
+                        onChange={(e) => set({ prospect: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField label="Website (optional)" htmlFor="seo-website">
+                      <Input
+                        id="seo-website"
+                        value={draft.website}
+                        placeholder="example.com"
+                        onChange={(e) => set({ website: e.target.value })}
+                      />
+                    </FormField>
+                  </div>
+                  {dups.length > 0 ? (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4" role="alert">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                        <CircleAlert className="size-4" />
+                        Is this one of your clients already?
+                      </p>
+                      <ul className="mt-3 space-y-2">
+                        {dups.map(({ org, reason }) => (
+                          <li
+                            key={org.id}
+                            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white/80 px-3 py-2.5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-ink-900">{org.name}</p>
+                              <p className="text-xs text-ink-600">
+                                {reason === "website" ? "Same website" : "Similar name"}
+                                {org.website ? ` · ${bareDomain(org.website)}` : ""}
+                                {org.market_id ? ` · ${marketName(lookups, org.market_id)}` : ""}
+                                {org.status === "prospect" ? " · Prospect" : ""}
+                              </p>
+                            </div>
+                            {usable(org) ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  set({ mode: "client", prospect: "", website: "", notDuplicate: "" });
+                                  void pickClient(org.id);
+                                }}
+                              >
+                                Use this client
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-ink-600">
+                                In another market: check with your manager first.
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="mt-3" size="sm" variant="ghost" onClick={() => set({ notDuplicate: dupKey })}>
+                        No, it is a different business
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-ink-500">
+                      Added to Clients as a prospect{marketId ? ` in ${marketName(lookups, marketId)}` : ""} when you
+                      continue.
+                    </p>
+                  )}
                 </div>
               )}
               {draft.mode === "none" && (
@@ -413,60 +560,93 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
             </div>
           )}
 
-          {current === "campaign" && (
-            <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-ink-900">Choose a campaign</h2>
-              {campaigns.length ? (
-                <ChoiceCards
-                  name="Campaign"
-                  value={[draft.campaign_id]}
-                  onToggle={(v) => set({ campaign_id: v, picked: v === draft.campaign_id ? draft.picked : [] })}
-                  options={campaigns.map((c) => ({ value: c.id, title: c.name, description: c.description }))}
-                />
-              ) : (
+          {current === "products" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-ink-900">Choose products</h2>
+                {groups.some((g) => g.subcategory && g.items.length > 1) && (
+                  <Segmented
+                    value={view}
+                    onChange={changeView}
+                    options={[
+                      {
+                        value: "compare",
+                        label: (
+                          <>
+                            <Columns3 />
+                            Compare
+                          </>
+                        ),
+                      },
+                      {
+                        value: "list",
+                        label: (
+                          <>
+                            <List />
+                            List
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+              {campaigns.length > 1 && (
+                <FormField label="Campaign">
+                  <ChoiceCards
+                    name="Campaign"
+                    columns={campaigns.length > 2 ? 3 : 2}
+                    value={[draft.campaign_id]}
+                    onToggle={(v) => set({ campaign_id: v, picked: v === draft.campaign_id ? draft.picked : [] })}
+                    options={campaigns.map((c) => ({ value: c.id, title: c.name, description: c.description }))}
+                  />
+                </FormField>
+              )}
+              {!campaigns.length && (
                 <p className="text-sm text-ink-600">No active campaigns yet. Ask an administrator to add one.</p>
+              )}
+              {draft.campaign_id && !offered.length && (
+                <p className="text-sm text-ink-600">No products are offered in this market yet.</p>
+              )}
+              {groups.map((g) =>
+                g.subcategory && g.items.length > 1 && view === "compare" ? (
+                  <ComparePackages
+                    key={g.key}
+                    title={g.subcategory}
+                    packages={g.items}
+                    rate={rate}
+                    isPicked={isPicked}
+                    onToggle={toggle}
+                  />
+                ) : (
+                  <section key={g.key} className="space-y-2">
+                    {g.subcategory && (
+                      <h3 className="text-sm font-semibold text-ink-800">
+                        {g.subcategory} <span className="font-normal text-ink-500">· choose one package</span>
+                      </h3>
+                    )}
+                    <ChoiceCards
+                      name={g.subcategory ?? g.items[0].name}
+                      multiple
+                      columns={g.items.length > 2 ? 3 : 2}
+                      value={draft.picked.map((p) => p.product_id)}
+                      onToggle={toggle}
+                      options={g.items.map((p) => ({
+                        value: p.id,
+                        title: p.name,
+                        description: p.description,
+                        aside: rate(p),
+                      }))}
+                    />
+                  </section>
+                ),
               )}
             </div>
           )}
 
-          {current === "products" && (
-            <div className="space-y-6">
-              <h2 className="text-lg font-semibold text-ink-900">Choose products</h2>
-              {!offered.length && <p className="text-sm text-ink-600">No products are offered in this market yet.</p>}
-              {groupProducts(offered).map((g) => (
-                <section key={g.key} className="space-y-2">
-                  {g.subcategory && (
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-ink-800">
-                        {g.subcategory} <span className="font-normal text-ink-500">· choose one package</span>
-                      </h3>
-                      <Button variant="ghost" size="sm" onClick={() => setCompare(g.items)}>
-                        <ListChecks />
-                        See features
-                      </Button>
-                    </div>
-                  )}
-                  <ChoiceCards
-                    name={g.subcategory ?? g.items[0].name}
-                    multiple
-                    columns={g.items.length > 2 ? 3 : 2}
-                    value={draft.picked.map((p) => p.product_id)}
-                    onToggle={(v) => set({ picked: togglePick(offered, draft.picked, v) })}
-                    options={g.items.map((p) => ({
-                      value: p.id,
-                      title: p.name,
-                      description: p.description,
-                      aside: rate(p),
-                    }))}
-                  />
-                </section>
-              ))}
-            </div>
-          )}
-
-          {current === "investment" && (
+          {current === "terms" && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-ink-900">Investment</h2>
+              <h2 className="text-lg font-semibold text-ink-900">Terms</h2>
               <FormField label="Start month" htmlFor="seo-start" className="max-w-xs">
                 <Input
                   id="seo-start"
@@ -531,25 +711,9 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
             </div>
           )}
 
-          <div className="mt-8 flex items-center justify-between gap-3 border-t border-ink-100 pt-5">
-            <Button
-              variant="outline"
-              disabled={steps.indexOf(current) === 0 || busy}
-              onClick={() => setStep(steps.indexOf(current) - 1)}
-            >
-              <ChevronLeft />
-              Back
-            </Button>
-            {isLast ? (
-              <Button disabled={busy} onClick={() => void finish()}>
-                {id ? "Save estimate" : "Create estimate"}
-              </Button>
-            ) : (
-              <Button disabled={busy} onClick={() => void next()}>
-                Next
-                <ChevronRight />
-              </Button>
-            )}
+          {/* Back / Next: at the end of the card on wide screens. */}
+          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-ink-100 pt-5 xl:flex">
+            {stepNav}
           </div>
         </Card>
 
@@ -583,37 +747,101 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           extra={items.length ? undefined : "Pick products to see the investment."}
         />
       </div>
-
-      {compare && (
-        <Dialog title="Compare packages" onClose={() => setCompare(null)}>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {compare.map((p) => {
-              const on = draft.picked.some((x) => x.product_id === p.id);
-              return (
-                <div
-                  key={p.id}
-                  className={`rounded-xl border p-4 ${on ? "border-brand-500 bg-brand-50" : "border-ink-200"}`}
-                >
-                  <p className="font-semibold text-ink-900">{p.name}</p>
-                  <p className="text-sm text-ink-700">{rate(p)}</p>
-                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-700">
-                    {p.seo_product_features.map((f) => (
-                      <li key={f.id}>{f.label}</li>
-                    ))}
-                  </ul>
-                  <Button
-                    className="mt-4 w-full"
-                    variant={on ? "outline" : "primary"}
-                    onClick={() => set({ picked: togglePick(offered, draft.picked, p.id) })}
-                  >
-                    {on ? "Remove" : "Choose this package"}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </Dialog>
-      )}
+      {/* Phones and tablets: Back / Next fixed to the bottom, with the monthly total. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-ink-200 bg-white px-4 py-3 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.15)] xl:hidden">
+        {stepNav}
+      </div>
     </div>
+  );
+}
+
+/** Packages of one group side by side: price, choose, what makes each different; what all include, once. */
+function ComparePackages({
+  title,
+  packages,
+  rate,
+  isPicked,
+  onToggle,
+}: {
+  title: string;
+  packages: Product[];
+  rate: (p: Product) => string;
+  isPicked: (id: string) => boolean;
+  onToggle: (id: string) => void;
+}) {
+  const { common, differing } = splitFeatures(
+    packages.map((p) => ({ id: p.id, features: p.seo_product_features.map((f) => f.label) })),
+  );
+  return (
+    <section className="space-y-3">
+      <h3 className="text-sm font-semibold text-ink-800">
+        {title} <span className="font-normal text-ink-500">· choose one package</span>
+      </h3>
+      <div
+        role="radiogroup"
+        aria-label={title}
+        className={cn("grid gap-3 sm:grid-cols-2", packages.length > 2 && "lg:grid-cols-3")}
+      >
+        {packages.map((p) => {
+          const on = isPicked(p.id);
+          const extra = differing.get(p.id) ?? [];
+          return (
+            <div
+              key={p.id}
+              className={cn(
+                "flex flex-col rounded-xl border bg-white p-4",
+                on ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20" : "border-ink-200",
+              )}
+            >
+              <p className="font-semibold text-ink-900">{p.name}</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink-900">{rate(p)}</p>
+              {p.description && <p className="mt-1 text-sm text-ink-600">{p.description}</p>}
+              {extra.length > 0 && (
+                <ul className="mt-3 space-y-1.5 text-sm text-ink-800">
+                  {extra.map((f) => (
+                    <li key={f} className="flex gap-2">
+                      <Check className="mt-0.5 size-4 shrink-0 text-brand-600" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-auto pt-4">
+                <Button
+                  role="radio"
+                  aria-checked={on}
+                  // Not a primary: Next is the one main button of the step.
+                  className={cn("w-full", on && "border-brand-500 bg-white text-brand-700 hover:bg-white")}
+                  variant="outline"
+                  onClick={() => onToggle(p.id)}
+                >
+                  {on ? (
+                    <>
+                      <Check />
+                      Chosen
+                    </>
+                  ) : (
+                    "Choose"
+                  )}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {common.length > 0 && (
+        <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-4">
+          <p className="mb-2 text-xs font-semibold text-ink-700">Every package includes</p>
+          <ul className="grid gap-x-6 gap-y-1.5 text-sm text-ink-700 sm:grid-cols-2">
+            {common.map((f) => (
+              <li key={f} className="flex gap-2">
+                <Check className="mt-0.5 size-4 shrink-0 text-ink-400" />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
