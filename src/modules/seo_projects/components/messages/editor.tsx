@@ -98,8 +98,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       label: "Link",
       icon: Link2,
       on: s.link,
-      run: () =>
-        setLinking(linking === null ? ((editor.getAttributes("link").href as string | undefined) ?? "") : null),
+      run: () => setLinking(linking === null ? ((editor.getAttributes("link").href as string | undefined) ?? "") : null),
     },
     { label: "Undo", icon: Undo2, on: false, run: () => chain().undo().run(), disabled: !s.canUndo },
     { label: "Redo", icon: Redo2, on: false, run: () => chain().redo().run(), disabled: !s.canRedo },
