@@ -104,6 +104,29 @@
     color: #fff;
     font-weight: 500;
   }
+  /* Sliding highlight behind the current menu link (NavPill, src/platform/layout/nav-pill.tsx). */
+  .ui-nav-pill {
+    border-radius: 0.5rem;
+    background: rgb(255 255 255 / 0.1);
+    pointer-events: none;
+    will-change: transform;
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+      width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+      height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  [data-pill] .ui-nav-link {
+    position: relative;
+    z-index: 1;
+  }
+  [data-pill] .ui-nav-link[aria-current="page"] {
+    background: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ui-nav-pill {
+      transition: none;
+    }
+  }
   .ui-topbar {
     border-bottom: 1px solid color-mix(in srgb, var(--color-ink-200) 80%, transparent);
     background: rgb(255 255 255 / 0.9);

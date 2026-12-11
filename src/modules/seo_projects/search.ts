@@ -1,0 +1,48 @@
+import { supabase } from "@/platform/supabase";
+import { unwrap } from "@/platform/data/use-query";
+import type { SearchResult } from "@/platform/modules/define";
+import { STATUS_LABEL, type EstimateStatus } from "./api";
+
+/**
+ * Top-bar search in SEO Projects: estimates by number or name, and clients by name (RLS limits both to what the
+ * person may see). A client opens the estimates list filtered to that client.
+ */
+export async function searchSeo(query: string): Promise<SearchResult[]> {
+  // PostgREST filter syntax: keep only characters that cannot break the or() expression.
+  const q = query.replace(/[^\p{L}\p{N} .'&-]/gu, " ").trim();
+  if (q.length < 2) return [];
+  const like = `%${q}%`;
+  const [estimates, clients] = await Promise.all([
+    supabase
+      .from("seo_estimates")
+      .select("id, code, name, status")
+      .or(`code.ilike.${like},name.ilike.${like}`)
+      .order("created_at", { ascending: false })
+      .limit(6)
+      .then(unwrap) as Promise<{ id: string; code: string; name: string; status: EstimateStatus }[]>,
+    supabase
+      .from("organizations")
+      .select("id, name, status")
+      .ilike("name", like)
+      .is("deleted_at", null)
+      .order("name")
+      .limit(5)
+      .then(unwrap) as Promise<{ id: string; name: string; status: string }[]>,
+  ]);
+  return [
+    ...clients.map((c) => ({
+      id: c.id,
+      label: c.name,
+      hint: c.status === "prospect" ? "Prospect · see their estimates" : "See their estimates",
+      group: "Clients",
+      to: `/admin/seo_projects?client=${c.id}`,
+    })),
+    ...estimates.map((e) => ({
+      id: e.id,
+      label: e.name,
+      hint: `${e.code} · ${STATUS_LABEL[e.status]}`,
+      group: "Estimates",
+      to: `/admin/seo_projects/${e.id}`,
+    })),
+  ];
+}

@@ -5,6 +5,7 @@ import { defineModule } from "@/platform/modules/define";
 const Estimates = lazy(() => import("./pages/estimates"));
 const EstimateForm = lazy(() => import("./pages/estimate-form"));
 const EstimateDetail = lazy(() => import("./pages/estimate-detail"));
+const EstimateEmail = lazy(() => import("./pages/estimate-email"));
 const Proposal = lazy(() => import("./pages/proposal"));
 const Projects = lazy(() => import("./pages/projects"));
 const ProjectDetail = lazy(() => import("./pages/project-detail"));
@@ -31,6 +32,10 @@ export default defineModule({
   layer: "operational",
   sort: 25,
   permissions: ["view", "create", "edit", "delete", "approve", "view_cost", "manage_catalog", "manage_templates"],
+  search: {
+    placeholder: "Find a client or estimate",
+    run: async (q: string) => (await import("./search")).searchSeo(q),
+  },
   areas: {
     admin: {
       permission: "seo_projects.view",
@@ -65,6 +70,7 @@ export default defineModule({
         },
         { path: ":id", component: EstimateDetail },
         { path: ":id/edit", component: EstimateForm, permission: "seo_projects.edit" },
+        { path: ":id/email", component: EstimateEmail, permission: "seo_projects.edit" },
         { path: ":id/proposal", component: Proposal },
       ],
     },

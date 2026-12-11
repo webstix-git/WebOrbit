@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  Mail,
   Pencil,
   Presentation,
   RotateCcw,
@@ -87,12 +88,16 @@ export default function EstimateDetail() {
       () =>
         toast.success(message, {
           label: "Undo",
-          run: () => void run(() => api.setStatus(e.id, before), () => toast.info(`${e.code} is ${STATUS_LABEL[before].toLowerCase()} again.`)),
+          run: () =>
+            void run(
+              () => api.setStatus(e.id, before),
+              () => toast.info(`${e.code} is ${STATUS_LABEL[before].toLowerCase()} again.`),
+            ),
         }),
     );
   }
 
-  async function download(markSent: boolean) {
+  async function download() {
     setBusy(true);
     try {
       let slides = await api.slides(e.id);
@@ -107,7 +112,6 @@ export default function EstimateDetail() {
       return;
     }
     setBusy(false);
-    if (markSent) moveTo("sent", `Proposal downloaded and ${e.code} marked as sent. Email it to ${client}.`);
   }
 
   async function approve() {
@@ -217,7 +221,7 @@ export default function EstimateDetail() {
           e.status === "approved" && e.approved_at
             ? `Approved ${when(e.approved_at, me.timezone)}.`
             : e.status === "draft"
-              ? "Download the proposal, email it to the client, and it is marked as sent."
+              ? "Email the proposal to the client; it is marked as sent when you confirm."
               : undefined
         }
       >
@@ -227,28 +231,30 @@ export default function EstimateDetail() {
               <Send />
               Already sent? Mark as sent
             </Button>
-            <Button disabled={busy} onClick={() => void download(true)}>
+            <Button variant="outline" disabled={busy} onClick={() => void download()}>
               <Download />
-              Download proposal to send
+              Download
             </Button>
+            <LinkButton to="email">
+              <Mail />
+              Email proposal
+            </LinkButton>
           </>
         )}
         {e.status === "sent" && (
           <>
             {canEdit && (
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => moveTo("lost", `${e.code} marked as lost.`)}
-              >
+              <Button variant="ghost" disabled={busy} onClick={() => moveTo("lost", `${e.code} marked as lost.`)}>
                 <ThumbsDown />
                 Client said no
               </Button>
             )}
-            <Button variant="outline" disabled={busy} onClick={() => void download(false)}>
-              <Download />
-              Download again
-            </Button>
+            {canEdit && (
+              <LinkButton variant="outline" to="email">
+                <Mail />
+                Email again
+              </LinkButton>
+            )}
             {canApprove && (
               <Button disabled={busy} onClick={() => void approve()}>
                 <Check />
@@ -277,13 +283,19 @@ export default function EstimateDetail() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-amber-900">Time to follow up with {client}</p>
             <p className="text-sm text-amber-900/80">
-              The proposal went out {waited} days ago and there is no answer yet. Call or email them, then note it
-              here.
+              The proposal went out {waited} days ago and there is no answer yet. Email them from here, or call and note
+              it.
             </p>
           </div>
-          <Button variant="outline" disabled={busy} onClick={followedUp}>
-            I followed up
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" disabled={busy} onClick={followedUp}>
+              I followed up another way
+            </Button>
+            <LinkButton variant="outline" to="email?followup=1">
+              <Mail />
+              Email a follow-up
+            </LinkButton>
+          </div>
         </Card>
       )}
 

@@ -31,7 +31,9 @@ export function nextStepText(status: EstimateStatus, sentAt: string | null, now 
     case "sent": {
       const d = daysSince(sentAt, now);
       if (d >= FOLLOW_UP_DAYS) return `Follow up · sent ${d} days ago`;
-      return d === 0 ? "Waiting for the client · sent today" : `Waiting for the client · sent ${d} day${d === 1 ? "" : "s"} ago`;
+      return d === 0
+        ? "Waiting for the client · sent today"
+        : `Waiting for the client · sent ${d} day${d === 1 ? "" : "s"} ago`;
     }
     case "approved":
       return "Project started";

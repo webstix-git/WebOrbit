@@ -107,6 +107,15 @@ html[data-brand="midwest"] {
   [data-brand="midwest"] .ui-nav-link[aria-current="page"] svg {
     color: #376090;
   }
+  [data-brand="midwest"] .ui-nav-pill {
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  }
+  [data-brand="midwest"] [data-pill] .ui-nav-link[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+  }
   [data-brand="midwest"] .ui-topbar {
     border-bottom-color: transparent;
     background: rgba(255, 255, 255, 0.55);

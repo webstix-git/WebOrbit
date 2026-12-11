@@ -5,6 +5,8 @@ import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
 import { modules, getModule } from "@/platform/modules/registry";
 import { activeNavPath, appNav, launcherTiles } from "@/platform/modules/visible";
+import { GlobalSearch } from "./global-search";
+import { NavPill } from "./nav-pill";
 import { UserMenu } from "./user-menu";
 import { ViewAsBanner } from "./view-as-banner";
 
@@ -40,20 +42,22 @@ export function AdminShell() {
             </span>
             {current.name}
           </div>
-          {items.map((i) => (
-            <Link
-              key={i.path}
-              to={i.path ? `/admin/${current.id}/${i.path}` : `/admin/${current.id}`}
-              aria-current={active === i.path ? "page" : undefined}
-              className={link}
-            >
-              <i.icon />
-              {i.label}
-            </Link>
-          ))}
+          <NavPill className="flex flex-col gap-0.5">
+            {items.map((i) => (
+              <Link
+                key={i.path}
+                to={i.path ? `/admin/${current.id}/${i.path}` : `/admin/${current.id}`}
+                aria-current={active === i.path ? "page" : undefined}
+                className={link}
+              >
+                <i.icon />
+                {i.label}
+              </Link>
+            ))}
+          </NavPill>
         </>
       ) : (
-        <>
+        <NavPill className="flex flex-col gap-0.5">
           <NavLink to="/admin" end className={link}>
             <Home />
             Home
@@ -64,7 +68,7 @@ export function AdminShell() {
               {m.name}
             </NavLink>
           ))}
-        </>
+        </NavPill>
       )}
     </nav>
   );
@@ -100,7 +104,7 @@ export function AdminShell() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <ViewAsBanner />
-        <header className="ui-topbar sticky top-0 z-20 flex h-14 items-center justify-between px-4 sm:px-6">
+        <header className="ui-topbar sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
           <button
             type="button"
             className="rounded-md p-1.5 text-ink-600 hover:bg-ink-100 lg:hidden"
@@ -109,7 +113,13 @@ export function AdminShell() {
           >
             <Menu className="size-5" />
           </button>
-          <p className="hidden text-sm text-ink-500 lg:block">{current ? current.name : "Home"}</p>
+          {items && current?.search ? (
+            <div className="mx-3 flex flex-1 justify-center lg:mx-0 lg:justify-start">
+              <GlobalSearch key={current.id} app={current} />
+            </div>
+          ) : (
+            <p className="hidden text-sm text-ink-500 lg:block">{current ? current.name : "Home"}</p>
+          )}
           <UserMenu area="admin" />
         </header>
         <main className="mx-auto w-full max-w-(--ui-content-max) flex-1 px-4 py-6 sm:px-6 lg:px-8">

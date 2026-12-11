@@ -89,6 +89,9 @@ export default function EstimatesPage() {
         Number(b.created_by === me.id) - Number(a.created_by === me.id) || a.updated_at.localeCompare(b.updated_at),
     );
   const status = params.get("status") ?? "";
+  const clientOptions = [...new Map(rows.filter((r) => r.organization_id).map((r) => [r.organization_id!, r.client]))]
+    .map(([value, label]) => ({ value, label }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
 
   function filterStatus(s: EstimateStatus) {
     setParams((p) => {
@@ -169,6 +172,13 @@ export default function EstimatesPage() {
   const filters: FilterDef<Row>[] = [
     { key: "mine", label: "Only mine", match: (r) => r.created_by === me.id },
     {
+      // Also set by the top-bar search ("Find a client or estimate" → a client).
+      key: "client",
+      label: "Client",
+      options: clientOptions,
+      match: (r, v) => r.organization_id === v,
+    },
+    {
       key: "status",
       label: "Status",
       options: (Object.keys(STATUS_LABEL) as EstimateStatus[]).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
@@ -209,8 +219,12 @@ export default function EstimatesPage() {
               <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0">
                 <FilePen className="size-4 shrink-0 text-amber-800" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink-900">Unfinished estimate{saved.label ? `: ${saved.label}` : ""}</p>
-                  <p className="text-xs text-ink-600">Started {when(saved.savedAt, me.timezone, true)} on this device</p>
+                  <p className="text-sm font-medium text-ink-900">
+                    Unfinished estimate{saved.label ? `: ${saved.label}` : ""}
+                  </p>
+                  <p className="text-xs text-ink-600">
+                    Started {when(saved.savedAt, me.timezone, true)} on this device
+                  </p>
                 </div>
                 <div className="flex gap-2">
                   <Button variant="ghost" size="sm" onClick={() => void discardSaved()}>
@@ -241,9 +255,7 @@ export default function EstimatesPage() {
             ))}
           </ul>
           {followUps.length > 5 && (
-            <p className="mt-3 text-xs text-amber-900">
-              And {followUps.length - 5} more: sort the table by “Status”.
-            </p>
+            <p className="mt-3 text-xs text-amber-900">And {followUps.length - 5} more: sort the table by “Status”.</p>
           )}
         </Card>
       )}
@@ -279,12 +291,16 @@ export default function EstimatesPage() {
         filters={filters}
         rowKey={(r) => r.id}
         rowHref={(r) => r.id}
-        searchText={(r) => `${r.code} ${r.name} ${r.client}`}
-        searchPlaceholder="Search client or estimate number"
         defaultSort={{ key: "created", dir: "desc" }}
         loading={q.loading}
         error={q.error}
-        emptyText={status ? `No ${STATUS_LABEL[status as EstimateStatus]?.toLowerCase() ?? ""} estimates.` : "No estimates yet. Start one with New estimate."}
+        emptyText={
+          params.get("client")
+            ? "No estimates for this client yet. Start one with New estimate."
+            : status
+              ? `No ${STATUS_LABEL[status as EstimateStatus]?.toLowerCase() ?? ""} estimates.`
+              : "No estimates yet. Start one with New estimate."
+        }
       />
     </div>
   );

@@ -63,6 +63,22 @@ export interface ModuleManifest {
   jobs?: { fn: string; cron: string }[];
   /** Hide from the launcher (e.g. the home module itself). */
   hideTile?: boolean;
+  /**
+   * Top-bar search while this app is open (admin area). `run` should load its code with a dynamic import so
+   * the search costs nothing until someone types. Results respect RLS like any other read.
+   */
+  search?: { placeholder: string; run: (query: string) => Promise<SearchResult[]> };
+}
+
+/** One top-bar search hit: a link inside the app. */
+export interface SearchResult {
+  id: string;
+  label: string;
+  hint?: string;
+  /** Heading the result is listed under, e.g. "Clients". */
+  group: string;
+  /** Full path, e.g. /admin/seo_projects/<id>. */
+  to: string;
 }
 
 export function defineModule<const M extends ModuleManifest>(m: M): M {
