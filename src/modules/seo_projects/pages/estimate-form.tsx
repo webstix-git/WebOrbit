@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
-import { allBrands } from "@/platform/brand/brand";
+import { allBrands, brand as site } from "@/platform/brand/brand";
 import { RecordHeader } from "@/platform/layout/detail-page";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Button } from "@/components/ui/button";
@@ -99,10 +99,12 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
         .filter((i) => i.product_id)
         .map((i) => ({ product_id: i.product_id!, term_months: i.term_months, start_offset: i.start_offset })),
     };
-  const mine = marketsFor(me, lookups.markets, me.brand_id);
-  const campaigns = lookups.campaigns.filter((c) => c.brand_id === me.brand_id && c.is_active);
+  // A Super Admin starts on the company of the site they are on; everyone else on their own.
+  const brandId = me.is_super_admin ? site.id : me.brand_id;
+  const mine = marketsFor(me, lookups.markets, brandId);
+  const campaigns = lookups.campaigns.filter((c) => c.brand_id === brandId && c.is_active);
   return {
-    brand_id: me.brand_id,
+    brand_id: brandId,
     market_id: mine.length === 1 ? mine[0].id : "",
     mode: "client",
     organization_id: "",

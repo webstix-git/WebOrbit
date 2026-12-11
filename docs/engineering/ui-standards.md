@@ -44,3 +44,12 @@ Detail /admin/<module>/:id         RecordHeader view (Back · title · badges ·
 ## Optional long text
 
 A long text field that is rarely filled (e.g. a task description) starts **collapsed**: a dashed "Add a description (optional)" button with a pencil opens the textarea. It opens by itself when it already has text.
+
+## Errors and new versions
+
+- Every module page sits inside an `ErrorBoundary` (`src/platform/layout/error-boundary.tsx`, added by the module
+  routes; one more wraps the whole app). An error while showing a page gives "Something went wrong" with Reload and
+  keeps the menu, never a blank window. Moving to another page clears it.
+- Pages are separate files that change name on every deploy. If the app was open during a deploy and asks for a file
+  that is gone, it reloads itself once to get the new version (at most once a minute); if that doesn't help it shows
+  "A new version is available" with Reload. Nothing to do in a module for this.

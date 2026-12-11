@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ErrorBoundary } from "@/platform/layout/error-boundary";
 import { Navigate, Outlet, Route } from "react-router-dom";
 import { useAuth } from "@/platform/auth/session";
 import { canEnterArea, resolveLanding } from "@/platform/auth/landing";
@@ -26,9 +27,11 @@ function ModuleGate({ module, area }: { module: ModuleManifest; area: Area }) {
   const { me } = useAuth();
   if (!can(me, module.areas[area]!.permission)) return <NoAccess />;
   return (
-    <Suspense fallback={<PageSpinner />}>
-      <Outlet />
-    </Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={<PageSpinner />}>
+        <Outlet />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
