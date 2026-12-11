@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Activity, BadgeDollarSign, FileSpreadsheet, LayoutTemplate, Package, Rocket } from "lucide-react";
+import { Activity, FileSpreadsheet, Rocket } from "lucide-react";
 import { defineModule } from "@/platform/modules/define";
 
 const Estimates = lazy(() => import("./pages/estimates"));
@@ -54,20 +54,17 @@ export default defineModule({
           path: "catalog",
           component: Catalog,
           permission: "seo_projects.manage_catalog",
-          nav: { label: "Campaigns & products", icon: Package, permission: "seo_projects.manage_catalog" },
         },
         { path: "catalog/:id", component: ProductPage, permission: "seo_projects.manage_catalog" },
         {
           path: "pricing",
           component: Pricing,
           permission: "seo_projects.manage_catalog",
-          nav: { label: "Pricing", icon: BadgeDollarSign, permission: "seo_projects.manage_catalog" },
         },
         {
           path: "proposal-settings",
           component: ProposalSettings,
           permission: "seo_projects.manage_templates",
-          nav: { label: "Proposal settings", icon: LayoutTemplate, permission: "seo_projects.manage_templates" },
         },
         { path: ":id", component: EstimateDetail },
         { path: ":id/edit", component: EstimateForm, permission: "seo_projects.edit" },

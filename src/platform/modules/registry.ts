@@ -12,16 +12,15 @@ import seoProjects from "@/modules/seo_projects/module";
  * Every module, once. Adding a module = one import + one entry here
  * (docs/engineering/modules.md, step 4). Order does not matter; `sort` does.
  */
-export const modules: readonly ModuleManifest[] = [
-  home,
-  admin,
-  tasks,
-  projects,
-  seoProjects,
-  clients,
-  services,
-  domains,
-];
+const all: readonly ModuleManifest[] = [home, admin, tasks, projects, seoProjects, clients, services, domains];
+
+/**
+ * Switched on in this build. The SEO estimates redesign branch shows only SEO Projects (plus Home for "My
+ * profile"); the other apps keep their code and come back by adding them here. Remove this filter when the
+ * branch is merged.
+ */
+const ON = new Set(["home", "seo_projects"]);
+export const modules: readonly ModuleManifest[] = all.filter((m) => ON.has(m.id));
 
 export function getModule(id: string): ModuleManifest | undefined {
   return modules.find((m) => m.id === id);

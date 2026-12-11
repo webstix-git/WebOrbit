@@ -39,13 +39,15 @@ export function AdminShell() {
     <nav className="flex flex-col gap-0.5 p-3" onClick={() => setOpen(false)} aria-label={current?.name ?? "Apps"}>
       {items && current ? (
         <>
-          <Link
-            to="/admin"
-            className="mb-2 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink-400 hover:text-white"
-          >
-            <ArrowLeft className="size-3.5" />
-            All apps
-          </Link>
+          {tiles.length > 1 && (
+            <Link
+              to="/admin"
+              className="mb-2 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink-400 hover:text-white"
+            >
+              <ArrowLeft className="size-3.5" />
+              All apps
+            </Link>
+          )}
           <div className="mb-2 flex items-center gap-2.5 px-3 text-sm font-semibold text-white" data-app-title>
             <span className="grid size-7 place-items-center rounded-md bg-brand-600 [&_svg]:size-4">
               <current.icon />

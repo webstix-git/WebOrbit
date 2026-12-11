@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useMe } from "@/platform/auth/session";
 import { modules } from "@/platform/modules/registry";
 import { launcherTiles } from "@/platform/modules/visible";
@@ -9,6 +9,8 @@ export function Launcher({ area }: { area: Area }) {
   const me = useMe();
   const tiles = launcherTiles(modules, me, area);
   const first = me.display_name.split(" ")[0];
+  // Only one app: open it instead of a launcher with a single tile.
+  if (tiles.length === 1) return <Navigate to={`/${area}/${tiles[0].id}`} replace />;
   return (
     <div>
       <h1 className="text-xl font-semibold tracking-tight text-ink-900">Hello, {first}</h1>
