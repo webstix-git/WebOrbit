@@ -69,6 +69,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a3","aal":"aal1"}';
 insert into k select 'e1', public.seo_save_estimate(jsonb_build_object(
   'brand_id', 'midwest', 'market_id', (select id from k where name = 'A'), 'name', 'S Estimate one',
+  'domain', ' https://www.Example-Client.com/about ',
   'campaign_id', (select id from k where name = 'mwcamp'), 'start_month', '2027-01-15',
   'items', jsonb_build_array(
      jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d2'),
@@ -78,6 +79,8 @@ declare ok boolean;
 begin
   assert (select start_month from public.seo_estimates where id = (select id from k where name = 'e1')) = '2027-01-01',
     'FAIL 1a: start month is the first of the month';
+  assert (select domain from public.seo_estimates where id = (select id from k where name = 'e1')) = 'example-client.com',
+    'FAIL 1a2: the estimate keeps the domain as a bare host';
   assert (select sum(retail_price) from public.seo_estimate_items where estimate_id = (select id from k where name = 'e1')) = 1249,
     'FAIL 1b: retail snapshotted from market A prices';
   assert (select count(*) from public.seo_estimate_item_costs) = 0, 'FAIL 1c: a sales rep cannot read estimate costs';

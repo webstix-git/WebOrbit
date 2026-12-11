@@ -29,6 +29,7 @@ import {
   monthlyBreakdown,
   type PricedItem,
 } from "../lib/pricing";
+import { bareDomain, clientDomain } from "../lib/domain";
 import { groupProducts, togglePick, type PickedItem } from "../lib/products";
 
 type ClientMode = "client" | "prospect" | "none";
@@ -49,6 +50,8 @@ interface Draft {
   name: string;
   prospect: string;
   website: string;
+  /** The client's website, printed on the proposal. Filled when a client is picked. */
+  domain: string;
   campaign_id: string;
   start_month: string;
   notes: string;
@@ -88,6 +91,7 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
       name: existing.name,
       prospect: "",
       website: "",
+      domain: existing.domain ?? "",
       campaign_id: existing.campaign_id,
       start_month: existing.start_month,
       notes: existing.notes ?? "",
@@ -105,6 +109,7 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
     name: "",
     prospect: "",
     website: "",
+    domain: "",
     campaign_id: campaigns.length === 1 ? campaigns[0].id : "",
     start_month: firstOfMonth(new Date(Date.now() + 15 * 86400000)),
     notes: "",
@@ -121,6 +126,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [compare, setCompare] = useState<Product[] | null>(null);
+  const [domains, setDomains] = useState<{ org: string; names: string[] } | null>(null);
   const orgsQ = useQuery(() => api.orgs(draft.brand_id), [draft.brand_id]);
   const lookups = data.lookups;
   const brandMarkets = marketsFor(me, lookups.markets, draft.brand_id);
@@ -181,7 +187,15 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
       try {
         const orgId = await api.addProspect(draft.brand_id, marketId, draft.prospect.trim(), draft.website.trim());
         await orgsQ.reload();
-        setDraft({ ...draft, mode: "client", organization_id: orgId, prospect: "", website: "" });
+        setDraft({
+          ...draft,
+          mode: "client",
+          organization_id: orgId,
+          prospect: "",
+          website: "",
+          domain: bareDomain(draft.website),
+        });
+        setDomains({ org: orgId, names: [] });
         toast.success("Prospect added to Clients.");
       } catch (e) {
         setBusy(false);
@@ -208,6 +222,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         market_id: marketId,
         organization_id: draft.mode === "client" ? draft.organization_id : null,
         name: draft.mode === "none" ? draft.name.trim() : "",
+        domain: draft.mode === "client" ? draft.domain : "",
         campaign_id: draft.campaign_id,
         start_month: draft.start_month,
         notes: draft.notes,
@@ -227,6 +242,23 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
       setBusy(false);
     }
   }
+
+  /** Picking a client fills Domain from the client's domains (Domains app), else its website, else leaves it empty. */
+  async function pickClient(orgId: string) {
+    setDraft((d) => ({ ...d, organization_id: orgId, domain: "" }));
+    setDomains(null);
+    if (!orgId) return;
+    let names: string[] = [];
+    try {
+      names = await api.clientDomains(orgId);
+    } catch {
+      // No access to the client's domains: fall back to the website.
+    }
+    const website = orgsQ.data?.find((o) => o.id === orgId)?.website;
+    setDraft((d) => (d.organization_id === orgId ? { ...d, domain: clientDomain(names, website) } : d));
+    setDomains({ org: orgId, names });
+  }
+  const otherDomains = domains?.org === draft.organization_id ? domains.names.filter((n) => n !== draft.domain) : [];
 
   const rate = (p: Product) => {
     const price = priceOf(p);
@@ -296,19 +328,58 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 ]}
               />
               {draft.mode === "client" && (
-                <FormField label="Client" htmlFor="seo-client" hint={marketId ? "Clients in this market." : undefined}>
-                  <Combobox
-                    id="seo-client"
-                    value={draft.organization_id}
-                    onChange={(v) => set({ organization_id: v })}
-                    options={orgs.map((o) => ({
-                      value: o.id,
-                      label: o.name,
-                      hint: o.status === "prospect" ? "Prospect" : (o.website ?? undefined),
-                    }))}
-                    placeholder={orgsQ.loading ? "Loading clients…" : "Search clients"}
-                  />
-                </FormField>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField
+                    label="Client"
+                    htmlFor="seo-client"
+                    hint={marketId ? "Clients in this market." : undefined}
+                  >
+                    <Combobox
+                      id="seo-client"
+                      value={draft.organization_id}
+                      onChange={(v) => void pickClient(v)}
+                      options={orgs.map((o) => ({
+                        value: o.id,
+                        label: o.name,
+                        hint: o.status === "prospect" ? "Prospect" : (o.website ?? undefined),
+                      }))}
+                      placeholder={orgsQ.loading ? "Loading clients…" : "Search clients"}
+                    />
+                  </FormField>
+                  {draft.organization_id && (
+                    <FormField
+                      label="Domain"
+                      htmlFor="seo-domain"
+                      hint={
+                        otherDomains.length ? (
+                          <span className="flex flex-wrap items-center gap-x-2">
+                            Also:
+                            {otherDomains.map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                className="text-brand-700 underline-offset-2 hover:underline"
+                                onClick={() => set({ domain: n })}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </span>
+                        ) : (
+                          "Printed on the proposal."
+                        )
+                      }
+                    >
+                      <Input
+                        id="seo-domain"
+                        value={draft.domain}
+                        placeholder="example.com"
+                        onChange={(e) => set({ domain: e.target.value })}
+                        onBlur={() => set({ domain: bareDomain(draft.domain) })}
+                      />
+                    </FormField>
+                  )}
+                </div>
               )}
               {draft.mode === "prospect" && (
                 <div className="grid gap-4 sm:grid-cols-2">

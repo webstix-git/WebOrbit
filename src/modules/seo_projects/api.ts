@@ -68,6 +68,7 @@ export interface Estimate {
   market_id: string | null;
   organization_id: string | null;
   name: string;
+  domain: string | null;
   campaign_id: string;
   status: EstimateStatus;
   start_month: string;
@@ -143,8 +144,8 @@ export interface Report {
 
 const ITEM_COLS =
   "id, product_id, product_name, billing_type, quantity, term_months, start_offset, retail_price, sort_order";
-const EST_COLS = `id, code, brand_id, market_id, organization_id, name, campaign_id, status, start_month, notes, approved_at,
-  created_at, created_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
+const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, campaign_id, status, start_month, notes,
+  approved_at, created_at, created_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;
@@ -255,6 +256,7 @@ export const api = {
     market_id: string | null;
     organization_id: string | null;
     name: string;
+    domain: string;
     campaign_id: string;
     start_month: string;
     notes: string;
@@ -264,6 +266,20 @@ export const api = {
     rpcError(error);
     return data as string;
   },
+  /** The client's live domains (Domains app), active first. Readable to reps in the client's market. */
+  clientDomains: async (orgId: string) =>
+    (
+      unwrap(
+        await supabase
+          .from("domains")
+          .select("name, status")
+          .eq("organization_id", orgId)
+          .is("deleted_at", null)
+          .order("name"),
+      ) as { name: string; status: string }[]
+    )
+      .toSorted((a, b) => Number(b.status === "active") - Number(a.status === "active"))
+      .map((d) => d.name),
   setStatus: async (id: string, status: EstimateStatus) => {
     const { data, error } = await supabase.rpc("seo_set_estimate_status", { p_id: id, p_status: status });
     rpcError(error);

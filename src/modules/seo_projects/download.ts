@@ -36,6 +36,7 @@ export async function downloadProposal(e: Estimate, slides: Slide[], lookups: Lo
       campaign: lookups.campaigns.find((c) => c.id === e.campaign_id)?.name ?? "",
       brandName: brand.name,
       colors: { primary: brand.colors[600], dark: brand.colors[900], accent: brand.accent },
+      website: e.domain ?? undefined,
       preparedDate: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
     },
     Pptx,

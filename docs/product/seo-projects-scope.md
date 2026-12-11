@@ -31,6 +31,10 @@ same order on midwestportal.com. Messages appear live on both. Each site shows i
     company first.
   - Client: an existing client in that market, a **new prospect** (added to Clients with status "prospect"), or no
     client (a name only).
+  - Picking a client shows a **Domain** field, filled from the client's domain in the Domains app (active first; other
+    domains offered under the field), else the client's website, else empty. The rep can change or clear it; a pasted
+    URL is cut to the bare domain. It is stored on the estimate (later changes to the client don't change it) and
+    printed on the proposal.
   - Products: per-market prices; a "package group" is one-of (picking another package keeps term and start);
     "See features" compares the packages.
   - Investment: start month, months per product (1–60), start month per product, sticky summary (cost and margin only
