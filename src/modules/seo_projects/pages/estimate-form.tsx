@@ -56,6 +56,9 @@ interface Draft {
   website: string;
   /** The client's website, printed on the proposal. Filled when a client is picked. */
   domain: string;
+  /** Who the proposal is for at the client (optional). */
+  contact_name: string;
+  contact_email: string;
   campaign_id: string;
   start_month: string;
   notes: string;
@@ -63,6 +66,8 @@ interface Draft {
   /** "name|website" the rep said is not one of the similar existing clients. */
   notDuplicate: string;
 }
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** New estimate (/new) and edit (/:id/edit): Client → Products → Terms. */
 export default function EstimateForm() {
@@ -98,6 +103,8 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
       prospect: "",
       website: "",
       domain: existing.domain ?? "",
+      contact_name: existing.contact_name ?? "",
+      contact_email: existing.contact_email ?? "",
       campaign_id: existing.campaign_id,
       start_month: existing.start_month,
       notes: existing.notes ?? "",
@@ -107,7 +114,13 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
       notDuplicate: "",
     };
   const saved = readSavedDraft<Draft>(me.id);
-  if (saved) return saved.draft;
+  // Drafts saved on this device before the contact fields existed have none.
+  if (saved)
+    return {
+      ...saved.draft,
+      contact_name: saved.draft.contact_name ?? "",
+      contact_email: saved.draft.contact_email ?? "",
+    };
   // A Super Admin starts on the company of the site they are on; everyone else on their own.
   const brandId = me.is_super_admin ? site.id : me.brand_id;
   const mine = marketsFor(me, lookups.markets, brandId);
@@ -121,6 +134,8 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
     prospect: "",
     website: "",
     domain: "",
+    contact_name: "",
+    contact_email: "",
     campaign_id: campaigns.length === 1 ? campaigns[0].id : "",
     // Most work starts the month after the estimate.
     start_month: addMonths(firstOfMonth(), 1),
@@ -196,6 +211,8 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
       if (draft.mode === "prospect" && dups.length)
         return "Check the similar clients first: use one, or say it is a different business.";
       if (draft.mode === "none" && !draft.name.trim()) return "Give the estimate a name.";
+      if (draft.contact_email.trim() && !EMAIL.test(draft.contact_email.trim()))
+        return "Check the contact email, or leave it empty.";
     }
     if (s === "products") {
       if (!draft.campaign_id) return "Choose a campaign.";
@@ -280,6 +297,8 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         organization_id: draft.mode === "client" ? draft.organization_id : null,
         name: draft.mode === "none" ? draft.name.trim() : "",
         domain: draft.mode === "client" ? draft.domain : "",
+        contact_name: draft.contact_name.trim(),
+        contact_email: draft.contact_email.trim(),
         campaign_id: draft.campaign_id,
         start_month: draft.start_month,
         notes: draft.notes,
@@ -600,6 +619,30 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 <FormField label="Estimate name" htmlFor="seo-name" hint="You can attach a client later by editing.">
                   <Input id="seo-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
                 </FormField>
+              )}
+              {(draft.mode !== "client" || draft.organization_id) && (
+                <div className="max-w-xl space-y-2">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Contact name" htmlFor="seo-contact-name">
+                      <Input
+                        id="seo-contact-name"
+                        value={draft.contact_name}
+                        autoComplete="off"
+                        onChange={(e) => set({ contact_name: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField label="Contact email" htmlFor="seo-contact-email">
+                      <Input
+                        id="seo-contact-email"
+                        type="email"
+                        value={draft.contact_email}
+                        autoComplete="off"
+                        onChange={(e) => set({ contact_email: e.target.value })}
+                      />
+                    </FormField>
+                  </div>
+                  <p className="text-xs text-ink-500">Who you will send the proposal to. Optional.</p>
+                </div>
               )}
             </div>
           )}

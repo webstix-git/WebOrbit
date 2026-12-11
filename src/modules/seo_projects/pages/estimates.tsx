@@ -124,6 +124,7 @@ export default function EstimatesPage() {
       next: nextStepText(e.status, e.status === "approved" ? (e.approved_at ?? e.updated_at) : e.updated_at, now, {
         createdAt: e.created_at,
         projectCode: e.seo_orders?.code,
+        lostReason: e.lost_reason,
       }),
       due: followUpDue(e.status, e.updated_at, now),
     };

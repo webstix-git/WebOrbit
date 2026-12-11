@@ -34,6 +34,7 @@ describe("follow-ups", () => {
     expect(nextStepText("sent", ago(4), NOW)).toBe("Follow up. Last contact 4 days ago");
     expect(nextStepText("approved", ago(18), NOW, { projectCode: "PRJ-1003" })).toBe("PRJ-1003 started 18 days ago");
     expect(nextStepText("lost", ago(2), NOW)).toBe("Closed without a sale");
+    expect(nextStepText("lost", ago(2), NOW, { lostReason: "Price too high" })).toBe("Price too high");
   });
 });
 

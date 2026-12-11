@@ -69,8 +69,13 @@ export interface Estimate {
   organization_id: string | null;
   name: string;
   domain: string | null;
+  /** Who the proposal is for at the client. */
+  contact_name: string | null;
+  contact_email: string | null;
   campaign_id: string;
   status: EstimateStatus;
+  /** Why it was lost (set when marked lost, cleared on reopen). */
+  lost_reason: string | null;
   start_month: string;
   notes: string | null;
   approved_at: string | null;
@@ -145,8 +150,8 @@ export interface Report {
 
 const ITEM_COLS =
   "id, product_id, product_name, billing_type, quantity, term_months, start_offset, retail_price, sort_order";
-const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, campaign_id, status, start_month, notes,
-  approved_at, created_at, created_by, updated_at, updated_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
+const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, contact_name, contact_email, campaign_id, status,
+  lost_reason, start_month, notes, approved_at, created_at, created_by, updated_at, updated_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;
@@ -258,6 +263,8 @@ export const api = {
     organization_id: string | null;
     name: string;
     domain: string;
+    contact_name: string;
+    contact_email: string;
     campaign_id: string;
     start_month: string;
     notes: string;
@@ -281,8 +288,13 @@ export const api = {
     )
       .toSorted((a, b) => Number(b.status === "active") - Number(a.status === "active"))
       .map((d) => d.name),
-  setStatus: async (id: string, status: EstimateStatus) => {
-    const { data, error } = await supabase.rpc("seo_set_estimate_status", { p_id: id, p_status: status });
+  /** reason: why it was lost (kept only with status "lost"). */
+  setStatus: async (id: string, status: EstimateStatus, reason?: string) => {
+    const { data, error } = await supabase.rpc("seo_set_estimate_status", {
+      p_id: id,
+      p_status: status,
+      ...(reason ? { p_reason: reason } : {}),
+    });
     rpcError(error);
     return data as string | null;
   },

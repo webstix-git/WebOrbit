@@ -251,5 +251,42 @@ do $$ begin
 end $$;
 reset role;
 
+-- ---------- 8. Contact and lost reason (m2, market B, on e2) ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a4","aal":"aal1"}';
+do $$
+declare
+  e uuid := (select id from k where name = 'e2');
+  ok boolean;
+begin
+  perform public.seo_save_estimate(jsonb_build_object('id', e, 'market_id', (select id from k where name = 'B'),
+    'name', 'S Estimate B', 'campaign_id', (select id from k where name = 'mwcamp'),
+    'contact_name', ' Dana Owner ', 'contact_email', ' Dana@Example.COM ',
+    'items', jsonb_build_array(jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d1'))));
+  assert (select contact_name from public.seo_estimates where id = e) = 'Dana Owner', 'FAIL 8a: contact name kept, trimmed';
+  assert (select contact_email from public.seo_estimates where id = e) = 'dana@example.com', 'FAIL 8b: contact email kept, lower case';
+
+  ok := false;
+  begin
+    perform public.seo_save_estimate(jsonb_build_object('id', e, 'market_id', (select id from k where name = 'B'),
+      'name', 'S Estimate B', 'campaign_id', (select id from k where name = 'mwcamp'), 'contact_email', 'not an email',
+      'items', jsonb_build_array(jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d1'))));
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 8c: a bad contact email is refused';
+
+  perform public.seo_set_estimate_status(e, 'lost', ' Price too high ');
+  assert (select lost_reason from public.seo_estimates where id = e) = 'Price too high', 'FAIL 8d: lost reason kept';
+  perform public.seo_set_estimate_status(e, 'draft');
+  assert (select lost_reason from public.seo_estimates where id = e) is null, 'FAIL 8e: reopening clears the reason';
+  perform public.seo_set_estimate_status(e, 'sent');
+  assert (select status from public.seo_estimates where id = e) = 'sent', 'FAIL 8f: two-argument calls still work';
+
+  ok := false;
+  begin update public.seo_estimates set lost_reason = 'x' where id = e; get diagnostics ok = row_count; ok := not ok;
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 8g: the reason is written only through the RPC';
+end $$;
+reset role;
+
 select '012_seo_projects PASSED';
 rollback;

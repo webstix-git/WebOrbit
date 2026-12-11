@@ -21,6 +21,7 @@ import { RecordHeader } from "@/platform/layout/detail-page";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Button, LinkButton } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
+import { RadioGroup } from "@/components/ui/radio-group";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api, STATUS_LABEL, type EstimateStatus } from "../api";
@@ -80,16 +81,17 @@ export default function EstimateDetail() {
   }
 
   /** Change status with an Undo on the toast (back to the status it had). */
-  function moveTo(status: EstimateStatus, message: string) {
+  function moveTo(status: EstimateStatus, message: string, reason?: string) {
     const before = e.status;
+    const beforeReason = e.lost_reason ?? undefined;
     void run(
-      () => api.setStatus(e.id, status),
+      () => api.setStatus(e.id, status, reason),
       () =>
         toast.success(message, {
           label: "Undo",
           run: () =>
             void run(
-              () => api.setStatus(e.id, before),
+              () => api.setStatus(e.id, before, beforeReason),
               () => toast.info(`${e.code} is ${STATUS_LABEL[before].toLowerCase()} again.`),
             ),
         }),
@@ -132,6 +134,21 @@ export default function EstimateDetail() {
     );
   }
 
+  async function markLost() {
+    const picked = { reason: LOST_REASONS[0] as string };
+    const ok = await confirm({
+      title: `Mark ${e.code} as lost?`,
+      message: (
+        <div className="space-y-3">
+          <p>Pick the closest reason. You can reopen it later.</p>
+          <LostReasonPicker onChange={(r) => (picked.reason = r)} />
+        </div>
+      ),
+      confirmLabel: "Mark lost",
+    });
+    if (ok) moveTo("lost", `${e.code} marked as lost.`, picked.reason);
+  }
+
   function followedUp() {
     // Marking it sent again restarts the reminder clock (updated_at); the audit log keeps the history.
     void run(
@@ -168,6 +185,8 @@ export default function EstimateDetail() {
         organization_id: e.organization_id,
         name: e.organization_id ? "" : `${e.name} (copy)`,
         domain: e.domain ?? "",
+        contact_name: e.contact_name ?? "",
+        contact_email: e.contact_email ?? "",
         campaign_id: e.campaign_id,
         start_month: e.start_month,
         notes: e.notes ?? "",
@@ -194,7 +213,7 @@ export default function EstimateDetail() {
   const A = {
     download: { label: "Download .pptx", icon: Download, run: () => void download() },
     edit: { label: "Edit", icon: Pencil, run: () => navigate("edit") },
-    lost: { label: "Mark lost", icon: X, run: () => moveTo("lost", `${e.code} marked as lost.`) },
+    lost: { label: "Mark lost", icon: X, run: () => void markLost() },
     sent: { label: "Already sent? Mark as sent", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
     duplicate: { label: "Duplicate", icon: Copy, run: () => void duplicate() },
     remove: { label: "Delete", icon: Trash2, danger: true, run: () => void remove() },
@@ -241,7 +260,15 @@ export default function EstimateDetail() {
       ? [{ what: prj ? `Approved. ${prj.code} created` : "Approved", who: who(e.updated_by), at: e.approved_at }]
       : []),
     ...(e.status === "sent" ? [{ what: "Marked as sent", who: who(e.updated_by), at: e.updated_at }] : []),
-    ...(e.status === "lost" ? [{ what: "Marked lost", who: who(e.updated_by), at: e.updated_at }] : []),
+    ...(e.status === "lost"
+      ? [
+          {
+            what: e.lost_reason ? `Marked lost: ${e.lost_reason}` : "Marked lost",
+            who: who(e.updated_by),
+            at: e.updated_at,
+          },
+        ]
+      : []),
     ...(e.status === "draft" && e.updated_at.slice(0, 16) !== e.created_at.slice(0, 16)
       ? [{ what: "Last changed", who: who(e.updated_by), at: e.updated_at }]
       : []),
@@ -296,7 +323,8 @@ export default function EstimateDetail() {
           ) : e.status === "draft" ? (
             <>
               <strong className="font-semibold text-ink-900">Next:</strong> check the slides, then download the proposal
-              and email it to {client}. It moves to Sent when you download it.
+              and email it to {e.contact_name ? `${e.contact_name} at ${client}` : client}. It moves to Sent when you
+              download it.
             </>
           ) : e.status === "sent" ? (
             <>
@@ -310,7 +338,8 @@ export default function EstimateDetail() {
             </>
           ) : (
             <>
-              <strong className="font-semibold text-red-800">Lost.</strong> Reopen it if the client comes back.
+              <strong className="font-semibold text-red-800">Lost:</strong> {e.lost_reason || "no reason given"}. Reopen
+              it if the client comes back.
             </>
           )}
         </p>
@@ -390,6 +419,16 @@ export default function EstimateDetail() {
                   No client yet · {e.name}
                 </Fact>
               )}
+              <Fact label="Contact" wide>
+                {e.contact_name || e.contact_email ? (
+                  <>
+                    {e.contact_name}{" "}
+                    {e.contact_email && <span className="text-xs font-medium text-ink-600">{e.contact_email}</span>}
+                  </>
+                ) : (
+                  <span className="text-ink-500">No contact yet</span>
+                )}
+              </Fact>
               <Fact label="Market">{place}</Fact>
               <Fact label="Campaign">{campaign ?? "—"}</Fact>
               <Fact label="Owner">{owner}</Fact>
@@ -418,6 +457,26 @@ export default function EstimateDetail() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The reasons offered when an estimate is marked lost (the prototype's list). */
+const LOST_REASONS = ["Price too high", "Went with another agency", "Decided to wait", "No response", "Other"] as const;
+
+/** The reason list inside the Mark lost dialog; it keeps its own choice and reports each change. */
+function LostReasonPicker({ onChange }: { onChange: (reason: string) => void }) {
+  const [value, setValue] = useState<string>(LOST_REASONS[0]);
+  return (
+    <RadioGroup
+      name="Reason"
+      inline={false}
+      value={value}
+      onChange={(v) => {
+        setValue(v);
+        onChange(v);
+      }}
+      options={LOST_REASONS.map((r) => ({ value: r, label: r }))}
+    />
   );
 }
 

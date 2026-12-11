@@ -31,13 +31,13 @@ export function ago(iso: string | null, now = Date.now()): string {
 
 /**
  * The "What is next" line of an estimate (list and search). `at` is when it reached its status (updated_at);
- * `createdAt` and `projectCode` add detail where there is one.
+ * `createdAt`, `projectCode` and `lostReason` add detail where there is one.
  */
 export function nextStepText(
   status: EstimateStatus,
   at: string | null,
   now = Date.now(),
-  more: { createdAt?: string | null; projectCode?: string | null } = {},
+  more: { createdAt?: string | null; projectCode?: string | null; lostReason?: string | null } = {},
 ): string {
   switch (status) {
     case "draft":
@@ -50,7 +50,7 @@ export function nextStepText(
     case "approved":
       return more.projectCode ? `${more.projectCode} started ${ago(at, now)}` : `Approved ${ago(at, now)}`;
     case "lost":
-      return "Closed without a sale";
+      return more.lostReason || "Closed without a sale";
   }
 }
 
