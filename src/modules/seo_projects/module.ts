@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { FileSpreadsheet, LayoutTemplate, Package, Rocket } from "lucide-react";
+import { BadgeDollarSign, FileSpreadsheet, LayoutTemplate, Package, Rocket } from "lucide-react";
 import { defineModule } from "@/platform/modules/define";
 
 const Estimates = lazy(() => import("./pages/estimates"));
@@ -11,6 +11,7 @@ const OrderDetail = lazy(() => import("./pages/order-detail"));
 const Catalog = lazy(() => import("./pages/catalog"));
 const ProductPage = lazy(() => import("./pages/product"));
 const ProposalSettings = lazy(() => import("./pages/proposal-settings"));
+const Pricing = lazy(() => import("./pages/pricing"));
 
 /**
  * SEO Projects (docs/product/seo-projects-scope.md): estimate → proposal (PowerPoint) → approved → order.
@@ -39,6 +40,12 @@ export default defineModule({
           nav: { label: "Campaigns & products", icon: Package, permission: "seo_projects.manage_catalog" },
         },
         { path: "catalog/:id", component: ProductPage, permission: "seo_projects.manage_catalog" },
+        {
+          path: "pricing",
+          component: Pricing,
+          permission: "seo_projects.manage_catalog",
+          nav: { label: "Pricing", icon: BadgeDollarSign, permission: "seo_projects.manage_catalog" },
+        },
         {
           path: "proposal-settings",
           component: ProposalSettings,

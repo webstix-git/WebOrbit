@@ -486,6 +486,29 @@ export const api = {
     }
     return saved.id;
   },
+  /**
+   * Prices of many products in one market (Pricing page): one upsert of the prices, then one of the costs
+   * (`wholesale` only when the person may see cost).
+   */
+  saveMarketPrices: async (
+    rows: { product_id: string; market_id: string | null; is_enabled: boolean; retail: number; wholesale?: number }[],
+  ) => {
+    if (!rows.length) return;
+    const saved = unwrap(
+      await supabase
+        .from("seo_product_prices")
+        .upsert(
+          rows.map(({ product_id, market_id, is_enabled, retail }) => ({ product_id, market_id, is_enabled, retail })),
+          { onConflict: "product_id,market_id" },
+        )
+        .select("id, product_id"),
+    ) as { id: string; product_id: string }[];
+    const costs = rows.flatMap((r) => {
+      const price = saved.find((s) => s.product_id === r.product_id);
+      return price && r.wholesale !== undefined ? [{ price_id: price.id, wholesale: r.wholesale }] : [];
+    });
+    if (costs.length) unwrap(await supabase.from("seo_product_costs").upsert(costs).select("price_id"));
+  },
   setProductDeleted: async (id: string, deleted: boolean) =>
     unwrap(
       await supabase

@@ -43,6 +43,9 @@ same order on midwestportal.com. Messages appear live on both. Each site shows i
   company, investment, Active/Completed.
 - **Campaigns & products** (catalog): products with package group, billing, features, price per market (off = not
   offered there), cost per market for people who may see cost; delete is soft and can be restored.
+- **Pricing** (`manage_catalog`): one market's price list on one page: offered, price, cost and margin per product;
+  copy from another market, adjust offered prices by a % (costs too, optional), Undo, Save once. Super Admin can switch
+  company. Saving changes the price for new estimates only; estimates already made keep theirs.
 - **Proposal settings**: the template slides per company, and the 11 artwork pages (`base-1.png` … `base-11.png`).
 
 ## Rules the database enforces
@@ -56,9 +59,15 @@ same order on midwestportal.com. Messages appear live on both. Each site shows i
 - Files: private bucket `seo-proposals`, paths `<brand>/templates|artwork/…` and `<brand>/estimates/<id>/…`.
 - A new market gets prices copied from the brand's highest-priced market.
 
+## Catalog import
+
+The old Estimator's products, features, prices and costs were imported on 2026-12-11 from its product export
+([seo-products-import.md](../migration/seo-products-import.md)). The old "Webstix" market became WebStix's own catalog
+(no markets); from then on the two catalogs are kept separately.
+
 ## Not done yet
 
-- **Import** from the old Estimator (catalog, estimates, orders, messages, templates, images): needs a database dump or
+- **Import** from the old Estimator (estimates, orders, messages, templates, images): needs a database dump or
   read-only access to that Lovable project. Estimate numbers continue after the old highest.
 - **Proposal artwork**: the designed layout needs the 11 artwork pages (upload in Proposal settings). Until then
   proposals use a plain layout in the company's colours. WebStix uses the plain layout until it has its own artwork.

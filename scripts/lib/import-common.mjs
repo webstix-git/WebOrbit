@@ -16,6 +16,36 @@ export function die(msg) {
   process.exit(1);
 }
 
+/** Target only (imports from a file, e.g. import-seo-products.mjs): the WebOrbit query helper. */
+export function connectTarget() {
+  const target =
+    process.env.SUPABASE_PROJECT_REF ||
+    (existsSync(join(root, "supabase/project-ref"))
+      ? readFileSync(join(root, "supabase/project-ref"), "utf8").trim()
+      : "");
+  const token = process.env.SUPABASE_ACCESS_TOKEN || "";
+  if (!target) die("no target ref (supabase/project-ref or SUPABASE_PROJECT_REF)");
+  if (!token) die("SUPABASE_ACCESS_TOKEN is not set");
+  return async (sql) => {
+    const res = await fetch(`https://api.supabase.com/v1/projects/${target}/database/query`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: sql }),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = text;
+      try {
+        msg = JSON.parse(text).message ?? text;
+      } catch {
+        /* keep raw text */
+      }
+      throw new Error(msg);
+    }
+    return text ? JSON.parse(text) : [];
+  };
+}
+
 /** Source/target refs and the two query helpers. */
 export function connect() {
   const source = opt("--source");

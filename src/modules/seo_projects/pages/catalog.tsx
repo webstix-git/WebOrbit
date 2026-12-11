@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { BadgeDollarSign, Plus } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { allBrands, brandConfig } from "@/platform/brand/brand";
@@ -150,6 +150,12 @@ export default function CatalogPage() {
       <PageHeader
         title="Campaigns & products"
         description="What reps can put on an estimate, and the price in each market."
+        actions={
+          <LinkButton variant="outline" to="/admin/seo_projects/pricing">
+            <BadgeDollarSign />
+            Pricing
+          </LinkButton>
+        }
         primaryAction={
           tab === "products" && (
             <LinkButton to="new">
