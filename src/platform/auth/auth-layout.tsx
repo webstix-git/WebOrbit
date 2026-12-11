@@ -12,7 +12,7 @@ export function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-50 px-4 py-10">
+    <div className="ui-canvas flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
           <BrandLogo className="h-14 text-2xl" />

@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -7,7 +8,6 @@ import { useQuery } from "@/platform/data/use-query";
 import { Can } from "@/platform/permissions/use-permission";
 import { PageHeader } from "@/platform/layout/states";
 import { resolveSetting } from "@/platform/settings/resolve";
-import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
@@ -83,6 +83,7 @@ function MyBoard() {
     () =>
       Promise.all([api.tasks(), loadLookups(), api.settings(), api.myDayLogs(me!.id, today), api.runningTimer(me!.id)]),
     [today],
+    { key: `tasks:board:${me!.id}:${today}` },
   );
   const [tasks, lookups, settings, logs, timer] = q.data ?? [[], null, [], [] as DayLog[], null as TimeEntry | null];
   const [busy, setBusy] = useState(false);
@@ -247,21 +248,34 @@ function TeamBoard() {
   const all = scopeOf(me, "tasks.view") === "all";
   const [pick, setPick] = useState("");
   const [teamPick, setTeamPick] = useState("");
-  const q = useQuery(async () => {
-    const [tasks, lookups, settings, teams] = await Promise.all([
-      api.tasks(),
-      loadLookups(),
-      api.settings(),
-      api.teams(),
-    ]);
-    const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.in_my_team));
-    const ids = team.map((p) => p.id);
-    const myToday = todayIn(me!.timezone);
-    const [logs, timers] = ids.length
-      ? await Promise.all([api.dayLogsRange(ids, addDays(myToday, -1), addDays(myToday, 1)), api.runningTimers(ids)])
-      : [[], []];
-    return { tasks, lookups, settings, team, logs, timers, teams };
-  }, []);
+  const q = useQuery(
+    async () => {
+      const myToday = todayIn(me!.timezone);
+      // The team's logs and timers start as soon as the people list is there (usually cached), not after the tasks.
+      const lookupsP = loadLookups();
+      const teamP = lookupsP.then(async (lookups) => {
+        const team = lookups.people.filter((p) => p.id !== me!.id && (all || p.in_my_team));
+        const ids = team.map((p) => p.id);
+        const [logs, timers] = ids.length
+          ? await Promise.all([
+              api.dayLogsRange(ids, addDays(myToday, -1), addDays(myToday, 1)),
+              api.runningTimers(ids),
+            ])
+          : [[], []];
+        return { team, logs, timers };
+      });
+      const [tasks, lookups, settings, teams, { team, logs, timers }] = await Promise.all([
+        api.tasks(),
+        lookupsP,
+        api.settings(),
+        api.teams(),
+        teamP,
+      ]);
+      return { tasks, lookups, settings, team, logs, timers, teams };
+    },
+    [],
+    { key: `tasks:team:${me!.id}` },
+  );
   // Live enough: refresh every minute.
   const { reload } = q;
   useEffect(() => {
@@ -353,7 +367,7 @@ function TeamRow({
       <div className="grid gap-0 lg:grid-cols-[15rem_repeat(4,minmax(0,1fr))]">
         <div className="border-b border-ink-100 bg-ink-50/60 p-3 lg:border-r lg:border-b-0">
           <div className="flex items-center gap-2">
-            <Avatar name={person.name} size="sm" />
+            <PersonAvatar id={person.id} name={person.name} size="sm" />
             <span className="truncate font-medium text-ink-900">{person.name}</span>
           </div>
           <p className="mt-2 text-xs text-ink-500">Working on</p>

@@ -2,7 +2,7 @@
 
 | Environment | Supabase                          | Sites                                                                                  |
 | ----------- | --------------------------------- | -------------------------------------------------------------------------------------- |
-| Local       | the dev project                   | `npm run dev` (WebStix) / `npm run dev:midwest` on localhost:5173                      |
+| Local       | the dev project                   | `npm run dev` (Webstix) / `npm run dev:midwest` on localhost:5173                      |
 | Dev         | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
 | Production  | `weborbit-prod` (later)           | crm.webstix.com, midwestportal.com                                                     |
 
@@ -17,7 +17,7 @@
   `npm run db:status | db:push | db:test | db:seed`, `npm run db:sql -- "select 1"`.
 - Auth settings: email + password on, **sign-ups off** (invite only), Site URL = the site, redirect URLs
   include `/set-password` and `/reset-password` for every site and `http://localhost:5173`.
-- Edge Functions (`invite-user`, `view-as`, `set-user-password`): `npx supabase functions deploy <name> --project-ref <ref> --use-api`
+- Edge Functions (`invite-user`, `view-as`, `set-user-password`, `seo-invite-client`): `npx supabase functions deploy <name> --project-ref <ref> --use-api`
   (Supabase CLI, no Docker needed). The CLI wants a token shaped like `sbp_…` (with the proxy, any `sbp_` + 40 hex
   placeholder) and asks for confirmation; add `--yes` once the deploy is agreed.
 - Built-in Supabase email is used in dev. It only delivers to members of the Supabase project team and is
@@ -29,6 +29,10 @@
 | ------------------ | ------------------------------------------------------------------- | ----------------- |
 | `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com   |
 | `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars                            | midwestportal.com |
+
+Both projects also set `VITE_SITE_URL_WEBSTIX` and `VITE_SITE_URL_MIDWEST` (the two sites' addresses in that
+environment), so a Super Admin's View as opens the other brand's site. Unset means "view on this site"; there is no
+default, so a dev build never points at a live site.
 
 Both use `vercel.json` (build `npm run build:site`, output `dist`, SPA rewrite).
 

@@ -158,7 +158,7 @@ export function Combobox(props: ComboboxProps) {
           input.current?.focus();
         }}
         className={cn(
-          "flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-lg border border-ink-200 bg-white py-1 pr-14 pl-3 text-sm transition-colors",
+          "flex min-h-(--ui-control-h) w-full cursor-text flex-wrap items-center gap-1 rounded-(--ui-control-radius) border border-ink-200 bg-white py-1 pr-14 pl-3 text-sm transition-colors",
           open && "border-brand-500 ring-2 ring-brand-500/15",
           disabled && "cursor-not-allowed bg-ink-50 opacity-60",
         )}
@@ -195,9 +195,7 @@ export function Combobox(props: ComboboxProps) {
           disabled={disabled}
           autoComplete="off"
           value={open ? query : singleLabel}
-          placeholder={
-            selected.length && props.multiple ? "" : singleLabel || (open ? "Type to search…" : placeholder)
-          }
+          placeholder={selected.length && props.multiple ? "" : singleLabel || (open ? "Type to search…" : placeholder)}
           onFocus={openList}
           onChange={(e) => {
             setQuery(e.target.value);

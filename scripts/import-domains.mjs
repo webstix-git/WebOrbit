@@ -6,7 +6,7 @@
 //   node scripts/import-domains.mjs --source <snapshot ref> --apply   import
 //
 // Brings: domains (client = own, else the one client of its contacts, else "Unassigned"), domain contacts, the
-// WebStix service catalog (categories, services; duplicate names merged) and client services (old domain_services).
+// Webstix service catalog (categories, services; duplicate names merged) and client services (old domain_services).
 // Not brought: vendor-tool "domains" (is_third_party_tool: they belong to the Vault app), DNS logins, tokens.
 // Run import-clients.mjs first. Reads the snapshot with SELECTs only; one transaction; old ids kept; counts only.
 // Needs SUPABASE_ACCESS_TOKEN.
@@ -155,7 +155,7 @@ async function main() {
     });
   }
 
-  // --- Catalog (WebStix's): one service per name -----------------------------------------------------------------
+  // --- Catalog (Webstix's): one service per name -----------------------------------------------------------------
   const newCategories = categories.map((c) => ({
     id: c.id,
     name: String(c.name).trim(),

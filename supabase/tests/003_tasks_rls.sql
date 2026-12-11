@@ -6,7 +6,7 @@
 begin;
 
 -- ---------- fixtures (as owner) ----------
--- b1 employee A, b2 employee B, b3 employee C (unrelated), b4 manager of A, b5 Midwest staff, b6 WebStix client
+-- b1 employee A, b2 employee B, b3 employee C (unrelated), b4 manager of A, b5 Midwest staff, b6 Webstix client
 insert into auth.users (id, email, raw_app_meta_data) values
   ('00000000-0000-4000-a000-0000000000b1', 't-emp-a@test.local',   '{"kind":"staff","brand_id":"webstix"}'),
   ('00000000-0000-4000-a000-0000000000b2', 't-emp-b@test.local',   '{"kind":"staff","brand_id":"webstix"}'),
@@ -43,7 +43,7 @@ insert into public.domains (id, organization_id, name) values
 
 -- ---------- 1. module registration, lists, settings ----------
 do $$ begin
-  assert (select enabled from public.module_brands where module_id = 'tasks' and brand_id = 'webstix'), 'FAIL 1a: tasks on for WebStix';
+  assert (select enabled from public.module_brands where module_id = 'tasks' and brand_id = 'webstix'), 'FAIL 1a: tasks on for Webstix';
   assert not (select enabled from public.module_brands where module_id = 'tasks' and brand_id = 'midwest'), 'FAIL 1b: tasks off for Midwest';
   assert (select count(*) from public.task_categories) >= 17, 'FAIL 1c: categories seeded';
   -- Staff may remove internal projects in Settings, so only check the list was seeded at all.
@@ -260,7 +260,7 @@ do $$ begin
   assert (select count(*) from public.late_work_sessions where note = 'Release') = 0, 'FAIL 9f: others see nothing';
 end $$;
 
--- ---------- 10. Midwest staff and a WebStix client see nothing ----------
+-- ---------- 10. Midwest staff and a Webstix client see nothing ----------
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000b5","aal":"aal1"}';
 do $$ begin
   assert (select count(*) from public.tasks) = 0, 'FAIL 10a: Midwest staff see no tasks';

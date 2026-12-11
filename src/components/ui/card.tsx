@@ -2,12 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
-  return (
-    <section
-      className={cn("rounded-xl border border-ink-200/80 bg-white shadow-[0_1px_2px_rgba(35,31,32,0.04)]", className)}
-      {...props}
-    />
-  );
+  return <section className={cn("ui-card", className)} {...props} />;
 }
 
 export function CardHeader({

@@ -40,7 +40,10 @@ database (views, events).
 ## Data access
 
 - Read and write through the single client in `src/platform/supabase.ts`. Never create another client.
-- Use `useQuery(load, deps)` and `unwrap()` from `src/platform/data/use-query.ts`.
+- Use `useQuery(load, deps)` and `unwrap()` from `src/platform/data/use-query.ts`. For screens people move between,
+  pass `{ key }` (include the user id, e.g. `tasks:list:${me.id}:${today}`): a return visit shows the cached data at
+  once and refreshes in the background. Prefetch on hover with `prefetch(key, load)`. The cache is cleared on
+  sign-out. After a save that changes shared lists, invalidate them (e.g. `invalidateLookups()`).
 - List columns explicitly; never `select("*")`.
 - Anything needing the service role (inviting users, sending email, imports) is an Edge Function.
 

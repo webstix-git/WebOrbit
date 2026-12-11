@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
-import { api, type ListItem, type ListTable, type TaskTypeItem, type TypeLink } from "../api";
+import { api, invalidateLookups, type ListItem, type ListTable, type TaskTypeItem, type TypeLink } from "../api";
 
 const LISTS: Record<ListTable, { label: string; one: string }> = {
   task_categories: { label: "Task types", one: "task type" },
@@ -128,7 +128,7 @@ function ItemSheet({
   async function save() {
     if (!v.name.trim()) return toast.error("Give it a name.");
     await run(
-      () => api.saveListItem(table, item?.id ?? null, { ...v, name: v.name.trim() }),
+      () => api.saveListItem(table, item?.id ?? null, { ...v, name: v.name.trim() }).then(invalidateLookups),
       item ? `"${v.name.trim()}" saved.` : `"${v.name.trim()}" added.`,
     );
   }
@@ -139,7 +139,7 @@ function ItemSheet({
       message: `Only possible while no task uses this ${meta.one}.`,
       confirmLabel: `Delete ${meta.one}`,
     });
-    if (ok) await run(() => api.removeListItem(table, item.id), `"${item.name}" deleted.`);
+    if (ok) await run(() => api.removeListItem(table, item.id).then(invalidateLookups), `"${item.name}" deleted.`);
   }
 
   return (

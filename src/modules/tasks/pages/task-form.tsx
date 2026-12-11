@@ -4,50 +4,14 @@ import { Input, Segmented, Textarea } from "@/components/ui/field";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
-import {
-  api,
-  type DeliverableOption,
-  type ListItem,
-  type Option,
-  type Person,
-  type ProjectOption,
-  type TaskInput,
-  type TaskTypeItem,
-} from "../api";
+import { api, type Lookups, type TaskInput } from "../api";
 import { cn } from "@/lib/utils";
 import { RECURRENCE, STATUS, typeLinks, withPrimary } from "../lib";
 
-/** Everything the task screens look names up in. */
-export interface Lookups {
-  people: Person[];
-  organizations: Option[];
-  domains: Option[];
-  services: Option[];
-  /** Old activity list (General, Bug fix…): no longer on the form, kept for existing tasks and the list filter. */
-  types: ListItem[];
-  /** Task types (stored as task_categories): Project, Ticket, SEO, Maintenance… with the module each links to. */
-  categories: TaskTypeItem[];
-  projects: ListItem[];
-  /** Projects app: open projects and their deliverables (empty when that app is off). */
-  clientProjects: ProjectOption[];
-  deliverables: DeliverableOption[];
-}
+export type { Lookups } from "../api";
 
-export async function loadLookups(): Promise<Lookups> {
-  const [people, organizations, domains, services, types, categories, projects, clientProjects, deliverables] =
-    await Promise.all([
-      api.people(),
-      api.organizations(),
-      api.domains(),
-      api.clientServices(),
-      api.list("task_types"),
-      api.taskTypes(),
-      api.list("internal_projects"),
-      api.projectOptions(),
-      api.deliverableOptions(),
-    ]);
-  return { people, organizations, domains, services, types, categories, projects, clientProjects, deliverables };
-}
+/** Names and pickers for the task screens (one call, cached for a minute). */
+export const loadLookups = (): Promise<Lookups> => api.lookups();
 
 /** id -> name maps for lists and labels. */
 const toMap = (rows: { id: string; name: string }[]) => new Map(rows.map((r) => [r.id, r.name]));

@@ -50,7 +50,7 @@ do $$ begin
 end $$;
 reset role;
 
--- ---------- 2. a WebStix client sees only themselves ----------
+-- ---------- 2. a Webstix client sees only themselves ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-00000000000e","aal":"aal1"}';
 do $$ begin
@@ -62,12 +62,12 @@ do $$ begin
 end $$;
 reset role;
 
--- ---------- 3. WebStix employee sees both brands' staff/clients ----------
+-- ---------- 3. Webstix employee sees both brands' staff/clients ----------
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-00000000000b","aal":"aal1"}';
 do $$ begin
-  assert (select count(*) from public.profiles where email like '%@test.local') = 6, 'FAIL 3a: WebStix staff should see all 6 test profiles';
-  assert (select count(*) from public.markets where name like 'Test Market%') = 2, 'FAIL 3b: WebStix staff should see Midwest markets';
+  assert (select count(*) from public.profiles where email like '%@test.local') = 6, 'FAIL 3a: Webstix staff should see all 6 test profiles';
+  assert (select count(*) from public.markets where name like 'Test Market%') = 2, 'FAIL 3b: Webstix staff should see Midwest markets';
   assert not app.has_perm('admin', 'view'), 'FAIL 3c: employee must not open admin';
   assert (app.whoami() -> 'permissions' ->> 'home.view') is not null, 'FAIL 3d: whoami should list home.view';
 end $$;
@@ -96,10 +96,10 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-00000000000c","aal":"aal1"}';
 do $$ begin
   assert (select count(*) from public.profiles where email like '%@test.local') = 2, 'FAIL 4a: Midwest staff should see 2 Midwest profiles';
-  assert (select count(*) from public.profiles where brand_id = 'webstix') = 0, 'FAIL 4b: Midwest staff must not see WebStix profiles';
+  assert (select count(*) from public.profiles where brand_id = 'webstix') = 0, 'FAIL 4b: Midwest staff must not see Webstix profiles';
   assert app.has_perm('home', 'view', 'midwest', '00000000-0000-4000-b000-000000000001'), 'FAIL 4c: own market allowed';
   assert not app.has_perm('home', 'view', 'midwest', '00000000-0000-4000-b000-000000000002'), 'FAIL 4d: other market refused';
-  assert not app.has_perm('home', 'view', 'webstix'), 'FAIL 4e: WebStix rows refused';
+  assert not app.has_perm('home', 'view', 'webstix'), 'FAIL 4e: Webstix rows refused';
   assert not app.has_perm('admin', 'view'), 'FAIL 4f: admin is not on midwestportal.com';
 end $$;
 reset role;

@@ -91,6 +91,7 @@ export function DataTable<T>({
   rowKey,
   rowHref,
   onRowClick,
+  onRowHover,
   searchText,
   searchPlaceholder = "Search",
   filters = [],
@@ -108,6 +109,8 @@ export function DataTable<T>({
   rowHref?: (row: T) => string;
   /** Clicking a row runs this (e.g. opens a side panel for a child item). */
   onRowClick?: (row: T) => void;
+  /** Pointer over a row (e.g. start loading the record it opens). */
+  onRowHover?: (row: T) => void;
   /** Text the search box matches against. Omit to hide the search box. */
   searchText?: (row: T) => string;
   searchPlaceholder?: string;
@@ -272,6 +275,7 @@ export function DataTable<T>({
                 return (
                   <tr
                     key={rowKey(r)}
+                    onMouseEnter={onRowHover ? () => onRowHover(r) : undefined}
                     onClick={
                       clickable
                         ? (e) => {

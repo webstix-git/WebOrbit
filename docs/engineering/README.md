@@ -11,7 +11,7 @@ same pull request, and add a decision record if it is a big one.
 | [ui-standards.md](ui-standards.md)                                     | The 8 screen rules (lists, new pages, view/edit, dropdowns, confirm, toasts) and the components for each |
 | [database.md](database.md)                                             | Writing a migration, a policy or a test                                                                  |
 | [auth-and-roles.md](auth-and-roles.md)                                 | Anything about login, redirects, roles, permissions                                                      |
-| [brands.md](brands.md)                                                 | Anything shown to users that differs between WebStix and Midwest                                         |
+| [brands.md](brands.md)                                                 | Anything shown to users that differs between Webstix and Midwest                                         |
 | [deploy.md](deploy.md)                                                 | Environments, Supabase, Vercel, first Super Admin                                                        |
 | [p0-foundation.md](p0-foundation.md)                                   | What P0 delivered and what is still open                                                                 |
 | [../migration/lovable-inventory.md](../migration/lovable-inventory.md) | What the old Lovable app holds (counts only), security findings, draft mapping                           |

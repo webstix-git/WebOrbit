@@ -2,7 +2,7 @@ import type { BrandConfig } from "@/platform/brand/types";
 
 const brand: BrandConfig = {
   id: "webstix",
-  name: "WebStix",
+  name: "Webstix",
   productName: "WebOrbit",
   siteHost: "crm.webstix.com",
   logo: "/brands/webstix-logo.svg",

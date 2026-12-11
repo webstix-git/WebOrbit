@@ -1,6 +1,6 @@
 # WebOrbit: instructions for agents and developers
 
-WebOrbit is the internal + customer portal for WebStix and Midwest Family Support.
+WebOrbit is the internal + customer portal for Webstix and Midwest Family Support.
 One React codebase, two sites (crm.webstix.com, midwestportal.com), each with `/admin`
 (staff) and `/portal` (customers), on one Supabase project per environment.
 
@@ -11,7 +11,7 @@ Architecture (approved, v1.4): [docs/architecture/weborbit-architecture-v1.html]
 
 | What                             | Command                                                       |
 | -------------------------------- | ------------------------------------------------------------- |
-| Run locally (WebStix / Midwest)  | `npm run dev` / `npm run dev:midwest`                         |
+| Run locally (Webstix / Midwest)  | `npm run dev` / `npm run dev:midwest`                         |
 | Everything CI runs               | `npm run check` (lint, module check, unit tests, both builds) |
 | Database: pending / apply / test | `npm run db:status` / `npm run db:push` / `npm run db:test`   |
 

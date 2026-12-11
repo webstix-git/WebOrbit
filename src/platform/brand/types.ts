@@ -12,6 +12,8 @@ export interface BrandConfig {
   /** True when the logo is made for a dark background (sidebar). */
   logoOnDark: boolean;
   supportEmail: string;
+  /** Mark for dark surfaces (sidebar), shown with `name` beside it. Overrides the white-chip fallback. */
+  markOnDark?: string;
   /** Small square mark for the favicon (falls back to `logo`). */
   mark?: string;
   /** Second brand colour (Tailwind `accent`): thin stripes and highlights, never large areas. */

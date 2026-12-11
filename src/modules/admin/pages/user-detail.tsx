@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Eye } from "lucide-react";
-import { startViewAs } from "@/platform/auth/view-as";
+import { startViewAs, viewAsSite } from "@/platform/auth/view-as";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/platform/supabase";
 import { useQuery } from "@/platform/data/use-query";
@@ -66,8 +66,7 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
   const roleOptions = rolesFor(roles, p.brand_id, p.kind);
   const superRole = roles.find((r) => r.key === "super_admin");
   const isSuperTarget = roles.some((r) => r.key === "super_admin" && currentRoles.includes(r.id));
-  const canViewAs =
-    me.is_super_admin && p.kind === "staff" && p.status === "active" && p.id !== me.id && !isSuperTarget;
+  const canViewAs = me.is_super_admin && p.status === "active" && p.id !== me.id && !isSuperTarget;
   const myTeams = teams
     .map((t) => ({ team: t, lead: t.team_members.find((m) => m.profile_id === p.id)?.is_lead }))
     .filter((x) => x.lead !== undefined);
@@ -139,7 +138,7 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
             {STATUS[p.status]}
           </Badge>
         }
-        subtitle={`${p.email} · ${p.brand_id === "webstix" ? "WebStix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at.slice(0, 10))}`}
+        subtitle={`${p.email} · ${p.brand_id === "webstix" ? "Webstix" : "Midwest"} ${p.kind} · added ${formatDate(p.created_at.slice(0, 10))}`}
         mode={edit.editing ? "edit" : "view"}
         busy={busy}
         canEdit={canManage}
@@ -152,9 +151,12 @@ function UserRecord({ data, reload }: { data: Loaded; reload: () => Promise<void
               variant="outline"
               disabled={busy}
               onClick={async () => {
+                // The other brand's site opens in a new tab; open it now, inside the click, or the browser blocks it.
+                const tab = viewAsSite(p.brand_id) ? window.open("about:blank", "_blank") : null;
                 setBusy(true);
                 try {
-                  await startViewAs(p.id, nameOf(meRow ?? p), window.location.pathname);
+                  await startViewAs(p.id, p.brand_id, nameOf(meRow ?? p), window.location.pathname, tab);
+                  if (tab) setBusy(false);
                 } catch (e) {
                   toast.error(e instanceof Error ? e.message : String(e));
                   setBusy(false);

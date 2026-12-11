@@ -36,7 +36,7 @@ const authorName = (c) =>
   (String(c.author_email ?? "")
     .toLowerCase()
     .endsWith("@webstix.com")
-    ? "WebStix team"
+    ? "Webstix team"
     : "Client");
 
 const PROJECT_TYPE = { client_quick: "website_quick", client_regular: "website_regular", internal: "internal" };

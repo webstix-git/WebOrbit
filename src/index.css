@@ -1,8 +1,11 @@
 @import "tailwindcss";
+@import "./brands/midwest/theme.css";
 
 /* Webstix brand: WSX red #a51e22, charcoal #231f20, white */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Headings and big numbers (Midwest: Libre Franklin). */
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
   --color-brand-50: #fdf3f3;
   --color-brand-100: #fbe4e4;
@@ -31,10 +34,179 @@
   --color-accent: #231f20;
 }
 
+/*
+  Brand look tokens. Components use these (directly or through the ui-* classes below), never brand checks.
+  Defaults are the Webstix look; src/brands/midwest/theme.css overrides them for <html data-brand="midwest">.
+*/
+:root {
+  --ui-canvas: var(--color-ink-50);
+  --ui-card-bg: #fff;
+  --ui-card-border: color-mix(in srgb, var(--color-ink-200) 80%, transparent);
+  --ui-card-radius: 0.75rem;
+  --ui-card-shadow: 0 1px 2px rgba(35, 31, 32, 0.04);
+  --ui-card-blur: none;
+  --ui-control-h: 2.25rem;
+  --ui-control-radius: 0.5rem;
+  --ui-content-max: 80rem;
+  --ui-h1-size: 1.25rem;
+  --ui-h1-weight: 600;
+  --ui-h1-color: var(--color-ink-900);
+  --ui-h1-tracking: -0.025em;
+}
+
+@layer components {
+  .ui-canvas {
+    background: var(--ui-canvas);
+  }
+  .ui-card {
+    border: 1px solid var(--ui-card-border);
+    border-radius: var(--ui-card-radius);
+    background: var(--ui-card-bg);
+    box-shadow: var(--ui-card-shadow);
+    -webkit-backdrop-filter: var(--ui-card-blur);
+    backdrop-filter: var(--ui-card-blur);
+  }
+  .ui-control {
+    min-height: var(--ui-control-h);
+    border-radius: var(--ui-control-radius);
+  }
+  .ui-h1 {
+    font-family: var(--font-display);
+    font-size: var(--ui-h1-size);
+    font-weight: var(--ui-h1-weight);
+    letter-spacing: var(--ui-h1-tracking);
+    line-height: 1.15;
+    color: var(--ui-h1-color);
+  }
+  .ui-sidebar-wrap {
+    width: 16rem;
+    background: var(--color-ink-900);
+  }
+  .ui-sidebar {
+    top: 0;
+    height: 100vh;
+  }
+  .ui-drawer {
+    background: var(--color-ink-900);
+  }
+  .ui-nav-link {
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--color-ink-300);
+  }
+  .ui-nav-link:hover {
+    background: rgb(255 255 255 / 0.05);
+    color: #fff;
+  }
+  .ui-nav-link[aria-current="page"] {
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+    font-weight: 500;
+  }
+  .ui-topbar {
+    border-bottom: 1px solid color-mix(in srgb, var(--color-ink-200) 80%, transparent);
+    background: rgb(255 255 255 / 0.9);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .ui-total {
+    background: var(--color-brand-50);
+    color: var(--color-ink-900);
+  }
+  .ui-total-label {
+    color: var(--color-ink-600);
+  }
+
+  /* Rich text (messages): what the editor makes, shown and edited the same way. */
+  .ui-prose {
+    color: var(--color-ink-800);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .ui-prose > * + * {
+    margin-top: 0.75em;
+  }
+  .ui-prose h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-ink-900);
+  }
+  .ui-prose h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink-900);
+  }
+  .ui-prose ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .ui-prose ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .ui-prose li + li {
+    margin-top: 0.25em;
+  }
+  .ui-prose a {
+    color: var(--color-brand-700);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ui-prose blockquote {
+    border-left: 3px solid var(--color-ink-200);
+    padding-left: 0.9em;
+    color: var(--color-ink-600);
+  }
+  .ui-prose code {
+    border-radius: 0.25rem;
+    background: var(--color-ink-100);
+    padding: 0.1em 0.3em;
+    font-size: 0.875em;
+  }
+  .ui-prose pre {
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    background: var(--color-ink-100);
+    padding: 0.75em 1em;
+  }
+  .ui-prose pre code {
+    background: none;
+    padding: 0;
+  }
+  .ui-editor {
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--ui-control-radius);
+    background: #fff;
+  }
+  .ui-editor:focus-within {
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 18%, transparent);
+  }
+  .ui-editor .tiptap {
+    min-height: 7rem;
+    padding: 0.75rem 0.9rem;
+    outline: none;
+  }
+  .ui-editor .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--color-ink-400);
+  }
+  /* Webstix-only (private) messages: a warm tint everyone on the team recognises. */
+  .ui-private {
+    border-color: color-mix(in srgb, #e11d48 30%, transparent);
+    background: color-mix(in srgb, #ffe4e6 55%, var(--ui-card-bg));
+  }
+}
+
 @layer base {
   html,
   body {
-    @apply bg-ink-50 text-ink-900 antialiased;
+    @apply bg-ink-50 font-sans text-ink-900 antialiased;
   }
   ::selection {
     @apply bg-brand-100 text-brand-900;

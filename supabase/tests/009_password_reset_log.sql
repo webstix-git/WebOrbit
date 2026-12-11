@@ -22,7 +22,8 @@ set local role authenticated;
 
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000000e1","aal":"aal1"}';
 do $$ begin
-  assert (select count(*) from public.password_reset_log) = 1, 'FAIL 1a: Super Admin cannot read the log';
+  -- Only this test's rows: dev also holds real ones.
+  assert (select count(*) from public.password_reset_log where target_id = '00000000-0000-4000-a000-0000000000e2') = 1, 'FAIL 1a: Super Admin cannot read the log';
   begin
     insert into public.password_reset_log (brand_id, actor_id, target_id)
     values ('webstix', '00000000-0000-4000-a000-0000000000e1', '00000000-0000-4000-a000-0000000000e2');

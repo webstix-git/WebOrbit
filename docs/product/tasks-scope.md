@@ -14,13 +14,13 @@ Screens follow [ui-standards.md](../engineering/ui-standards.md).
 
 ## 1. What it is for
 
-An internal WebStix tool. Every staff member plans their day as a list of tasks and records the time they spend.
+An internal Webstix tool. Every staff member plans their day as a list of tasks and records the time they spend.
 
 - A manager sets how many hours a task may take (**Billable**).
 - Time beyond that is **Overrun**.
 - The totals feed the Weekly Team Report (P4), with the columns Name | Total time logged | Billable | Internal billable | Overrun.
 
-It is **never shown to clients** and **never enabled on midwestportal.com**. Midwest clients' work can still be a task: a WebStix task can point at a Midwest client.
+It is **never shown to clients** and **never enabled on midwestportal.com**. Midwest clients' work can still be a task: a Webstix task can point at a Midwest client.
 
 ## 2. What the old app tells us
 
@@ -48,13 +48,13 @@ Old task codes look like `2694-SEO-NA` (number-category-project). New codes are 
 
 New module `tasks`, with permissions `view`, `create`, `edit`, `delete`, `set_billable` and `manage_settings`.
 
-- **Anyone** on WebStix staff can create a task and assign it to **anyone**.
+- **Anyone** on Webstix staff can create a task and assign it to **anyone**.
 - **Who sees a task:** its creator, owner and assignees. A manager also sees their team's tasks (`profiles.manager_id`).
   **Only Super Admin sees everything.**
 - **Billable:** any Manager (or Super Admin) can set or change it on a task they can see. Employees see it locked.
   Every change is recorded (who and when).
 
-| Role (WebStix)         | view / edit                                     | create      | set billable | delete | settings |
+| Role (Webstix)         | view / edit                                     | create      | set billable | delete | settings |
 | ---------------------- | ----------------------------------------------- | ----------- | ------------ | ------ | -------- |
 | Employee               | tasks they created, own or are on               | yes, anyone | –            | –      | –        |
 | Manager                | the same, plus their team's tasks               | yes, anyone | yes          | team   | –        |

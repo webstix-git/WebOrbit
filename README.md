@@ -1,6 +1,6 @@
 # WebOrbit
 
-Portal for WebStix and Midwest Family Support: one React + Supabase codebase serving
+Portal for Webstix and Midwest Family Support: one React + Supabase codebase serving
 **crm.webstix.com** and **midwestportal.com**, each with a staff area (`/admin`) and a customer area (`/portal`).
 
 - **Start here (agents and developers):** [CLAUDE.md](CLAUDE.md) → [docs/engineering/](docs/engineering/README.md)
@@ -13,7 +13,7 @@ Portal for WebStix and Midwest Family Support: one React + Supabase codebase ser
 ```bash
 npm install
 cp .env.example .env.local   # fill in the Supabase URL + anon key
-npm run dev                  # WebStix site; `npm run dev:midwest` for Midwest
+npm run dev                  # Webstix site; `npm run dev:midwest` for Midwest
 ```
 
 ## Checks

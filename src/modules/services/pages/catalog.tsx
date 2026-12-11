@@ -95,7 +95,7 @@ export default function CatalogPage() {
     <div>
       <PageHeader
         title="Service catalog"
-        description="What WebStix sells. Any client, WebStix or Midwest, can be given these services."
+        description="What Webstix sells. Any client, Webstix or Midwest, can be given these services."
         actions={
           canManage ? (
             <Button variant="outline" onClick={() => setShowCategories(true)}>

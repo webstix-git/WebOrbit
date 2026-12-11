@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { can, scopeOf } from "./permissions/can";
 import { canEnterArea, resolveLanding } from "./auth/landing";
+import { readViewAsLink, safeReturn, viewAsLink } from "./auth/view-as";
 import { resolveSetting, type SettingRow } from "./settings/resolve";
 import { activeNavPath, appNav, launcherTiles } from "./modules/visible";
 import { defineModule } from "./modules/define";
@@ -57,6 +58,14 @@ describe("resolveLanding()", () => {
       kind: "refused",
       reason: "wrong-brand",
     }));
+  it("a Super Admin may use both sites; View as stays on the site it started from", () => {
+    expect(resolveLanding(me({ is_super_admin: true }), "midwest", true)).toEqual({ kind: "go", area: "admin" });
+    expect(resolveLanding(me({ brand_id: "midwest" }), "webstix", true, true)).toEqual({ kind: "go", area: "admin" });
+    expect(resolveLanding(me({ kind: "client", brand_id: "midwest" }), "webstix", true, true)).toEqual({
+      kind: "go",
+      area: "portal",
+    });
+  });
   it("refuses deactivated and not-yet-activated accounts", () => {
     expect(resolveLanding(me({ status: "deactivated" }), "webstix", true)).toMatchObject({ reason: "deactivated" });
     expect(resolveLanding(me({ status: "invited" }), "webstix", true)).toMatchObject({ reason: "not-activated" });
@@ -153,5 +162,35 @@ describe("modules", () => {
     expect(activeNavPath(items, "8c1f-uuid")).toBe(""); // a detail page keeps the list highlighted
     expect(activeNavPath(items, "plan")).toBe("plan");
     expect(activeNavPath(items, "settings")).toBe("settings");
+  });
+});
+
+describe("View as links", () => {
+  it("round-trips the one-time token, names and return address", () => {
+    const link = viewAsLink(
+      "https://mw.example",
+      { token_hash: "abc", name: "Jo", area: "portal" },
+      "Ram",
+      "https://crm.example/admin/admin/users/1",
+    );
+    expect(link.startsWith("https://mw.example/view-as#")).toBe(true);
+    expect(readViewAsLink(new URL(link).hash)).toEqual({
+      token_hash: "abc",
+      name: "Jo",
+      area: "portal",
+      adminName: "Ram",
+      returnTo: "https://crm.example/admin/admin/users/1",
+    });
+  });
+  it("refuses incomplete links", () => {
+    expect(readViewAsLink("#n=Jo&a=admin")).toBeNull();
+    expect(readViewAsLink("#t=abc&a=root")).toBeNull();
+  });
+  it("only returns to a path or an http(s) address", () => {
+    expect(safeReturn("/admin/x")).toBe("/admin/x");
+    expect(safeReturn("https://crm.example/a")).toBe("https://crm.example/a");
+    expect(safeReturn("javascript:alert(1)")).toBe("/");
+    expect(safeReturn("//evil.example")).toBe("/");
+    expect(safeReturn(null)).toBe("/");
   });
 });

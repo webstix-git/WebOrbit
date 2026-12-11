@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -18,7 +19,6 @@ import { usePermission } from "@/platform/permissions/use-permission";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
@@ -28,31 +28,16 @@ import { useToast } from "@/components/ui/toast";
 import { daysUntil, formatDate, formatShort } from "@/lib/utils";
 import { api, type Activity, type Comment, type Task, type TaskInput, type TaskStatus, type TimeEntry } from "../api";
 import { elapsedMinutes, RECURRENCE, STATUS } from "../lib";
-import {
-  loadLookups,
-  type Lookups,
-  nameMaps,
-  TaskDetailsFields,
-  taskProblem,
-  TaskTimeFields,
-  TaskWorkFields,
-} from "./task-form";
+import { type Lookups, nameMaps, TaskDetailsFields, taskProblem, TaskTimeFields, TaskWorkFields } from "./task-form";
 import { TimeLogCard } from "./time-log";
+import { loadTaskPage, taskActivityKey, taskCommentsKey, taskPageKey } from "./task-page-data";
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function TaskDetail() {
   const { id = "" } = useParams();
   const { me } = useAuth();
-  const q = useQuery(async () => {
-    const [task, logs, lookups, timer] = await Promise.all([
-      api.task(id),
-      api.dayLogs(id),
-      loadLookups(),
-      api.runningTimer(me!.id),
-    ]);
-    return { task, logs, lookups, timer };
-  }, [id]);
+  const q = useQuery(() => loadTaskPage(id, me!.id), [id], { key: taskPageKey(me!.id, id) });
   if (q.loading && !q.data) return <PageSpinner />;
   if (!q.data) return <ErrorNote error={q.error} />;
   return <TaskRecord {...q.data} reload={q.reload} />;
@@ -305,7 +290,7 @@ function TaskRecord({
                         <span className="flex flex-wrap gap-x-4 gap-y-1.5" data-testid="task-people">
                           {assignees.map((p) => (
                             <span key={p} className="inline-flex items-center gap-1.5">
-                              <PersonChip name={names.person.get(p) ?? "Former staff"} />
+                              <PersonChip id={p} name={names.person.get(p) ?? "Former staff"} />
                               {p === task.owner_id && assignees.length > 1 && <Badge tone="amber">Primary</Badge>}
                             </span>
                           ))}
@@ -400,11 +385,11 @@ function TaskRecord({
   );
 }
 
-function PersonChip({ name }: { name?: string }) {
+function PersonChip({ id, name }: { id?: string; name?: string }) {
   if (!name) return null;
   return (
     <span className="inline-flex items-center gap-2">
-      <Avatar name={name} size="sm" />
+      <PersonAvatar id={id} name={name} size="sm" />
       {name}
     </span>
   );
@@ -464,7 +449,7 @@ function Comments({ taskId, names }: { taskId: string; names: Map<string, string
   const { me } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  const q = useQuery(() => api.comments(taskId), [taskId]);
+  const q = useQuery(() => api.comments(taskId), [taskId], { key: taskCommentsKey(me!.id, taskId) });
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -498,7 +483,7 @@ function Comments({ taskId, names }: { taskId: string; names: Map<string, string
       <ul className="divide-y divide-ink-100">
         {(q.data ?? []).map((c) => (
           <li key={c.id} className="flex gap-3 px-5 py-4">
-            <Avatar name={names.get(c.author_id) ?? "?"} size="sm" />
+            <PersonAvatar id={c.author_id} name={names.get(c.author_id) ?? "?"} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-ink-500">
                 <span className="font-medium text-ink-800">{names.get(c.author_id) ?? "Former staff"}</span> ·{" "}
@@ -580,7 +565,8 @@ function describe(a: Activity, n: ReturnType<typeof nameMaps>): string {
 }
 
 function ActivityList({ taskId, names }: { taskId: string; names: ReturnType<typeof nameMaps> }) {
-  const q = useQuery(() => api.activity(taskId), [taskId]);
+  const { me } = useAuth();
+  const q = useQuery(() => api.activity(taskId), [taskId], { key: taskActivityKey(me!.id, taskId) });
   return (
     <Card>
       <ul className="divide-y divide-ink-100">
@@ -588,7 +574,7 @@ function ActivityList({ taskId, names }: { taskId: string; names: ReturnType<typ
           const actor = a.actor_id ? (names.person.get(a.actor_id) ?? "Former staff") : "System";
           return (
             <li key={a.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-              <Avatar name={actor} size="sm" />
+              <PersonAvatar id={a.actor_id} name={actor} size="sm" />
               <span className="min-w-0 flex-1 text-ink-700">
                 <span className="font-medium text-ink-900">{actor}</span> {describe(a, names)}
               </span>

@@ -1,6 +1,6 @@
 # Current app reference: Day Planner in the Lovable CRM (as of 2026-12-06)
 
-The WebStix CRM built in Lovable (repo `webstix-git/wsx-crm-05ae42c3`, database backup of 2026-12-06) is what staff use
+The Webstix CRM built in Lovable (repo `webstix-git/wsx-crm-05ae42c3`, database backup of 2026-12-06) is what staff use
 today. This page records how its Day Planner works, so screens can be referenced by name ("like the old board") while we
 build WebOrbit **Tasks & Time** (`docs/product/tasks-scope.md`). Data figures are aggregates only.
 

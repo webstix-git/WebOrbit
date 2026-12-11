@@ -14,7 +14,7 @@ import {
   type Stage,
   type Template,
 } from "../api";
-import { hoursToMinutes, minutesToHours, TYPES } from "../lib";
+import { hoursToMinutes, minutesToHours, NEW_TYPES, TYPES } from "../lib";
 
 export interface Lookups {
   organizations: Option[];
@@ -110,7 +110,7 @@ export function TypeField({ value, onChange }: Omit<FieldProps, "lookups">) {
         onChange={(type) =>
           onChange({ ...value, type, organization_id: type === "internal" ? null : value.organization_id })
         }
-        options={(Object.keys(TYPES) as ProjectType[]).map((t) => ({
+        options={(value.type === "seo" ? [...NEW_TYPES, "seo" as const] : NEW_TYPES).map((t) => ({
           value: t,
           label: (
             <span className="inline-flex items-center gap-1.5 [&_svg]:size-3.5 [&_svg]:text-ink-400">

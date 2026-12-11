@@ -16,6 +16,36 @@ export function die(msg) {
   process.exit(1);
 }
 
+/** Target only (imports from a file, e.g. import-seo-products.mjs): the WebOrbit query helper. */
+export function connectTarget() {
+  const target =
+    process.env.SUPABASE_PROJECT_REF ||
+    (existsSync(join(root, "supabase/project-ref"))
+      ? readFileSync(join(root, "supabase/project-ref"), "utf8").trim()
+      : "");
+  const token = process.env.SUPABASE_ACCESS_TOKEN || "";
+  if (!target) die("no target ref (supabase/project-ref or SUPABASE_PROJECT_REF)");
+  if (!token) die("SUPABASE_ACCESS_TOKEN is not set");
+  return async (sql) => {
+    const res = await fetch(`https://api.supabase.com/v1/projects/${target}/database/query`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: sql }),
+    });
+    const text = await res.text();
+    if (!res.ok) {
+      let msg = text;
+      try {
+        msg = JSON.parse(text).message ?? text;
+      } catch {
+        /* keep raw text */
+      }
+      throw new Error(msg);
+    }
+    return text ? JSON.parse(text) : [];
+  };
+}
+
 /** Source/target refs and the two query helpers. */
 export function connect() {
   const source = opt("--source");
@@ -159,7 +189,7 @@ export function htmlToText(html) {
 
 /**
  * Old organizations and contacts -> WebOrbit rows (P1 rules, docs/migration/lovable-inventory.md §4–5).
- * Brand: Midwest when type mwf; a market set on a non-mwf client = conflict -> WebStix, no market, needs review.
+ * Brand: Midwest when type mwf; a market set on a non-mwf client = conflict -> Webstix, no market, needs review.
  * Contacts: e-mail lower-case, one per e-mail per client (duplicates merged), one primary per client (the oldest).
  */
 /** Stable id for a row made by the import (same input, same id), so re-runs find it. */
@@ -181,7 +211,7 @@ export function buildClients(orgs, contacts, state, note, links = []) {
       continue;
     }
     const mwf = o.type === "mwf";
-    const conflict = !!o.location && !mwf; // decision Q3: WebStix, no market, needs review
+    const conflict = !!o.location && !mwf; // decision Q3: Webstix, no market, needs review
     const brand = mwf ? "midwest" : "webstix";
     const market = mwf && o.location ? (marketOf.get(o.location) ?? null) : null;
     const review = conflict || (mwf && !market);
@@ -323,7 +353,7 @@ where c.id = x.id
 `;
 }
 
-/** The one WebStix "Unassigned" client (decision Q8): holds old rows that have no client, to sort out later. */
+/** The one Webstix "Unassigned" client (decision Q8): holds old rows that have no client, to sort out later. */
 export const UNASSIGNED_SQL = `insert into public.organizations (brand_id, name, kind, needs_review)
 select 'webstix', 'Unassigned', 'direct', true
 where not exists (select 1 from public.organizations where brand_id = 'webstix' and lower(name) = 'unassigned' and deleted_at is null);`;

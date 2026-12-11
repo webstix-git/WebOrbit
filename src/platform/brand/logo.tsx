@@ -47,6 +47,13 @@ function LogoImage({ className, onDark = false }: { className?: string; onDark?:
       </span>
     );
   }
+  if (onDark && brand.markOnDark)
+    return (
+      <span className={cn("inline-flex items-center gap-3", className)}>
+        <img src={brand.markOnDark} alt="" className="h-full w-auto" />
+        <span className="font-display text-lg leading-tight font-bold tracking-tight text-white">{brand.name}</span>
+      </span>
+    );
   if (onDark === brand.logoOnDark) return <img src={brand.logo} alt={brand.name} className={cn("w-auto", className)} />;
   return (
     <span className={cn("inline-flex items-center rounded-lg p-1.5", onDark ? "bg-white" : "bg-ink-900", className)}>

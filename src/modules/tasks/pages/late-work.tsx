@@ -25,7 +25,7 @@ const overdue = (s: LateSession, now = Date.now()) =>
 /** Late-working sessions (old app's late_working_*). Emails come with P3. */
 export function LateWork({ tasks, people }: { tasks: Task[]; people: Person[] }) {
   const { me } = useAuth();
-  const q = useQuery(() => api.lateSessions(), []);
+  const q = useQuery(() => api.lateSessions(), [], { key: `tasks:late:${me!.id}` });
   const [open, setOpen] = useState<"start" | string | null>(null);
   const sessions = q.data ?? [];
   const mine = sessions.find((s) => s.profile_id === me!.id && s.status === "active");

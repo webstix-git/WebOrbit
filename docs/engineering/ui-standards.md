@@ -15,6 +15,9 @@ implements each one. Use the components; do not hand-build a table, dropdown, to
 | 7   | **Every delete asks for confirmation** (including removing a link or a child item).       | `const confirm = useConfirm(); if (await confirm({ title: "Delete X?", confirmLabel: "Delete X" }))` (`src/components/ui/confirm.tsx`).                                                                  |
 | 8   | Messages show as a **toast at the top** that **hides after 6 seconds** (hover pauses it). | `const toast = useToast(); toast.success("Saved.") / toast.error(message)` (`src/components/ui/toast.tsx`). `ErrorNote` is only for a page that cannot load.                                             |
 
+Wizards and pickers (SEO Projects estimate): `Stepper` for steps, `ChoiceCards` for big selectable cards (single or
+`multiple`), `SummaryPanel` for a sticky totals box. All three follow the brand look ([brands.md](brands.md#brand-look-theme-layer)).
+
 ## Left nav
 
 The left nav on Home lists the apps only. Opening an app switches the nav to **that app's own links** ("← All apps",
@@ -38,6 +41,28 @@ Detail /admin/<module>/:id         RecordHeader view (Back · title · badges ·
 - Filters a link can preset (e.g. `/admin/domains?client=<id>`) are just `FilterDef` keys.
 - Text: sentence case, short, no "successfully". Toasts name the thing: `Client "Acme" created.`
 
+## People
+
+Show a person with `PersonAvatar` (`src/platform/auth/avatars.tsx`): their profile picture, else initials. It needs
+only the profile id and a name, works across companies (the `avatars` RPC returns only id + picture path) and batches
+every avatar on a screen into one request. Use the plain `Avatar` only for things that are not people.
+
+## Rich text and attachments
+
+Where people write formatted text (e.g. SEO messages), use `RichTextEditor` and `FilePicker`/`FileList` from
+`src/modules/seo_projects/components/messages/` (TipTap, loaded only on those pages). Clean the HTML with
+`sanitize` (`lib/sanitize.ts`) before saving and before showing it (`ui-prose` class). Files go to a private bucket and download
+through short-lived signed links.
+
 ## Optional long text
 
 A long text field that is rarely filled (e.g. a task description) starts **collapsed**: a dashed "Add a description (optional)" button with a pencil opens the textarea. It opens by itself when it already has text.
+
+## Errors and new versions
+
+- Every module page sits inside an `ErrorBoundary` (`src/platform/layout/error-boundary.tsx`, added by the module
+  routes; one more wraps the whole app). An error while showing a page gives "Something went wrong" with Reload and
+  keeps the menu, never a blank window. Moving to another page clears it.
+- Pages are separate files that change name on every deploy. If the app was open during a deploy and asks for a file
+  that is gone, it reloads itself once to get the new version (at most once a minute); if that doesn't help it shows
+  "A new version is available" with Reload. Nothing to do in a module for this.

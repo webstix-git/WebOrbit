@@ -6,8 +6,9 @@
 //   node scripts/import-staff.mjs --source <snapshot ref>           dry run (counts only, writes nothing)
 //   node scripts/import-staff.mjs --source <snapshot ref> --apply   create the logins and profiles
 //
-// Old ids are kept (projects, comments and tasks then find their people). No passwords are set and no e-mails are
-// sent: people sign in with a reset link when the switch-over happens. Inactive and deleted people are imported
+// Old ids are kept (projects, comments and tasks then find their people). Passwords: scripts/import-passwords.mjs
+// copies the old ones afterwards, so people sign in with the password they already have. No passwords are set
+// here and no e-mails are sent. Inactive and deleted people are imported
 // deactivated and blocked from signing in. Client logins are a separate step.
 // Reads the snapshot with SELECTs only. The service-role key is fetched at run time and kept in memory only.
 // Needs SUPABASE_ACCESS_TOKEN.
@@ -70,7 +71,7 @@ async function main() {
       note("skipped: no staff role WebOrbit knows");
       continue;
     }
-    // A WebStix role wins over a Midwest one for @webstix.com people; otherwise the highest role.
+    // A Webstix role wins over a Midwest one for @webstix.com people; otherwise the highest role.
     const wsx = p.email.endsWith("@webstix.com");
     const pick = mapped.toSorted((a, b) => {
       if (wsx && a[0] !== b[0]) return a[0] === "webstix" ? -1 : 1;

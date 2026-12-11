@@ -17,7 +17,7 @@ import { TIMEZONES } from "@/lib/timezones";
 import type { BrandId } from "@/platform/types";
 import { api, type MarketRow } from "../api";
 
-const BRAND = { webstix: "WebStix", midwest: "Midwest" } as const;
+const BRAND = { webstix: "Webstix", midwest: "Midwest" } as const;
 const columns: Column<MarketRow>[] = [
   {
     key: "name",
@@ -153,7 +153,7 @@ function MarketSheet({
           onChange={(v: BrandId) => setM({ ...m, brand_id: v })}
           options={[
             { value: "midwest", label: "Midwest" },
-            { value: "webstix", label: "WebStix" },
+            { value: "webstix", label: "Webstix" },
           ]}
         />
       </FormField>

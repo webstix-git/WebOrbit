@@ -15,7 +15,7 @@ organizations (brand, market) ─────────┬── contacts ─�
         ├── domains ────────────┴── domain_contacts (role on the domain)
         │      │
         └── client_services ──── services ──── service_categories
-               (optional domain)    (WebStix catalog, any client)
+               (optional domain)    (Webstix catalog, any client)
 ```
 
 Every table below has the standard columns from [database.md](../engineering/database.md#standard-columns-and-triggers)
@@ -61,9 +61,9 @@ organization.
 Midwest portal phase; until then the old rows stay in the legacy archive. New Midwest clients are added in Clients by
 the Midwest team as they onboard.
 
-**Unassigned.** One WebStix organization named "Unassigned" holds the old domains that have no client (247), so they
+**Unassigned.** One Webstix organization named "Unassigned" holds the old domains that have no client (247), so they
 can be moved to the right client later. Likewise the 15 organizations whose old brand marks disagree are imported
-as WebStix with no market and a `needs_review` flag (a boolean column on organizations, shown as a filter in Clients)
+as Webstix with no market and a `needs_review` flag (a boolean column on organizations, shown as a filter in Clients)
 until someone assigns them.
 
 ### contacts
@@ -83,8 +83,8 @@ The same person can be a contact at several organizations (9 such emails today):
 
 | Column                                  | Type          | Notes                                                 |
 | --------------------------------------- | ------------- | ----------------------------------------------------- |
-| category: name, sort_order              |               | WebStix's catalog                                     |
-| service: category_id, name, description |               | WebStix's catalog                                     |
+| category: name, sort_order              |               | Webstix's catalog                                     |
+| service: category_id, name, description |               | Webstix's catalog                                     |
 | default_billing_cycle                   | text          | `one_time` \| `monthly` \| `annual` \| `with_hosting` |
 | default_price                           | numeric(10,2) | optional                                              |
 | is_active                               | boolean       |                                                       |
@@ -104,7 +104,7 @@ The same person can be a contact at several organizations (9 such emails today):
 | status               | text not null default `active` | `active` \| `paused` \| `cancelled`     |
 | notes                | text                           | staff only                              |
 
-The catalog belongs to WebStix, but a service can be assigned to a client of **either brand**: `client_services`
+The catalog belongs to Webstix, but a service can be assigned to a client of **either brand**: `client_services`
 takes its brand and market from the organization, so a Midwest client's services are visible to its market's staff.
 
 Kept close to what an invoice needs, so invoicing (later phase) works without changing the model.
@@ -139,7 +139,7 @@ Not in P1. When it is built: its own module `vault`, secrets encrypted with Supa
 
 | Who             | organizations, contacts, domains, client_services | services catalog                 |
 | --------------- | ------------------------------------------------- | -------------------------------- |
-| WebStix staff   | both brands, by role permission; edit catalog     | read and edit, by permission     |
+| Webstix staff   | both brands, by role permission; edit catalog     | read and edit, by permission     |
 | Midwest staff   | Midwest, their markets                            | read (to assign to their client) |
 | Midwest manager | all Midwest                                       | read                             |
 | Client          | **own organization only**; no `notes`             | only the services they have      |

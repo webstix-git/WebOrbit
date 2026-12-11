@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -17,7 +18,6 @@ import { scopeOf } from "@/platform/permissions/can";
 import { usePermission } from "@/platform/permissions/use-permission";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -260,6 +260,7 @@ function ProjectRecord({ data, reload }: { data: Data; reload: () => Promise<voi
                           logged={loggedOf(d.id)}
                           taskCount={tasksOf(d.id).length}
                           assignee={personName(lookups.people, d.assignee_id)}
+                          assigneeId={d.assignee_id}
                           clientView={clientView}
                           onOpen={() => setOpen(d.id)}
                         />
@@ -425,6 +426,7 @@ function DeliverableRow({
   logged,
   taskCount,
   assignee,
+  assigneeId,
   clientView,
   onOpen,
 }: {
@@ -432,6 +434,7 @@ function DeliverableRow({
   logged: number;
   taskCount: number;
   assignee: string;
+  assigneeId?: string | null;
   clientView: boolean;
   onOpen: () => void;
 }) {
@@ -462,7 +465,7 @@ function DeliverableRow({
           <Badge tone={DELIVERABLE_STATUS[d.status].tone}>{DELIVERABLE_STATUS[d.status].label}</Badge>
         </span>
         <span className="hidden items-center gap-1.5 truncate text-xs text-ink-600 sm:flex">
-          {assignee && <Avatar name={assignee} size="sm" />}
+          {assignee && <PersonAvatar id={assigneeId} name={assignee} size="sm" />}
           {assignee || "—"}
         </span>
         <span className={cn("hidden text-xs text-ink-600 sm:block", late && "font-medium text-red-600")}>
@@ -523,7 +526,7 @@ function MembersCard({
             const name = personName(lookups.people, m.profile_id);
             return (
               <li key={m.id} className="flex items-center gap-3 px-5 py-2.5">
-                <Avatar name={name} size="sm" />
+                <PersonAvatar id={m.profile_id} name={name} size="sm" />
                 <span className="flex-1 text-sm text-ink-900">{name}</span>
                 {m.is_owner && <Badge tone="brand">Owner</Badge>}
               </li>

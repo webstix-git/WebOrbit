@@ -21,3 +21,20 @@ export function applyBrand(b: BrandConfig = brand) {
     icon.type = favicon.endsWith(".svg") ? "image/svg+xml" : "image/png";
   }
 }
+
+/**
+ * Address of a brand's site in this environment (no trailing slash), from VITE_SITE_URL_WEBSTIX /
+ * VITE_SITE_URL_MIDWEST. Null when not set: there is no default, so a dev build never sends anyone to a live site.
+ */
+export function siteUrlFor(id: BrandConfig["id"]): string | null {
+  const url = id === "webstix" ? import.meta.env.VITE_SITE_URL_WEBSTIX : import.meta.env.VITE_SITE_URL_MIDWEST;
+  return url ? url.replace(/\/+$/, "") : null;
+}
+
+/** Any brand's config (e.g. to name or colour a row of the other brand). Falls back to this site's brand. */
+export function brandConfig(id: string | null | undefined): BrandConfig {
+  return brands[id as keyof typeof brands] ?? brand;
+}
+
+/** Every brand, for pickers shown to people who work across both (Webstix staff, Super Admin). */
+export const allBrands: readonly BrandConfig[] = Object.values(brands);

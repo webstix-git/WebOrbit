@@ -19,7 +19,7 @@ export function PortalShell() {
   const me = useMe();
   const tiles = launcherTiles(modules, me, "portal");
   return (
-    <div className="min-h-screen bg-ink-50">
+    <div className="ui-canvas min-h-screen">
       <ViewAsBanner />
       {me.kind === "staff" && (
         <div className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-1.5 text-xs font-medium text-amber-900">

@@ -11,7 +11,7 @@ export function FormField({
 }: {
   label: string;
   htmlFor?: string;
-  hint?: string;
+  hint?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -23,7 +23,7 @@ export function FormField({
         <p className="mb-1.5 text-xs font-medium text-ink-700">{label}</p>
       )}
       {children}
-      {hint && <p className="text-xs text-ink-500">{hint}</p>}
+      {hint && <div className="text-xs text-ink-500">{hint}</div>}
     </div>
   );
 }

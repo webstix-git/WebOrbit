@@ -8,7 +8,7 @@ Every feature is a module folder with a manifest, registered in code, switched o
 
 ## Why
 
-Only the WebStix team writes modules; runtime plugins would add risk without flexibility.
+Only the Webstix team writes modules; runtime plugins would add risk without flexibility.
 
 ## Consequences
 

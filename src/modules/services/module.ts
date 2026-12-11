@@ -7,7 +7,7 @@ const CatalogPage = lazy(() => import("./pages/catalog"));
 const NewClientService = lazy(() => import("./pages/new"));
 const ClientServiceDetail = lazy(() => import("./pages/detail"));
 
-/** WebStix's service catalog and the services each client has (P1, docs/migration/p1-data-model.md). */
+/** Webstix's service catalog and the services each client has (P1, docs/migration/p1-data-model.md). */
 export default defineModule({
   id: "services",
   name: "Services",

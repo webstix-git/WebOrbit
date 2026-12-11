@@ -35,7 +35,7 @@ Every table in `public` has RLS enabled and policies for each operation. Policie
 | `app.has_perm(module, action, brand?, market?)`                        | The core check: active user, MFA ok, can see the brand, module on for their site, holds the permission (market scope limited to their markets). Super Admin passes. |
 | `app.perm_scope(module, action)`                                       | Widest scope held: `all` › `market` › `team` › `own`                                                                                                                |
 | `app.is_my_team(profile_id)`                                           | The profile is the user or in an active team they lead (Admin → Teams)                                                                                              |
-| `app.can_see_brand(brand)`                                             | WebStix staff: both; Midwest staff: midwest; clients: their own                                                                                                     |
+| `app.can_see_brand(brand)`                                             | Webstix staff: both; Midwest staff: midwest; clients: their own                                                                                                     |
 | `app.my_markets()`, `app.my_role_ids()`                                | Sets for `in (...)` checks                                                                                                                                          |
 | `app.is_staff()`, `app.is_super_admin()`, `app.my_brand()`, `app.me()` | About the signed-in user                                                                                                                                            |
 | `app.setting(module, key, brand?, market?)`                            | Setting lookup market → brand → default                                                                                                                             |
@@ -76,6 +76,26 @@ market_id` trigger calls `app.inherit_org_tags()`; each module adds its own `aft
 - **Pickers across modules** read a `security_invoker` view owned by the other module (`organization_options`,
   `contact_options`, `domain_options`), never its table, so RLS still applies and the module keeps its columns
   private.
+
+### Keeping read policies fast
+
+Staff are mostly in India and the database is in us-east-2, so every request costs about 250–300 ms before any work.
+A slow policy multiplies on top of that. Rules (see `202612070013` and `202612070015`):
+
+- **Never call a per-row function in a `select` policy on a big table.** `app.has_perm(...)` or `task_row_visible(id)`
+  per row cost 0.2–2 s per query. Work out the user's part once with a scalar subquery cast to an array:
+  `brand_id = any ((select app.perm_brands('tasks','read'))::text[])`. Without the cast Postgres reads it as the
+  subquery form and runs it per row again.
+- **Child tables** check the parent with `parent_id in (select id from public.parent)`; the parent's own policy
+  applies inside, once.
+- Helpers that read other RLS tables are `security definer` in `app` (no recursion). Keep the old per-row functions
+  for writes and RPCs.
+- Every rewrite gets an equivalence test that compares the rows each fixture user sees under the new and old rules
+  (`008`, `010`).
+- **Screens that need many lists get one RPC** returning `json` (`tasks_overview`, `tasks_lookups`), `security
+invoker` so RLS still applies. One request instead of ten, and no 1,000-row `max_rows` cap.
+
+Check a policy with `explain analyze` while acting as a real user (`set local role authenticated` + claims).
 
 Advisors: `curl https://api.supabase.com/v1/projects/<ref>/advisors/security` (and `/performance`) with the access
 token. Security must be empty; performance may only show INFO items.

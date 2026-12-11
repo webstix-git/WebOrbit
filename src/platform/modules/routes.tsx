@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import { ErrorBoundary } from "@/platform/layout/error-boundary";
 import { Navigate, Outlet, Route } from "react-router-dom";
 import { useAuth } from "@/platform/auth/session";
 import { canEnterArea, resolveLanding } from "@/platform/auth/landing";
 import { brand } from "@/platform/brand/brand";
+import { viewingAs } from "@/platform/auth/view-as";
 import { can, type PermissionKey } from "@/platform/permissions/can";
 import { FullPageSpinner } from "@/platform/auth/pages";
 import { NoAccess, PageSpinner } from "@/platform/layout/states";
@@ -15,7 +17,7 @@ import { modules } from "./registry";
 export function AreaGate({ area, children }: { area: Area; children: React.ReactNode }) {
   const { loading, session, me } = useAuth();
   if (loading) return <FullPageSpinner />;
-  const landing = resolveLanding(me, brand.id, Boolean(session));
+  const landing = resolveLanding(me, brand.id, Boolean(session), Boolean(viewingAs()));
   if (landing.kind !== "go" || !me) return <Navigate to="/" replace />;
   if (!canEnterArea(me, area)) return <Navigate to="/portal" replace />;
   return <>{children}</>;
@@ -25,9 +27,11 @@ function ModuleGate({ module, area }: { module: ModuleManifest; area: Area }) {
   const { me } = useAuth();
   if (!can(me, module.areas[area]!.permission)) return <NoAccess />;
   return (
-    <Suspense fallback={<PageSpinner />}>
-      <Outlet />
-    </Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={<PageSpinner />}>
+        <Outlet />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

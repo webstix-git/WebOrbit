@@ -60,8 +60,8 @@ statuses). Scope follows the platform: own / team / market / all (`app.perm_scop
 
 | Role                       | sees                                                                                                    | create / edit                                    | delete | settings |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------ | -------- |
-| WebStix employee           | projects they own, are a member of, or have a task on                                                   | create; edit the ones they own or are members of | –      | –        |
-| WebStix manager            | the same, plus their team's projects                                                                    | yes                                              | team   | –        |
+| Webstix employee           | projects they own, are a member of, or have a task on                                                   | create; edit the ones they own or are members of | –      | –        |
+| Webstix manager            | the same, plus their team's projects                                                                    | yes                                              | team   | –        |
 | Super Admin                | everything, internal projects included                                                                  | yes                                              | all    | yes      |
 | Midwest staff              | projects of organizations in their markets (not internal ones)                                          | view only                                        | –      | –        |
 | Client (portal, P5 logins) | their organization's projects: status, stage timeline, client-visible deliverables, comments, approvals | comment, approve / ask for changes               | –      | –        |
@@ -149,6 +149,8 @@ Functions: `projects_create_from_template(...)` (project, members, deliverables 
 2. **Classic stage view first.** The data confirms it (88 of 90 projects); Sheet and Threads are not carried over.
 
 3. **Types (2026-12-07):** Next.js (`website_quick`), Regular (`website_regular`), SEO (`seo`), Internal (`internal`).
+   **2026-12-10:** "SEO" is retired for new projects: an approved order in SEO Projects is the SEO project. Existing SEO
+   projects keep their type.
 4. **Deliverable statuses:** the old four: Yet to start, In progress, Waiting, Completed.
 5. **Approvals:** only on deliverables marked **needs approval** (in the templates: First draft, Final revision,
    Launch). Approving completes the deliverable; asking for changes (with a note) puts it back to In progress.

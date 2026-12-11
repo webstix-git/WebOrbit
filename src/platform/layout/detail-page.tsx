@@ -52,7 +52,7 @@ export function RecordHeader({
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-ink-900">
+          <h1 className="ui-h1 flex flex-wrap items-center gap-2">
             {title}
             {badges}
           </h1>

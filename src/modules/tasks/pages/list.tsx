@@ -18,6 +18,7 @@ import { api, RECENT_DAYS, type DayLog, type Task, type TimeEntry, type TimeSumm
 import { addDays, elapsedMinutes, searchTerm, STATUS, todayIn, weekStart } from "../lib";
 import { loadLookups, nameMaps } from "./task-form";
 import { LateWork } from "./late-work";
+import { prefetchTask } from "./task-page-data";
 
 const name = (m: Map<string, string> | undefined, id: string | null) => (id && m?.get(id)) || "";
 
@@ -48,6 +49,7 @@ export default function TasksPage() {
         api.settings(),
       ]),
     [today],
+    { key: `tasks:list:${me!.id}:${today}` },
   );
   const [[recent, recentSums], lookups, myLogs, timer, settings] = q.data ?? [
     [[] as Task[], [] as TimeSummary[]] as const,
@@ -386,6 +388,7 @@ export default function TasksPage() {
             filters={filters}
             rowKey={(t) => t.id}
             rowHref={(t) => t.id}
+            onRowHover={(t) => prefetchTask(me!.id, t.id)}
             searchText={(t) =>
               `${t.code} ${t.legacy_code ?? ""} ${t.name} ${linkName(t)} ${name(n?.person, t.owner_id)} ${(t.tags ?? []).join(" ")}`
             }

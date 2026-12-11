@@ -28,7 +28,7 @@ password changes, function and storage audit). Steps 1-2 are tested.
 |                           | Old app                                                                                   | Architecture assumed        |
 | ------------------------- | ----------------------------------------------------------------------------------------- | --------------------------- |
 | Tables (public schema)    | **156** (56,426 rows), 391 policies, 127 functions, 83 triggers, 246 foreign keys         | "unplanned", a few dozen    |
-| Clients (`organizations`) | 275 (WebStix 247 + 2 partners, Midwest 26 by `type`)                                      | ~300 WebStix + ~800 Midwest |
+| Clients (`organizations`) | 275 (Webstix 247 + 2 partners, Midwest 26 by `type`)                                      | ~300 Webstix + ~800 Midwest |
 | Auth users                | 125 (97 staff roles, 28 client roles), all email + password                               | ~800 logins                 |
 | Storage                   | 11 buckets, ~1,800 files, ~350 MB (most in `questionnaire-uploads`, `seo-report-uploads`) | "very few files"            |
 | Edge Functions            | none visible on this project                                                              |                             |
@@ -130,19 +130,19 @@ list with the phase each area maps to is in the [appendix](#appendix-every-table
   | Old role                       | Users | Flags        | Proposed WebOrbit role                         |
   | ------------------------------ | ----: | ------------ | ---------------------------------------------- |
   | `sales_rep`                    |    48 | needs market | `midwest_staff` (Midwest, by market)           |
-  | `user` "Employee"              |    17 | WebStix only | `employee`                                     |
+  | `user` "Employee"              |    17 | Webstix only | `employee`                                     |
   | `client` "Customer"            |    17 | customer     | `client_user` (brand from their organization)  |
   | `digital_team`                 |    14 | needs market | `midwest_staff` (decided)                      |
   | `customer` "Customer (Legacy)" |    11 | customer     | `client_user`                                  |
-  | `admin`                        |    10 | WebStix only | 1 named person → `super_admin`; 9 → `employee` |
+  | `admin`                        |    10 | Webstix only | 1 named person → `super_admin`; 9 → `employee` |
   | `management`                   |     5 | needs market | `midwest_manager`                              |
-  | `manager` "WSX Manager"        |     4 | WebStix only | `manager`                                      |
+  | `manager` "WSX Manager"        |     4 | Webstix only | `manager`                                      |
 
 - `user_markets` 89 rows over 7 market values. `role_permissions` 702 rows (role × module × action): **kept in the archive only**;
   WebOrbit's permissions are set per module in Admin.
 - Auth: 125 users with password hashes, so passwords **can** be carried over (decision 13).
 
-## 4. How WebStix vs Midwest and markets are recorded
+## 4. How Webstix vs Midwest and markets are recorded
 
 There is no brand column anywhere. The signals are:
 
@@ -151,7 +151,7 @@ There is no brand column anywhere. The signals are:
 | `organizations.type = 'mwf'`              | 26 orgs                                          | Midwest                                            |
 | `organizations.location` = a market value | 41 orgs (26 Midwest + **14 direct** + 1 partner) | Midwest market; brand unclear for the 15 non-`mwf` |
 | `user_markets.market_value`               | 89 rows                                          | staff markets                                      |
-| `roles.is_wsx_only` / `requires_market`   | roles                                            | WebStix staff vs Midwest staff                     |
+| `roles.is_wsx_only` / `requires_market`   | roles                                            | Webstix staff vs Midwest staff                     |
 | `profiles.company`                        | 37 of 125                                        | not reliable                                       |
 
 Markets (8): Eau Claire, La Crosse, Madison, Rockford, Springfield (MO), South Bend, SW MI, Springfield IL. Org use:
@@ -160,7 +160,7 @@ prefix and has users but no clients.
 
 **Proposed rule:** brand = `midwest` when `type = 'mwf'` **or** `location` is set, else `webstix`. Market = `location`.
 Domains, contacts and services take brand and market from their organization. The 15 conflicting rows go in the
-import's exception report. _Decided (Q3):_ they stay **unassigned for now**: WebStix, no market, flagged for review.
+import's exception report. _Decided (Q3):_ they stay **unassigned for now**: Webstix, no market, flagged for review.
 
 ## 5. Draft mapping (P1 only)
 
@@ -176,7 +176,7 @@ mapping table.
 | `contacts`                                                                     | `contacts`                                                        | brand/market from org; lower-case email; keep one primary per org (oldest); `portal_user_id` → `profile_id`                                            |
 | `domains`                                                                      | `domains`                                                         | org = own `organization_id`, else via `domain_contacts` (one org only), else the **Unassigned** organization (decided); token kept in the archive only |
 | `domain_contacts`                                                              | `domain_contacts`                                                 | as is                                                                                                                                                  |
-| `service_categories`, `services`                                               | `service_categories`, `services`                                  | merge the two Wordfence rows into one service; catalog is WebStix's, **assignable to clients of both brands** (decided)                                |
+| `service_categories`, `services`                                               | `service_categories`, `services`                                  | merge the two Wordfence rows into one service; catalog is Webstix's, **assignable to clients of both brands** (decided)                                |
 | `domain_services`                                                              | `client_services`                                                 | org from the domain; keep `domain_id`; `one_time`/`monthly`/`annually`/`along_with_hosting` → billing cycle                                            |
 | `logins`, `login_types`, `login_domains`, `vendor_logins`                      | legacy archive now; `vault` app later                             | separate app (decided); plain text never reaches WebOrbit tables                                                                                       |
 | `profiles`, `user_roles`, `user_markets`, auth users                           | `profiles`, `user_roles`, `profile_markets`, auth users           | role table in §3; password hashes copied; `deleted` users kept as deactivated                                                                          |
@@ -191,13 +191,13 @@ Everything outside P1 is mapped when its phase starts (appendix).
 | --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 1   | Where are the other Midwest clients?      | Not imported. The Midwest team adds them in WebOrbit as they onboard; today's Midwest leads are prospects. |
 | 2   | Is this a copy? Can we read the live app? | A snapshot about a month old. The live app cannot be read; the import runs on a fresh snapshot.            |
-| 3   | 15 clients with conflicting Midwest marks | **Unassigned for now**: WebStix, no market, flagged `needs_review`; old values kept in the archive.        |
+| 3   | 15 clients with conflicting Midwest marks | **Unassigned for now**: Webstix, no market, flagged `needs_review`; old values kept in the archive.        |
 | 4   | `digital_team`                            | Midwest staff → `midwest_staff`.                                                                           |
 | 5   | Old `admin` users                         | One named person becomes Super Admin; the other admins do not (mapped to `employee`).                      |
 | 6   | Drop unused tables (`customers` etc.)?    | **No. Nothing is dropped**: everything goes into the legacy archive.                                       |
 | 7   | Market time zones                         | All markets on Central time (America/Chicago) for now.                                                     |
-| 8   | 247 domains without a client              | Import under one **Unassigned** organization (WebStix) to sort out later.                                  |
-| 9   | Services catalog                          | WebStix only, but services can be assigned to Midwest clients too. Price list: still to come.              |
+| 8   | 247 domains without a client              | Import under one **Unassigned** organization (Webstix) to sort out later.                                  |
+| 9   | Services catalog                          | Webstix only, but services can be assigned to Midwest clients too. Price list: still to come.              |
 | 10  | Credentials vault in P1?                  | No. A separate app (`vault`) to be developed later.                                                        |
 
 The Super Admin's email is not written in the repo (emails stay out of git); the import takes it as a parameter.
@@ -213,7 +213,7 @@ where location is not null and type <> 'mwf'
 order by location, name;
 ```
 
-For each row, say WebStix or Midwest. Rows left undecided stay in the import's exception report.
+For each row, say Webstix or Midwest. Rows left undecided stay in the import's exception report.
 
 ## Appendix: every table
 
