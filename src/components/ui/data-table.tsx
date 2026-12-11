@@ -100,6 +100,7 @@ export function DataTable<T>({
   error,
   emptyText = "Nothing here yet.",
   toolbar,
+  stackOnPhone,
   footer,
 }: {
   rows: readonly T[];
@@ -121,6 +122,8 @@ export function DataTable<T>({
   emptyText?: string;
   /** Extra controls at the right of the filter bar. */
   toolbar?: React.ReactNode;
+  /** Below 640px each row becomes a small card (cells stacked) instead of a table that scrolls sideways. */
+  stackOnPhone?: boolean;
   /** Shown under the table, e.g. totals. Receives the filtered rows. */
   footer?: (filtered: T[]) => React.ReactNode;
 }) {
@@ -159,7 +162,7 @@ export function DataTable<T>({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="ui-table-tools mb-4 flex flex-wrap items-center gap-2">
         {searchText && (
           <div className="relative min-w-60 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
@@ -222,8 +225,8 @@ export function DataTable<T>({
         </p>
       )}
       <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-ink-50 text-left text-xs text-ink-500">
+        <table className={cn("w-full text-sm", stackOnPhone && "ui-table-stack")}>
+          <thead className="ui-thead bg-ink-50 text-left text-xs text-ink-500">
             <tr>
               {visibleColumns.map((c) => {
                 const sorted = sort?.key === c.key ? sort.dir : null;

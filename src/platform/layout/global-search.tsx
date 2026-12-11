@@ -8,11 +8,14 @@ import { cn } from "@/lib/utils";
  * Top-bar search for the open app (its manifest's `search`). Type 2+ letters; arrows and Enter pick a result,
  * Esc closes. One search box per screen: app lists do not add their own.
  */
+const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
 export function GlobalSearch({ app }: { app: ModuleManifest }) {
   const search = app.search!;
   const navigate = useNavigate();
   const listId = useId();
   const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ term: string; hits: SearchResult[]; error: boolean } | null>(null);
@@ -44,6 +47,19 @@ export function GlobalSearch({ app }: { app: ModuleManifest }) {
     };
   }, [term, search]);
 
+  // Ctrl+K / Cmd+K jumps to the search from anywhere in the app.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        input.current?.focus();
+        input.current?.select();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   useEffect(() => {
     const close = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener("pointerdown", close);
@@ -61,6 +77,7 @@ export function GlobalSearch({ app }: { app: ModuleManifest }) {
     <div ref={box} className="relative w-full max-w-md">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
       <input
+        ref={input}
         type="search"
         role="combobox"
         aria-expanded={show}
@@ -85,8 +102,13 @@ export function GlobalSearch({ app }: { app: ModuleManifest }) {
           }
           if (e.key === "Enter" && hits[at]) go(hits[at]);
         }}
-        className="h-9 w-full rounded-full border border-ink-200 bg-white/80 pr-3 pl-9 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-500/20 focus:outline-none"
+        className="ui-search h-9 w-full rounded-full border border-ink-200 bg-white/80 pr-3 pl-9 lg:pr-14 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-400 focus:ring-2 focus:ring-brand-500/20 focus:outline-none"
       />
+      {!q && (
+        <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-ink-200 bg-white px-1.5 py-0.5 font-sans text-[11px] text-ink-500 lg:block">
+          {shortcut}
+        </kbd>
+      )}
       {show && (
         <div
           id={listId}

@@ -122,6 +122,43 @@
   [data-pill] .ui-nav-link[aria-current="page"] {
     background: transparent;
   }
+  /* DataTable stackOnPhone: rows become cards on small screens. */
+  @media (max-width: 639px) {
+    .ui-table-stack thead {
+      display: none;
+    }
+    .ui-table-stack tr {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem 0.75rem;
+      padding: 0.875rem 1rem;
+    }
+    .ui-table-stack td {
+      grid-column: 1;
+      padding: 0 !important;
+      text-align: left !important;
+    }
+    .ui-table-stack td:first-child {
+      grid-column: 1 / -1;
+    }
+    .ui-table-stack td:last-child {
+      grid-column: 2;
+      grid-row: 2 / span 3;
+      align-self: start;
+    }
+  }
+  .ui-nav-count {
+    margin-left: auto;
+    min-width: 1.375rem;
+    border-radius: 999px;
+    background: var(--color-brand-600);
+    padding: 0 0.4rem;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.375rem;
+    color: #fff;
+  }
   @media (prefers-reduced-motion: reduce) {
     .ui-nav-pill {
       transition: none;
@@ -234,4 +271,13 @@
   ::selection {
     @apply bg-brand-100 text-brand-900;
   }
+}
+
+/* Warm call to action (a follow-up that is due). Unlayered so it replaces a button variant's colours. */
+.ui-gold {
+  background: var(--color-amber-400);
+  color: var(--color-ink-900);
+}
+.ui-gold:hover {
+  background: var(--color-amber-300);
 }

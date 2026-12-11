@@ -116,11 +116,129 @@ html[data-brand="midwest"] {
     background: transparent;
     box-shadow: none;
   }
+  /* Top bar: a floating glass card beside the sidebar (kit AppShell). */
   [data-brand="midwest"] .ui-topbar {
-    border-bottom-color: transparent;
-    background: rgba(255, 255, 255, 0.55);
+    top: 18px;
+    margin: 18px 18px 0;
+    height: 68px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.62);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 12px 32px -18px rgba(21, 42, 67, 0.35);
+  }
+  @media (max-width: 1023px) {
+    [data-brand="midwest"] .ui-topbar {
+      top: 10px;
+      margin: 10px 10px 0;
+      height: 60px;
+      border-radius: 18px;
+    }
+  }
+  [data-brand="midwest"] .ui-search {
+    height: 2.75rem;
+    border-color: rgba(21, 42, 67, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.85);
+  }
+  [data-brand="midwest"] .ui-user-chip {
+    border: 1px solid rgba(21, 42, 67, 0.06);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  }
+  /* List filters sit on one glass bar (kit "filter bar"). */
+  [data-brand="midwest"] .ui-table-tools {
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    padding: 0.625rem 0.75rem;
+    box-shadow: 0 10px 30px -22px rgba(21, 42, 67, 0.45);
+  }
+  /* Needs your attention: warm gold wash, gold icon chip. */
+  [data-brand="midwest"] .ui-attention {
+    border-color: rgba(219, 178, 97, 0.45);
+    border-radius: 22px;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0.85), rgba(248, 237, 216, 0.85));
+    box-shadow: 0 14px 34px -24px rgba(21, 42, 67, 0.45);
+  }
+  [data-brand="midwest"] .ui-attention-icon {
+    background: #dbb261;
+    color: #152942;
+    box-shadow: 0 6px 14px -6px rgba(219, 178, 97, 0.8);
+  }
+  [data-brand="midwest"] .ui-due {
+    color: #8a6420;
+  }
+  [data-brand="midwest"] .ui-status.bg-amber-50 {
+    background: #f8edd8;
+    color: #8a6420;
+  }
+  [data-brand="midwest"] .ui-strip-due {
+    border-color: rgba(219, 178, 97, 0.55);
+    background: #f8edd8;
+  }
+  [data-brand="midwest"] .ui-strip-due strong {
+    color: #6d4f16;
+  }
+  [data-brand="midwest"] .ui-section-icon {
+    border-color: rgba(21, 42, 67, 0.08);
+    color: #2a4d74;
+  }
+  [data-brand="midwest"] .ui-summary-icon {
+    background: linear-gradient(145deg, #4a77a8, #2a4d74);
+    box-shadow: 0 10px 20px -10px rgba(42, 77, 116, 0.8);
+  }
+  [data-brand="midwest"] .ui-slide-cover {
+    background: linear-gradient(145deg, #152942, #2a4d74);
+  }
+  [data-brand="midwest"] .ui-slide-cover > span:first-child {
+    color: #dbb261;
+  }
+  [data-brand="midwest"] .ui-bar {
+    background: #376090;
+  }
+  [data-brand="midwest"] .ui-line,
+  [data-brand="midwest"] .ui-month-total {
+    border-color: rgba(21, 42, 67, 0.06);
+    background: rgba(255, 255, 255, 0.85);
+  }
+  /* Count on a menu link: gold = needs you; neutral on the current (white) link. */
+  [data-brand="midwest"] .ui-nav-count {
+    background: #dbb261;
+    color: #152942;
+  }
+  [data-brand="midwest"] .ui-nav-link[aria-current="page"] .ui-nav-count {
+    background: #ecf2f8;
+    color: #376090;
+  }
+  /* Back to the parent page: a small glass pill. */
+  [data-brand="midwest"] .ui-back {
+    margin-bottom: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #2a4d74;
+    box-shadow: 0 4px 14px -10px rgba(21, 42, 67, 0.4);
+  }
+  [data-brand="midwest"] .ui-back:hover {
+    background: #fff;
+    color: #152942;
+  }
+  /* Table headings: small capitals (kit DataTable). */
+  [data-brand="midwest"] .ui-thead {
+    background: transparent;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #4f5a69;
   }
   [data-brand="midwest"] .ui-total {
     background: #152942;
@@ -139,5 +257,59 @@ html[data-brand="midwest"] {
   html[data-brand="midwest"] {
     --ui-card-bg: #fff;
     --ui-card-blur: none;
+  }
+}
+
+/* Outside the layer on purpose: these replace the shell's utility classes (text size, colour, icon tile). */
+[data-brand="midwest"] [data-app-title] {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.65);
+}
+[data-brand="midwest"] [data-app-title] > span:first-child {
+  display: none;
+}
+[data-brand="midwest"] .ui-thead button {
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+[data-brand="midwest"] .ui-fact-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4f5a69;
+}
+[data-brand="midwest"] .ui-gold {
+  background: #dbb261;
+  color: #152942;
+  box-shadow: 0 8px 18px -10px rgba(219, 178, 97, 0.9);
+}
+[data-brand="midwest"] .ui-gold:hover {
+  background: #e4c27f;
+}
+[data-brand="midwest"] .ui-mode {
+  border-color: rgba(21, 42, 67, 0.06);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 4px;
+}
+[data-brand="midwest"] .ui-mode > button {
+  border-radius: 9px;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #2a4d74;
+}
+[data-brand="midwest"] .ui-mode > button[aria-checked="true"] {
+  background: #376090;
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgba(42, 77, 116, 0.9);
+}
+@media (min-width: 640px) {
+  [data-brand="midwest"] .ui-mode > button {
+    white-space: nowrap;
   }
 }

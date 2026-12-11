@@ -36,6 +36,7 @@ export default defineModule({
     placeholder: "Find a client or estimate",
     run: async (q: string) => (await import("./search")).searchSeo(q),
   },
+  navCounts: async () => (await import("./search")).seoNavCounts(),
   areas: {
     admin: {
       permission: "seo_projects.view",

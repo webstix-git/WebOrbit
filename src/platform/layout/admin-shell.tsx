@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ArrowLeft, Home, Menu, X } from "lucide-react";
 import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
+import { useQuery } from "@/platform/data/use-query";
 import { modules, getModule } from "@/platform/modules/registry";
 import { activeNavPath, appNav, launcherTiles } from "@/platform/modules/visible";
 import { GlobalSearch } from "./global-search";
@@ -23,6 +24,15 @@ export function AdminShell() {
 
   const items = current && current.id !== "home" && tiles.some((t) => t.id === current.id) ? appNav(current, me) : null;
   const active = items ? activeNavPath(items, pathname.split("/").slice(3).join("/")) : null;
+  // Menu counts refresh on each page change (cached, so the menu never waits for them).
+  const countsFor = items ? current?.navCounts : undefined;
+  const counts = useQuery(
+    async (): Promise<Record<string, number>> => (countsFor ? countsFor() : {}),
+    [countsFor, pathname],
+    {
+      key: countsFor ? `navcounts:${me.id}:${current?.id}` : undefined,
+    },
+  ).data;
 
   // Home: one link per app. Inside an app: that app's own links (the nav changes with the app).
   const nav = (
@@ -52,6 +62,11 @@ export function AdminShell() {
               >
                 <i.icon />
                 {i.label}
+                {!!counts?.[i.path] && (
+                  <span className="ui-nav-count" aria-label={`${counts[i.path]} need you`}>
+                    {counts[i.path]}
+                  </span>
+                )}
               </Link>
             ))}
           </NavPill>

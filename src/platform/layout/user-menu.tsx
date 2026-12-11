@@ -9,6 +9,7 @@ export function UserMenu({ area }: { area: Area }) {
   const me = useMe();
   const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const role = me.roles.find((r) => r.area === area)?.name;
   const item =
     "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-ink-50 [&_svg]:size-4 [&_svg]:text-ink-400";
   return (
@@ -16,11 +17,14 @@ export function UserMenu({ area }: { area: Area }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100"
+        className="ui-user-chip flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100"
         aria-expanded={open}
       >
         <PersonAvatar id={me.id} name={me.display_name} size="sm" />
-        <span className="hidden text-sm font-medium text-ink-800 sm:block">{me.display_name}</span>
+        <span className="hidden text-left leading-tight sm:block">
+          <span className="block text-sm font-medium text-ink-800">{me.display_name}</span>
+          {role && <span className="block text-xs text-ink-500">{role}</span>}
+        </span>
       </button>
       {open && (
         <>

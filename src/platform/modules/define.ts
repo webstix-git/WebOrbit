@@ -68,6 +68,11 @@ export interface ModuleManifest {
    * the search costs nothing until someone types. Results respect RLS like any other read.
    */
   search?: { placeholder: string; run: (query: string) => Promise<SearchResult[]> };
+  /**
+   * Small counts shown on this app's menu links (admin area), keyed by page path ("" = the index page), e.g.
+   * estimates waiting for a follow-up. Load code with a dynamic import; return 0 or leave a key out to hide it.
+   */
+  navCounts?: () => Promise<Record<string, number>>;
 }
 
 /** One top-bar search hit: a link inside the app. */

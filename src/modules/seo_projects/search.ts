@@ -2,6 +2,7 @@ import { supabase } from "@/platform/supabase";
 import { unwrap } from "@/platform/data/use-query";
 import type { SearchResult } from "@/platform/modules/define";
 import { STATUS_LABEL, type EstimateStatus } from "./api";
+import { FOLLOW_UP_DAYS } from "./lib/flow";
 
 /**
  * Top-bar search in SEO Projects: estimates by number or name, and clients by name (RLS limits both to what the
@@ -45,4 +46,16 @@ export async function searchSeo(query: string): Promise<SearchResult[]> {
       to: `/admin/seo_projects/${e.id}`,
     })),
   ];
+}
+
+/** Menu counts: sent estimates with no answer for FOLLOW_UP_DAYS or more (RLS limits them to what the person sees). */
+export async function seoNavCounts(): Promise<Record<string, number>> {
+  const cutoff = new Date(Date.now() - FOLLOW_UP_DAYS * 86_400_000).toISOString();
+  const { count, error } = await supabase
+    .from("seo_estimates")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "sent")
+    .lte("updated_at", cutoff);
+  if (error) return {};
+  return { "": count ?? 0 };
 }

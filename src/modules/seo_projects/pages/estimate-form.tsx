@@ -12,9 +12,8 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Combobox } from "@/components/ui/combobox";
 import { Input, Segmented, Textarea } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
-import { RadioGroup } from "@/components/ui/radio-group";
+import { Avatar } from "@/components/ui/avatar";
 import { Stepper } from "@/components/ui/stepper";
-import { SummaryPanel } from "@/components/ui/summary-panel";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api, type Estimate, type Org, type Product } from "../api";
@@ -24,12 +23,13 @@ import {
   estimateTotals,
   firstOfMonth,
   lineTotal,
-  money,
   monthLabel,
   monthlyBreakdown,
+  price as amount,
   type PricedItem,
 } from "../lib/pricing";
 import { bareDomain, clientDomain } from "../lib/domain";
+import { EstimateSummary } from "../components/estimate-summary";
 import { findDuplicates, nameTokens, splitFeatures } from "../lib/flow";
 import { groupProducts, togglePick, type PickedItem } from "../lib/products";
 import {
@@ -333,18 +333,24 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const isPicked = (productId: string) => draft.picked.some((p) => p.product_id === productId);
   const rate = (p: Product) => {
     const price = priceOf(p);
-    return price ? `${money(price.retail)}${p.billing_type === "monthly" ? "/mo" : " one-time"}` : "";
+    return price ? `${amount(price.retail)}${p.billing_type === "monthly" ? "/mo" : " one-time"}` : "";
   };
   const isLast = stepIndex === STEPS.length - 1;
   const leaveTo = id ? `/admin/seo_projects/${id}` : "/admin/seo_projects";
   const groups = groupProducts(offered);
   const stepNav = (
     <>
-      <Button variant="outline" disabled={stepIndex === 0 || busy} onClick={() => goStep(stepIndex - 1)}>
-        <ChevronLeft />
-        Back
-      </Button>
-      <span className="text-sm tabular-nums text-ink-600 xl:hidden">{money(totals.monthly)}/mo</span>
+      {stepIndex === 0 ? (
+        <Button variant="ghost" disabled={busy} onClick={() => navigate(leaveTo)}>
+          Cancel
+        </Button>
+      ) : (
+        <Button variant="outline" disabled={busy} onClick={() => goStep(stepIndex - 1)}>
+          <ChevronLeft />
+          Back
+        </Button>
+      )}
+      <span className="text-sm tabular-nums text-ink-600 xl:hidden">{amount(totals.monthly)}/mo</span>
       {isLast ? (
         <Button disabled={busy} onClick={() => void finish()}>
           {id ? "Save estimate" : "Create estimate"}
@@ -364,7 +370,11 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         backTo={leaveTo}
         backLabel={id ? "Estimate" : "Estimates"}
         title={id ? `Edit ${existing?.code ?? "estimate"}` : "New estimate"}
-        subtitle={id ? "Saving rebuilds the proposal slides from the templates." : "Saved on this device as you go."}
+        subtitle={
+          id
+            ? "Saving rebuilds the proposal slides from the templates."
+            : "Three short steps. The proposal is built for you."
+        }
         // New: the steps' own Next / Create is the one main button (the draft is kept as you go).
         // Edit: Save works from any step.
         mode={id ? "create" : "view"}
@@ -382,14 +392,17 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           </p>
         </Card>
       )}
-      <Card className="mb-5 p-4">
-        <Stepper steps={STEPS.map((s) => STEP_LABEL[s])} current={stepIndex} onStep={(i) => goStep(i)} />
+      <Card className="mb-5 px-4 py-3.5 sm:px-5">
+        <Stepper stretch steps={STEPS.map((s) => STEP_LABEL[s])} current={stepIndex} onStep={(i) => goStep(i)} />
       </Card>
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
         <Card className="relative z-10 min-w-0 p-5 sm:p-6">
           {current === "client" && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-ink-900">Who is it for?</h2>
+              <div>
+                <h2 className="font-display text-xl font-bold text-ink-900">Who is this for?</h2>
+                <p className="text-sm text-ink-500">Pick a client, or add a new prospect.</p>
+              </div>
               {(chooseCompany || chooseMarket) && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {chooseCompany && (
@@ -416,8 +429,8 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                   )}
                 </div>
               )}
-              <RadioGroup
-                name="seo-client-mode"
+              <Segmented
+                className="ui-mode w-full sm:w-auto"
                 value={draft.mode}
                 // Switching mode clears what belonged to the other one (e.g. a website typed for a prospect).
                 onChange={(v) => set({ mode: v, website: v === "prospect" ? draft.website : "" })}
@@ -428,24 +441,15 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 ]}
               />
               {draft.mode === "client" && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField
-                    label="Client"
-                    htmlFor="seo-client"
-                    hint={marketId ? `Clients in ${marketName(lookups, marketId)}.` : undefined}
-                  >
-                    <Combobox
-                      id="seo-client"
-                      value={draft.organization_id}
-                      onChange={(v) => void pickClient(v)}
-                      options={orgs.map((o) => ({
-                        value: o.id,
-                        label: o.name,
-                        hint: o.status === "prospect" ? "Prospect" : (o.website ?? undefined),
-                      }))}
-                      placeholder={orgsQ.loading ? "Loading clients…" : "Search clients"}
-                    />
-                  </FormField>
+                <div className="space-y-4">
+                  <ClientPicker
+                    orgs={orgs}
+                    loading={orgsQ.loading}
+                    value={draft.organization_id}
+                    onPick={(v) => void pickClient(v)}
+                    placeOf={(o) => (o.market_id ? marketName(lookups, o.market_id) : "")}
+                    where={marketId ? marketName(lookups, marketId) : null}
+                  />
                   {draft.organization_id && (
                     <FormField
                       label="Domain"
@@ -563,7 +567,10 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           {current === "products" && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-ink-900">Choose products</h2>
+                <div>
+                  <h2 className="font-display text-xl font-bold text-ink-900">What do they need?</h2>
+                  <p className="text-sm text-ink-500">Pick a package. Add extras if they need them.</p>
+                </div>
                 {groups.some((g) => g.subcategory && g.items.length > 1) && (
                   <Segmented
                     value={view}
@@ -646,7 +653,10 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
 
           {current === "terms" && (
             <div className="space-y-5">
-              <h2 className="text-lg font-semibold text-ink-900">Terms</h2>
+              <div>
+                <h2 className="font-display text-xl font-bold text-ink-900">When does it start?</h2>
+                <p className="text-sm text-ink-500">Set the start month and how long each product runs.</p>
+              </div>
               <FormField label="Start month" htmlFor="seo-start" className="max-w-xs">
                 <Input
                   id="seo-start"
@@ -694,7 +704,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                         />
                       </FormField>
                       <p className="ml-auto w-28 pb-2.5 text-right text-sm font-semibold tabular-nums text-ink-900">
-                        {money(lineTotal(it))}
+                        {amount(lineTotal(it))}
                       </p>
                     </li>
                   );
@@ -717,34 +727,32 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           </div>
         </Card>
 
-        <SummaryPanel
-          className="xl:sticky xl:top-20"
-          title="Estimate summary"
+        <EstimateSummary
+          className="xl:sticky xl:top-28"
+          monthly={totals.monthly}
+          hint={items.length ? undefined : "Pick a package and the price shows here."}
           lines={[
             ...items.map((i) => ({
               label: i.product.name,
-              value: `${money(i.retail_price)}${i.billing_type === "monthly" ? "/mo" : ""}`,
+              value: `${amount(i.retail_price)}${i.billing_type === "monthly" ? "/mo" : ""}`,
             })),
-            ...(totals.oneTime ? [{ label: "One-time", value: money(totals.oneTime), muted: true }] : []),
+            ...(totals.oneTime ? [{ label: "One time", value: amount(totals.oneTime) }] : []),
             ...(schedule.length
               ? [
                   {
-                    label: "Contract",
-                    value: `${schedule.length} months · ${money(totals.contractTotal)}`,
-                    muted: true,
+                    label: `Contract total, ${schedule.length} months`,
+                    value: amount(totals.contractTotal),
+                    strong: true,
                   },
                 ]
               : []),
             ...(showCost && items.length
               ? [
-                  { label: "Cost", value: money(totals.wholesaleTotal), muted: true },
-                  { label: "Margin", value: money(totals.margin), muted: true },
+                  { label: "Cost", value: amount(totals.wholesaleTotal), muted: true },
+                  { label: "Margin", value: amount(totals.margin), muted: true },
                 ]
               : []),
           ]}
-          totalLabel="Per month"
-          total={money(totals.monthly)}
-          extra={items.length ? undefined : "Pick products to see the investment."}
         />
       </div>
       {/* Phones and tablets: Back / Next fixed to the bottom, with the monthly total. */}
@@ -845,3 +853,92 @@ function ComparePackages({
     </section>
   );
 }
+
+/**
+ * Existing client, as the kit shows it: a search box over a short list of client cards (initials, market,
+ * website). Typing narrows the list; only the first matches show so a long client list stays quick to scan.
+ */
+function ClientPicker({
+  orgs,
+  loading,
+  value,
+  onPick,
+  placeOf,
+  where,
+}: {
+  orgs: Org[];
+  loading: boolean;
+  value: string;
+  onPick: (id: string) => void;
+  placeOf: (o: Org) => string;
+  where: string | null;
+}) {
+  const [q, setQ] = useState("");
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = orgs
+    .filter((o) => words.every((w) => `${o.name} ${o.website ?? ""}`.toLowerCase().includes(w)))
+    .toSorted((a, b) => Number(b.id === value) - Number(a.id === value) || a.name.localeCompare(b.name));
+  const shown = matches.slice(0, SHOW_CLIENTS);
+  return (
+    <div>
+      <FormField label="Find a client" htmlFor="seo-client" hint={where ? `Clients in ${where}.` : undefined}>
+        <Input
+          id="seo-client"
+          type="search"
+          value={q}
+          placeholder={loading ? "Loading clients…" : "Start typing a name"}
+          onChange={(e) => setQ(e.target.value)}
+          autoComplete="off"
+        />
+      </FormField>
+      <div role="radiogroup" aria-label="Client" className="mt-3 space-y-2">
+        {shown.map((o) => {
+          const on = o.id === value;
+          const meta = [placeOf(o), o.website ? bareDomain(o.website) : "", o.status === "prospect" ? "Prospect" : ""]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onPick(on ? "" : o.id)}
+              className={cn(
+                "ui-pick flex w-full items-center gap-3 rounded-xl border bg-white px-4 py-3 text-left transition",
+                on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100 hover:border-ink-300",
+              )}
+            >
+              <Avatar name={o.name} className="rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-ink-900">{o.name}</span>
+                {meta && <span className="block truncate text-sm text-ink-500">{meta}</span>}
+              </span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                  on ? "border-brand-600 bg-brand-600 text-white" : "border-ink-300",
+                )}
+              >
+                {on && <Check className="size-3" />}
+              </span>
+            </button>
+          );
+        })}
+        {!loading && shown.length === 0 && (
+          <p className="rounded-xl border border-dashed border-ink-200 px-4 py-5 text-center text-sm text-ink-500">
+            {q ? `No client matches “${q}”. Check the spelling, or add them as a new prospect.` : "No clients yet."}
+          </p>
+        )}
+        {matches.length > shown.length && (
+          <p className="px-1 text-xs text-ink-500">
+            Showing {shown.length} of {matches.length}. Type to narrow the list.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const SHOW_CLIENTS = 6;

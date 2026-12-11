@@ -67,6 +67,9 @@ export const lineTotal = (it: PricedItem) => round(it.retail_price * it.quantity
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const money = (n: number) => usd.format(n || 0);
+const usdWhole = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+/** On screen: "$450" when there are no cents, "$450.50" when there are. Proposals and emails keep money(). */
+export const price = (n: number) => (Number.isInteger(n || 0) ? usdWhole.format(n || 0) : usd.format(n));
 
 /** "Jan 2027" for month `offset` after the start month ("2027-01-01" or "2027-01"). */
 export function monthLabel(startMonth: string, offset: number, style: "short" | "long" = "short"): string {
