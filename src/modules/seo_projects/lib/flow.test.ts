@@ -17,11 +17,12 @@ describe("follow-ups", () => {
     expect(followUpDue("lost", ago(10), NOW)).toBe(false);
   });
   it("says what is next", () => {
-    expect(nextStepText("draft", null, NOW)).toBe("Send the proposal");
-    expect(nextStepText("sent", ago(0), NOW)).toBe("Waiting for the client · sent today");
-    expect(nextStepText("sent", ago(1), NOW)).toBe("Waiting for the client · sent 1 day ago");
-    expect(nextStepText("sent", ago(4), NOW)).toBe("Follow up · sent 4 days ago");
-    expect(nextStepText("approved", null, NOW)).toBe("Project started");
+    expect(nextStepText("draft", null, NOW, { createdAt: ago(1) })).toBe("Finish and send. Created yesterday");
+    expect(nextStepText("sent", ago(0), NOW)).toBe("Waiting. Sent today");
+    expect(nextStepText("sent", ago(1), NOW)).toBe("Waiting. Sent yesterday");
+    expect(nextStepText("sent", ago(4), NOW)).toBe("Follow up. Last contact 4 days ago");
+    expect(nextStepText("approved", ago(18), NOW, { projectCode: "PRJ-1003" })).toBe("PRJ-1003 started 18 days ago");
+    expect(nextStepText("lost", ago(2), NOW)).toBe("Closed without a sale");
   });
 });
 

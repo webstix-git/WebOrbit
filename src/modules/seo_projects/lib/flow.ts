@@ -23,22 +23,34 @@ export function followUpDue(status: EstimateStatus, sentAt: string | null, now =
   return status === "sent" && daysSince(sentAt, now) >= FOLLOW_UP_DAYS;
 }
 
-/** The "What is next" line for an estimate (list column and estimate page). */
-export function nextStepText(status: EstimateStatus, sentAt: string | null, now = Date.now()): string {
+/** "today", "yesterday", "4 days ago" (whole days since). */
+export function ago(iso: string | null, now = Date.now()): string {
+  const d = daysSince(iso, now);
+  return d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+/**
+ * The "What is next" line of an estimate (list and search). `at` is when it reached its status (updated_at);
+ * `createdAt` and `projectCode` add detail where there is one.
+ */
+export function nextStepText(
+  status: EstimateStatus,
+  at: string | null,
+  now = Date.now(),
+  more: { createdAt?: string | null; projectCode?: string | null } = {},
+): string {
   switch (status) {
     case "draft":
-      return "Send the proposal";
+      return more.createdAt ? `Finish and send. Created ${ago(more.createdAt, now)}` : "Finish and send";
     case "sent": {
-      const d = daysSince(sentAt, now);
-      if (d >= FOLLOW_UP_DAYS) return `Follow up · sent ${d} days ago`;
-      return d === 0
-        ? "Waiting for the client · sent today"
-        : `Waiting for the client · sent ${d} day${d === 1 ? "" : "s"} ago`;
+      const d = daysSince(at, now);
+      if (d >= FOLLOW_UP_DAYS) return `Follow up. Last contact ${d} days ago`;
+      return `Waiting. Sent ${ago(at, now)}`;
     }
     case "approved":
-      return "Project started";
+      return more.projectCode ? `${more.projectCode} started ${ago(at, now)}` : `Approved ${ago(at, now)}`;
     case "lost":
-      return "Closed";
+      return "Closed without a sale";
   }
 }
 

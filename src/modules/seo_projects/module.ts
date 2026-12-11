@@ -7,8 +7,6 @@ const EstimateForm = lazy(() => import("./pages/estimate-form"));
 const EstimateDetail = lazy(() => import("./pages/estimate-detail"));
 const EstimateEmail = lazy(() => import("./pages/estimate-email"));
 const Proposal = lazy(() => import("./pages/proposal"));
-const Projects = lazy(() => import("./pages/projects"));
-const ProjectDetail = lazy(() => import("./pages/project-detail"));
 const OldOrderLink = lazy(() => import("./pages/old-order-link"));
 const Catalog = lazy(() => import("./pages/catalog"));
 const ProductPage = lazy(() => import("./pages/product"));
@@ -16,7 +14,11 @@ const ProposalSettings = lazy(() => import("./pages/proposal-settings"));
 const Pricing = lazy(() => import("./pages/pricing"));
 const MessageNew = lazy(() => import("./pages/message-new"));
 const MessagePage = lazy(() => import("./pages/message"));
-const ActivityPage = lazy(() => import("./pages/activity"));
+// This branch shows the screens of the approved prototype; the earlier project and activity pages stay in the
+// code (projects.tsx, project-detail.tsx, activity.tsx) for when the project workspace is designed.
+const SoldProjects = lazy(() => import("./pages/sold-projects"));
+const ProjectHandoff = lazy(() => import("./pages/project-handoff"));
+const EstimateActivity = lazy(() => import("./pages/estimate-activity"));
 const PortalProjects = lazy(() => import("./pages/portal-projects"));
 const PortalProject = lazy(() => import("./pages/portal-project"));
 
@@ -43,13 +45,13 @@ export default defineModule({
       pages: [
         { path: "", component: Estimates, nav: { label: "Estimates", icon: FileSpreadsheet } },
         { path: "new", component: EstimateForm, permission: "seo_projects.create" },
-        { path: "projects", component: Projects, nav: { label: "Projects", icon: Rocket } },
-        { path: "projects/:id", component: ProjectDetail },
+        { path: "projects", component: SoldProjects, nav: { label: "Projects", icon: Rocket } },
+        { path: "projects/:id", component: ProjectHandoff },
         { path: "projects/:id/messages/new", component: MessageNew },
         { path: "projects/:id/messages/:thread", component: MessagePage },
         // Links from before the rename (/orders/...) still work.
         { path: "orders/*", component: OldOrderLink },
-        { path: "activity", component: ActivityPage, nav: { label: "Activity", icon: Activity } },
+        { path: "activity", component: EstimateActivity, nav: { label: "Activity", icon: Activity } },
         {
           path: "catalog",
           component: Catalog,

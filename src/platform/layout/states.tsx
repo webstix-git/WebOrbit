@@ -53,7 +53,7 @@ export function PageHeader({
         {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
       </div>
       {(actions || primaryAction) && (
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-2 sm:ml-auto">
           {actions}
           {primaryAction}
         </div>

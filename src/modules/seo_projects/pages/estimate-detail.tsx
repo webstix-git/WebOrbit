@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Check,
+  ChevronRight,
   Clock,
   Copy,
   Download,
@@ -10,7 +11,6 @@ import {
   Pencil,
   Presentation,
   RotateCcw,
-  Rocket,
   Send,
   Trash2,
   X,
@@ -30,8 +30,8 @@ import { EstimateSummary } from "../components/estimate-summary";
 import { RowMenu, type MenuAction } from "../components/row-menu";
 import { canSeeCost, loadLookups, personName, placeOf, regenerateSlides, totalsOf, when } from "../data";
 import { downloadProposal } from "../download";
-import { daysSince, FOLLOW_UP_DAYS, followUpDue } from "../lib/flow";
-import { monthLabel, price } from "../lib/pricing";
+import { ago, daysSince, FOLLOW_UP_DAYS, followUpDue } from "../lib/flow";
+import { price } from "../lib/pricing";
 import { SLIDE_LABELS } from "../lib/slides";
 import { StatusBadge } from "./estimates";
 
@@ -183,27 +183,81 @@ export default function EstimateDetail() {
 
   const place = placeOf(lookups, e.brand_id, e.market_id);
   const campaign = lookups.campaigns.find((c) => c.id === e.campaign_id)?.name;
-  const owner = e.created_by === me.id ? "You" : personName(lookups, e.created_by);
-  const menu: MenuAction[] = [
-    { label: "Open proposal slides", icon: Presentation, run: () => navigate("proposal") },
-    { label: "Download .pptx", icon: Download, run: () => void download() },
-    ...(can(me, "seo_projects.create") ? [{ label: "Duplicate", icon: Copy, run: () => void duplicate() }] : []),
-    ...(canEdit && e.status !== "draft" ? [{ label: "Edit", icon: Pencil, run: () => navigate("edit") }] : []),
-    ...(canDelete ? [{ label: "Delete", icon: Trash2, danger: true, run: () => void remove() }] : []),
-  ];
+  const who = (id: string | null) => (id === me.id ? "You" : personName(lookups, id));
+  const owner = who(e.created_by);
+  const prj = e.seo_orders;
+
+  // The actions of each status (the prototype's plan): a few buttons, the rest in "⋯".
+  const A = {
+    download: { label: "Download .pptx", icon: Download, run: () => void download() },
+    edit: { label: "Edit", icon: Pencil, run: () => navigate("edit") },
+    lost: { label: "Mark lost", icon: X, run: () => moveTo("lost", `${e.code} marked as lost.`) },
+    sent: { label: "Mark as sent", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
+    resend: { label: "Email the proposal again", icon: Mail, run: () => navigate("email") },
+    duplicate: { label: "Duplicate", icon: Copy, run: () => void duplicate() },
+    remove: { label: "Delete", icon: Trash2, danger: true, run: () => void remove() },
+  } satisfies Record<string, MenuAction>;
+  const canCreate = can(me, "seo_projects.create");
+  /** Shown as buttons on a wide screen (they join the ⋯ menu on a phone). */
+  const secondary: MenuAction[] =
+    e.status === "draft"
+      ? [...only(canEdit, A.edit), A.download]
+      : e.status === "sent"
+        ? only(canEdit, A.lost)
+        : [A.download];
+  const menu: MenuAction[] =
+    e.status === "draft"
+      ? [...only(canEdit, A.sent), ...only(canCreate, A.duplicate), ...only(canDelete, A.remove)]
+      : e.status === "sent"
+        ? [
+            ...only(canEdit, A.resend, A.edit),
+            A.download,
+            ...only(canCreate, A.duplicate),
+            ...only(canDelete, A.remove),
+          ]
+        : e.status === "approved"
+          ? only(canCreate, A.duplicate)
+          : [...only(canCreate, A.duplicate), ...only(canDelete, A.remove)];
+
+  const primary =
+    e.status === "draft" && canEdit ? (
+      <LinkButton to="email">
+        <Send />
+        Email proposal
+      </LinkButton>
+    ) : e.status === "sent" && canApprove ? (
+      <Button disabled={busy} onClick={() => void approve()}>
+        <Check />
+        Client approved
+      </Button>
+    ) : approved && prj ? (
+      <LinkButton to={`/admin/seo_projects/projects/${prj.id}`}>
+        Open {prj.code}
+        <ChevronRight />
+      </LinkButton>
+    ) : e.status === "lost" && canEdit ? (
+      <Button disabled={busy} onClick={() => moveTo("draft", `${e.code} reopened as a draft.`)}>
+        <RotateCcw />
+        Reopen as draft
+      </Button>
+    ) : null;
+
   // Activity from the estimate's own dates (the full history is in the audit log).
   const activity: { what: string; who?: string; at: string }[] = [
-    ...(approved && e.approved_at ? [{ what: "Client approved", at: e.approved_at }] : []),
-    ...(e.status === "sent" ? [{ what: "Marked as sent", at: e.updated_at }] : []),
-    ...(e.status === "lost" ? [{ what: "Marked as lost", at: e.updated_at }] : []),
+    ...(approved && e.approved_at
+      ? [{ what: prj ? `Approved. ${prj.code} created` : "Approved", who: who(e.updated_by), at: e.approved_at }]
+      : []),
+    ...(e.status === "sent" ? [{ what: "Marked as sent", who: who(e.updated_by), at: e.updated_at }] : []),
+    ...(e.status === "lost" ? [{ what: "Marked lost", who: who(e.updated_by), at: e.updated_at }] : []),
     ...(e.status === "draft" && e.updated_at.slice(0, 16) !== e.created_at.slice(0, 16)
-      ? [{ what: "Last changed", at: e.updated_at }]
+      ? [{ what: "Last changed", who: who(e.updated_by), at: e.updated_at }]
       : []),
     { what: "Created the estimate", who: owner, at: e.created_at },
   ];
+  const remindOn = new Date(new Date(e.updated_at).getTime() + FOLLOW_UP_DAYS * 86_400_000).toISOString();
 
   return (
-    <div>
+    <div className="pb-24 sm:pb-0">
       <RecordHeader
         backTo="/admin/seo_projects"
         backLabel="Estimates"
@@ -220,101 +274,63 @@ export default function EstimateDetail() {
         mode="view"
         busy={busy}
         extra={
-          <>
+          <div className="hidden items-center gap-2 sm:flex">
             <RowMenu label="More actions" actions={menu} />
-            {e.status === "draft" && canEdit && (
-              <>
-                <Button variant="outline" disabled={busy} onClick={() => navigate("edit")}>
-                  <Pencil />
-                  Edit
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  className="hidden sm:inline-flex"
-                  onClick={() => void download()}
-                >
-                  <Download />
-                  Download .pptx
-                </Button>
-                <LinkButton to="email">
-                  <Mail />
-                  Email proposal
-                </LinkButton>
-              </>
-            )}
-            {e.status === "sent" && (
-              <>
-                {canEdit && (
-                  <Button variant="outline" disabled={busy} onClick={() => moveTo("lost", `${e.code} marked as lost.`)}>
-                    <X />
-                    Mark lost
-                  </Button>
-                )}
-                {canApprove && (
-                  <Button disabled={busy} onClick={() => void approve()}>
-                    <Check />
-                    Client approved
-                  </Button>
-                )}
-              </>
-            )}
-            {approved && e.seo_orders && (
-              <LinkButton to={`/admin/seo_projects/projects/${e.seo_orders.id}`}>
-                <Rocket />
-                Open project {e.seo_orders.code}
-              </LinkButton>
-            )}
-            {e.status === "lost" && canEdit && (
-              <Button disabled={busy} onClick={() => moveTo("draft", `${e.code} reopened as a draft.`)}>
-                <RotateCcw />
-                Reopen as draft
+            {secondary.map((a) => (
+              <Button key={a.label} variant="outline" disabled={busy} onClick={a.run}>
+                {a.icon && <a.icon />}
+                {a.label}
               </Button>
-            )}
-          </>
+            ))}
+            {primary}
+          </div>
         }
       />
 
+      {/* Phone: the actions sit in a bar at the bottom, in reach of a thumb. */}
+      <div className="ui-action-bar fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-ink-200 bg-white/95 px-4 py-3 backdrop-blur sm:hidden">
+        <RowMenu label="More actions" actions={[...secondary, ...menu]} align="left" up />
+        <div className="flex flex-1 justify-end [&>*]:w-full">{primary}</div>
+      </div>
+
       <NextStep status={e.status} due={due && canEdit} className="mb-5">
-        {due && canEdit ? (
-          <>
-            <p className="min-w-56 flex-1 text-sm text-ink-700">
+        <p className="min-w-56 flex-1 text-sm text-ink-700">
+          {due && canEdit ? (
+            <>
               <strong className="font-semibold text-ink-900">No answer yet.</strong> Last contact {waited} days ago.
               Time to follow up with {client}.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="ghost" disabled={busy} onClick={followedUp}>
-                I followed up another way
-              </Button>
-              <LinkButton to="email?followup=1" className="ui-gold">
-                <Send />
-                Email a follow-up
-              </LinkButton>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="min-w-56 flex-1 text-sm text-ink-700">
-              <strong className="font-semibold text-ink-900">Next: </strong>
-              {e.status === "draft" && `email the proposal to ${client}. It is marked as sent when you confirm.`}
-              {e.status === "sent" &&
-                `waiting for ${client}. Sent ${waited === 0 ? "today" : `${waited} day${waited === 1 ? "" : "s"} ago`}; we remind you after ${FOLLOW_UP_DAYS} days.`}
-              {approved &&
-                `the project is running${e.approved_at ? `. Approved ${when(e.approved_at, me.timezone)}` : ""}.`}
-              {e.status === "lost" && "nothing. Reopen it as a draft if the client comes back."}
-            </p>
-            {e.status === "draft" && canEdit && (
-              <Button variant="ghost" disabled={busy} onClick={() => moveTo("sent", `${e.code} marked as sent.`)}>
-                Already sent? Mark as sent
-              </Button>
-            )}
-            {e.status === "sent" && canEdit && (
-              <LinkButton variant="ghost" to="email">
-                <Mail />
-                Email again
-              </LinkButton>
-            )}
-          </>
+            </>
+          ) : e.status === "draft" ? (
+            <>
+              <strong className="font-semibold text-ink-900">Next:</strong> check the slides, then email the proposal to{" "}
+              {client}. It moves to Sent when you do.
+            </>
+          ) : e.status === "sent" ? (
+            <>
+              <strong className="font-semibold text-ink-900">Waiting on {client}.</strong> Sent {ago(e.updated_at)}. If
+              there is no answer, we remind you on {when(remindOn, me.timezone)}.
+            </>
+          ) : approved ? (
+            <>
+              <strong className="font-semibold text-emerald-900">Approved {ago(e.approved_at)}.</strong>{" "}
+              {prj ? `${prj.code} was created and this estimate is locked.` : "This estimate is locked."}
+            </>
+          ) : (
+            <>
+              <strong className="font-semibold text-red-800">Lost.</strong> Reopen it if the client comes back.
+            </>
+          )}
+        </p>
+        {due && canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" disabled={busy} onClick={followedUp}>
+              I followed up another way
+            </Button>
+            <LinkButton to="email?followup=1" className="ui-gold">
+              <Send />
+              Email a follow-up
+            </LinkButton>
+          </div>
         )}
       </NextStep>
 
@@ -330,9 +346,15 @@ export default function EstimateDetail() {
                   : "The slides are built from this estimate when you open or download them."
               }
               action={
-                <LinkButton variant="outline" size="sm" to="proposal">
-                  {slides.length ? "Edit slides" : "Build slides"}
-                </LinkButton>
+                e.status === "draft" && canEdit ? (
+                  <LinkButton variant="outline" size="sm" to="proposal">
+                    {slides.length ? "Edit slides" : "Build slides"}
+                  </LinkButton>
+                ) : (
+                  <LinkButton variant="ghost" size="sm" to="proposal">
+                    View slides
+                  </LinkButton>
+                )
               }
             />
             {slides.length > 0 && (
@@ -383,13 +405,10 @@ export default function EstimateDetail() {
               <Fact label="Campaign">{campaign ?? "—"}</Fact>
               <Fact label="Owner">{owner}</Fact>
               <Fact label="Created">{when(e.created_at, me.timezone)}</Fact>
-              <Fact label="Starts">{monthLabel(e.start_month, 0, "long")}</Fact>
               {e.domain && <Fact label="Website">{e.domain}</Fact>}
-              {e.notes && (
-                <Fact label="Notes, staff only" wide>
-                  {e.notes}
-                </Fact>
-              )}
+              <Fact label="Notes, staff only" wide>
+                {e.notes || <span className="text-ink-500">None</span>}
+              </Fact>
             </dl>
           </section>
 
@@ -397,7 +416,7 @@ export default function EstimateDetail() {
             <SectionHead icon={Clock} title="Activity" />
             <ol className="divide-y divide-ink-100">
               {activity.map((a) => (
-                <li key={a.what} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <li key={a.what + a.at} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div>
                     <p className="text-sm font-semibold text-ink-900">{a.what}</p>
                     {a.who && <p className="text-xs text-ink-500">{a.who}</p>}
@@ -411,6 +430,11 @@ export default function EstimateDetail() {
       </div>
     </div>
   );
+}
+
+/** The actions, when the person may use them. */
+function only(ok: boolean, ...xs: MenuAction[]): MenuAction[] {
+  return ok ? xs : [];
 }
 
 /** One fact in the Details card: small label over the value. */
@@ -446,7 +470,13 @@ function NextStep({
     <div
       className={cn(
         "ui-strip flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-4 py-3 sm:px-5",
-        due ? "ui-strip-due border-amber-300 bg-amber-50" : "ui-card",
+        due
+          ? "ui-strip-due border-amber-300 bg-amber-50"
+          : status === "approved"
+            ? "ui-strip-ok border-emerald-200 bg-emerald-50"
+            : status === "lost"
+              ? "ui-strip-bad border-red-200 bg-red-50"
+              : "ui-card",
         className,
       )}
     >

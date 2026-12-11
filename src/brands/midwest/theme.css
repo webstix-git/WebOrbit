@@ -120,7 +120,7 @@ html[data-brand="midwest"] {
   [data-brand="midwest"] .ui-topbar {
     top: 18px;
     margin: 18px 18px 0;
-    height: 68px;
+    min-height: 68px;
     border: 1px solid rgba(255, 255, 255, 0.7);
     border-radius: 22px;
     background: rgba(255, 255, 255, 0.62);
@@ -132,7 +132,7 @@ html[data-brand="midwest"] {
     [data-brand="midwest"] .ui-topbar {
       top: 10px;
       margin: 10px 10px 0;
-      height: 60px;
+      min-height: 60px;
       border-radius: 18px;
     }
   }
@@ -311,5 +311,27 @@ html[data-brand="midwest"] {
 @media (min-width: 640px) {
   [data-brand="midwest"] .ui-mode > button {
     white-space: nowrap;
+  }
+}
+[data-brand="midwest"] .ui-org-1 {
+  background: #b8862f;
+}
+[data-brand="midwest"] .ui-org-2 {
+  background: #2f7d5b;
+}
+[data-brand="midwest"] .ui-user-avatar {
+  background: #dbb261;
+  color: #152942;
+  font-weight: 700;
+}
+[data-brand="midwest"] .ui-menu-button {
+  border: 1px solid rgba(21, 42, 67, 0.08);
+  background: #fff;
+  box-shadow: 0 4px 12px -8px rgba(21, 42, 67, 0.5);
+}
+@media (max-width: 639px) {
+  [data-brand="midwest"] .ui-user-chip {
+    border-radius: 999px;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
   }
 }

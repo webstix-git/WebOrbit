@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ArrowLeft, Home, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Home, Menu, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/platform/brand/logo";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
@@ -19,6 +20,17 @@ export function AdminShell() {
   const me = useMe();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  // Wide screens: the menu button hides the sidebar for more room (kept for next time).
+  const [hidden, setHidden] = useState(() => localStorage.getItem("ui:sidebar-hidden") === "1");
+  const [folded, setFolded] = useState(false);
+  function toggleMenu() {
+    if (window.matchMedia("(min-width: 1024px)").matches) {
+      setHidden((h) => {
+        localStorage.setItem("ui:sidebar-hidden", h ? "0" : "1");
+        return !h;
+      });
+    } else setOpen(true);
+  }
   const current = getModule(pathname.split("/")[2] ?? "");
   const tiles = launcherTiles(modules, me, "admin");
 
@@ -48,13 +60,23 @@ export function AdminShell() {
               All apps
             </Link>
           )}
-          <div className="mb-2 flex items-center gap-2.5 px-3 text-sm font-semibold text-white" data-app-title>
+          <button
+            type="button"
+            aria-expanded={!folded}
+            onClick={(e) => {
+              e.stopPropagation();
+              setFolded((f) => !f);
+            }}
+            className="mb-2 flex w-full items-center gap-2.5 px-3 text-left text-sm font-semibold text-white"
+            data-app-title
+          >
             <span className="grid size-7 place-items-center rounded-md bg-brand-600 [&_svg]:size-4">
               <current.icon />
             </span>
-            {current.name}
-          </div>
-          <NavPill className="flex flex-col gap-0.5">
+            <span className="flex-1">{current.name}</span>
+            <ChevronDown className={cn("size-3.5 transition-transform", folded && "-rotate-90")} />
+          </button>
+          <NavPill className={cn("flex flex-col gap-0.5", folded && "hidden")}>
             {items.map((i) => (
               <Link
                 key={i.path}
@@ -92,7 +114,7 @@ export function AdminShell() {
 
   return (
     <div className="ui-canvas flex min-h-screen">
-      <aside className="ui-sidebar-wrap hidden shrink-0 lg:block">
+      <aside className={cn("ui-sidebar-wrap hidden shrink-0", !hidden && "lg:block")}>
         <div className="ui-sidebar sticky flex flex-col overflow-hidden">
           <div className="flex h-20 items-center px-5">
             <BrandLogo to="/admin" onDark className="h-12 text-lg" />
@@ -121,23 +143,25 @@ export function AdminShell() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <ViewAsBanner />
-        <header className="ui-topbar sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
+        <header className="ui-topbar sticky top-0 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap sm:px-4">
           <button
             type="button"
-            className="rounded-md p-1.5 text-ink-600 hover:bg-ink-100 lg:hidden"
-            onClick={() => setOpen(true)}
-            aria-label="Open menu"
+            className="ui-menu-button grid size-10 shrink-0 place-items-center rounded-xl text-ink-700 hover:bg-ink-100"
+            onClick={toggleMenu}
+            aria-label={hidden ? "Show menu" : "Menu"}
           >
             <Menu className="size-5" />
           </button>
-          {items && current?.search ? (
-            <div className="mx-3 flex flex-1 justify-center lg:mx-0 lg:justify-start">
+          <div className="order-last w-full sm:order-none sm:w-auto sm:flex-1">
+            {items && current?.search ? (
               <GlobalSearch key={current.id} app={current} />
-            </div>
-          ) : (
-            <p className="hidden text-sm text-ink-500 lg:block">{current ? current.name : "Home"}</p>
-          )}
-          <UserMenu area="admin" />
+            ) : (
+              <p className="hidden text-sm text-ink-500 lg:block">{current ? current.name : "Home"}</p>
+            )}
+          </div>
+          <div className="ml-auto">
+            <UserMenu area="admin" />
+          </div>
         </header>
         <main className="mx-auto w-full max-w-(--ui-content-max) flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />

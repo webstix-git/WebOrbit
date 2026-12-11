@@ -1,7 +1,7 @@
 import { PersonAvatar } from "@/platform/auth/avatars";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, Eye, UserRound, LayoutGrid } from "lucide-react";
+import { ChevronDown, LogOut, Eye, UserRound, LayoutGrid } from "lucide-react";
 import { useAuth, useMe } from "@/platform/auth/session";
 import type { Area } from "@/platform/types";
 
@@ -20,11 +20,12 @@ export function UserMenu({ area }: { area: Area }) {
         className="ui-user-chip flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100"
         aria-expanded={open}
       >
-        <PersonAvatar id={me.id} name={me.display_name} size="sm" />
+        <PersonAvatar id={me.id} name={me.display_name} size="md" className="ui-user-avatar" />
         <span className="hidden text-left leading-tight sm:block">
           <span className="block text-sm font-medium text-ink-800">{me.display_name}</span>
           {role && <span className="block text-xs text-ink-500">{role}</span>}
         </span>
+        <ChevronDown className="size-4 text-ink-500" />
       </button>
       {open && (
         <>

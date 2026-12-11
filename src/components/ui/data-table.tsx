@@ -160,65 +160,71 @@ export function DataTable<T>({
     setParam("sort", next);
   }
 
+  // A list with nothing to search or filter shows no tools bar; a short, unfiltered one shows no count.
+  const hasTools = !!searchText || filters.some((f) => !f.hidden) || !!toolbar;
+  const showCount = !!footer || filtered.length !== rows.length || rows.length > PAGE_SIZES[0];
+
   return (
     <div>
-      <div className="ui-table-tools mb-4 flex flex-wrap items-center gap-2">
-        {searchText && (
-          <div className="relative min-w-60 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
-            <Input
-              className="pl-9"
-              type="search"
-              aria-label="Search"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={(e) => setParam("q", e.target.value)}
-            />
-          </div>
-        )}
-        {filters
-          .filter((f) => !f.hidden)
-          .map((f) =>
-            f.options ? (
-              <Combobox
-                key={f.key}
-                className="w-48"
-                aria-label={f.label}
-                placeholder={f.label}
-                options={f.options}
-                value={values[f.key]}
-                onChange={(v) => setParam(f.key, v)}
+      {hasTools && (
+        <div className="ui-table-tools mb-4 flex flex-wrap items-center gap-2">
+          {searchText && (
+            <div className="relative min-w-60 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
+              <Input
+                className="pl-9"
+                type="search"
+                aria-label="Search"
+                placeholder={searchPlaceholder}
+                value={query}
+                onChange={(e) => setParam("q", e.target.value)}
               />
-            ) : (
-              <Button
-                key={f.key}
-                variant={values[f.key] ? "dark" : "outline"}
-                aria-pressed={!!values[f.key]}
-                onClick={() => setParam(f.key, values[f.key] ? "" : "1")}
-              >
-                {f.label}
-              </Button>
-            ),
+            </div>
           )}
-        {activeFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              setParams(
-                (p) => {
-                  ["q", "page", ...filters.map((f) => f.key)].forEach((k) => p.delete(k));
-                  return p;
-                },
-                { replace: true },
-              )
-            }
-          >
-            Clear filters
-          </Button>
-        )}
-        {toolbar && <div className="ml-auto flex items-center gap-2">{toolbar}</div>}
-      </div>
+          {filters
+            .filter((f) => !f.hidden)
+            .map((f) =>
+              f.options ? (
+                <Combobox
+                  key={f.key}
+                  className="w-48"
+                  aria-label={f.label}
+                  placeholder={f.label}
+                  options={f.options}
+                  value={values[f.key]}
+                  onChange={(v) => setParam(f.key, v)}
+                />
+              ) : (
+                <Button
+                  key={f.key}
+                  variant={values[f.key] ? "dark" : "outline"}
+                  aria-pressed={!!values[f.key]}
+                  onClick={() => setParam(f.key, values[f.key] ? "" : "1")}
+                >
+                  {f.label}
+                </Button>
+              ),
+            )}
+          {activeFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                setParams(
+                  (p) => {
+                    ["q", "page", ...filters.map((f) => f.key)].forEach((k) => p.delete(k));
+                    return p;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              Clear filters
+            </Button>
+          )}
+          {toolbar && <div className="ml-auto flex items-center gap-2">{toolbar}</div>}
+        </div>
+      )}
       {error && (
         <p role="alert" className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800 ring-1 ring-brand-200">
           {error}
@@ -310,7 +316,7 @@ export function DataTable<T>({
         </table>
       </Card>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-500">
-        <div>{footer ? footer(filtered) : `${filtered.length} of ${rows.length}`}</div>
+        <div>{showCount && (footer ? footer(filtered) : `${filtered.length} of ${rows.length}`)}</div>
         {filtered.length > PAGE_SIZES[0] && (
           <div className="flex items-center gap-2">
             <span>Rows</span>

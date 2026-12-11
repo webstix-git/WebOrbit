@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, CircleAlert, Columns3, List, TriangleAlert } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Layers, Plus, TriangleAlert } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { allBrands, brand as site } from "@/platform/brand/brand";
@@ -12,7 +12,6 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Combobox } from "@/components/ui/combobox";
 import { Input, Segmented, Textarea } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
-import { Avatar } from "@/components/ui/avatar";
 import { Stepper } from "@/components/ui/stepper";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -30,6 +29,7 @@ import {
 } from "../lib/pricing";
 import { bareDomain, clientDomain } from "../lib/domain";
 import { EstimateSummary } from "../components/estimate-summary";
+import { OrgAvatar } from "../components/org-avatar";
 import { findDuplicates, nameTokens, splitFeatures } from "../lib/flow";
 import { groupProducts, togglePick, type PickedItem } from "../lib/products";
 import {
@@ -159,7 +159,9 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
     (p) => p.campaign_id === draft.campaign_id && !p.deleted_at && p.is_active && priceOf(p),
   );
   const allOrgs = orgsQ.data ?? [];
-  const orgs = allOrgs.filter((o) => !marketId || !o.market_id || o.market_id === marketId);
+  // Clients in any of my markets: picking one sets the estimate's market from the client.
+  const orgs = allOrgs.filter((o) => !hasMarkets || !o.market_id || brandMarkets.some((m) => m.id === o.market_id));
+  const pickedOrg = allOrgs.find((o) => o.id === draft.organization_id);
   const items: (PricedItem & { product: Product })[] = draft.picked.flatMap((pk) => {
     const product = offered.find((p) => p.id === pk.product_id);
     const price = product && priceOf(product);
@@ -189,8 +191,8 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
 
   function problem(s: Step): string | null {
     if (s === "client") {
+      if (draft.mode === "client" && !draft.organization_id) return "Choose a client to continue.";
       if (hasMarkets && !draft.market_id) return "Choose a market.";
-      if (draft.mode === "client" && !draft.organization_id) return "Choose a client, or pick another option.";
       if (draft.mode === "prospect" && !draft.prospect.trim()) return "Give the prospect a name.";
       if (draft.mode === "prospect" && dups.length)
         return "Check the similar clients first: use one, or say it is a different business.";
@@ -310,7 +312,15 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
 
   /** Picking a client fills Domain from the client's domains (Domains app), else its website, else leaves it empty. */
   async function pickClient(orgId: string) {
-    set({ organization_id: orgId, domain: "" });
+    const org = allOrgs.find((o) => o.id === orgId);
+    const market = hasMarkets && org?.market_id ? org.market_id : draft.market_id;
+    set({
+      organization_id: orgId,
+      domain: "",
+      market_id: market,
+      // Prices follow the market: a different market clears the products picked so far.
+      picked: market === draft.market_id ? draft.picked : [],
+    });
     setDomains(null);
     if (!orgId) return;
     let names: string[] = [];
@@ -338,6 +348,55 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const isLast = stepIndex === STEPS.length - 1;
   const leaveTo = id ? `/admin/seo_projects/${id}` : "/admin/seo_projects";
   const groups = groupProducts(offered);
+  // Groups of 2+ packages are "pick one"; everything else is an add-on.
+  const packageGroups = groups.filter((g) => g.subcategory && g.items.length > 1);
+  const addOns = groups.filter((g) => !(g.subcategory && g.items.length > 1)).flatMap((g) => g.items);
+  const campaign = campaigns.find((c) => c.id === draft.campaign_id);
+  const clientName =
+    draft.mode === "client"
+      ? allOrgs.find((o) => o.id === draft.organization_id)?.name
+      : draft.mode === "prospect"
+        ? draft.prospect.trim()
+        : draft.name.trim();
+  const monthlyItems = draft.picked.filter((p) =>
+    items.some((i) => i.product.id === p.product_id && i.billing_type === "monthly"),
+  );
+  const terms = new Set(monthlyItems.map((p) => p.term_months));
+  const sharedTerm = terms.size === 1 ? monthlyItems[0].term_months : null;
+  const [perItem, setPerItem] = useState(
+    () =>
+      (sharedTerm !== null && !TERMS.includes(sharedTerm)) ||
+      terms.size > 1 ||
+      draft.picked.some((p) => p.start_offset > 0),
+  );
+  /** One contract length for every monthly product (and all start in the first month). */
+  function setTerm(n: number) {
+    setPerItem(false);
+    set({
+      picked: draft.picked.map((p) =>
+        monthlyItems.some((m) => m.product_id === p.product_id) ? { ...p, term_months: n, start_offset: 0 } : p,
+      ),
+    });
+  }
+  // An existing client brings its market; one without a market (or "No client yet") needs it chosen.
+  const clientNeedsMarket =
+    chooseMarket && (draft.mode === "none" || (!!draft.organization_id && !pickedOrg?.market_id));
+  const marketField = chooseMarket ? (
+    <FormField label="Market" htmlFor="seo-market" hint="Products and prices follow the market.">
+      <Combobox
+        id="seo-market"
+        value={draft.market_id}
+        onChange={(v) => set({ market_id: v, organization_id: "", picked: [] })}
+        options={brandMarkets.map((m) => ({ value: m.id, label: m.name }))}
+        placeholder="Choose a market"
+      />
+    </FormField>
+  ) : hasMarkets && marketId && draft.mode === "prospect" ? (
+    <div>
+      <p className="mb-1.5 text-xs font-medium text-ink-700">Market</p>
+      <p className="text-sm text-ink-900">{marketName(lookups, marketId)}</p>
+    </div>
+  ) : null;
   const stepNav = (
     <>
       {stepIndex === 0 ? (
@@ -350,7 +409,11 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           Back
         </Button>
       )}
-      <span className="text-sm tabular-nums text-ink-600 xl:hidden">{amount(totals.monthly)}/mo</span>
+      {items.length > 0 && (
+        <span className="ml-auto hidden text-sm font-semibold tabular-nums text-ink-600 sm:inline">
+          {amount(totals.monthly)}/mo
+        </span>
+      )}
       {isLast ? (
         <Button disabled={busy} onClick={() => void finish()}>
           {id ? "Save estimate" : "Create estimate"}
@@ -399,11 +462,8 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         <Card className="relative z-10 min-w-0 p-5 sm:p-6">
           {current === "client" && (
             <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-bold text-ink-900">Who is this for?</h2>
-                <p className="text-sm text-ink-500">Pick a client, or add a new prospect.</p>
-              </div>
-              {(chooseCompany || chooseMarket) && (
+              <StepHead title="Who is this for?" text="Pick a client, or add a new prospect." />
+              {(chooseCompany || (draft.mode === "client" && clientNeedsMarket)) && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   {chooseCompany && (
                     <FormField label="Company">
@@ -416,17 +476,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                       />
                     </FormField>
                   )}
-                  {chooseMarket && (
-                    <FormField label="Market" htmlFor="seo-market" hint="Products and prices follow the market.">
-                      <Combobox
-                        id="seo-market"
-                        value={draft.market_id}
-                        onChange={(v) => set({ market_id: v, organization_id: "", picked: [] })}
-                        options={brandMarkets.map((m) => ({ value: m.id, label: m.name }))}
-                        placeholder="Choose a market"
-                      />
-                    </FormField>
-                  )}
+                  {draft.mode !== "prospect" && clientNeedsMarket && marketField}
                 </div>
               )}
               <Segmented
@@ -435,9 +485,12 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 // Switching mode clears what belonged to the other one (e.g. a website typed for a prospect).
                 onChange={(v) => set({ mode: v, website: v === "prospect" ? draft.website : "" })}
                 options={[
-                  { value: "client", label: "Existing client" },
-                  { value: "prospect", label: "New prospect" },
-                  { value: "none", label: "No client yet" },
+                  { value: "client" as const, label: "Existing client" },
+                  { value: "prospect" as const, label: "New prospect" },
+                  // Only an older estimate saved without a client keeps this choice.
+                  ...(existing && !existing.organization_id
+                    ? [{ value: "none" as const, label: "No client yet" }]
+                    : []),
                 ]}
               />
               {draft.mode === "client" && (
@@ -448,11 +501,10 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                     value={draft.organization_id}
                     onPick={(v) => void pickClient(v)}
                     placeOf={(o) => (o.market_id ? marketName(lookups, o.market_id) : "")}
-                    where={marketId ? marketName(lookups, marketId) : null}
                   />
                   {draft.organization_id && (
                     <FormField
-                      label="Domain"
+                      label="Website"
                       htmlFor="seo-domain"
                       hint={
                         otherDomains.length ? (
@@ -470,7 +522,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                             ))}
                           </span>
                         ) : (
-                          "Printed on the proposal."
+                          "Printed on the proposal. Change it if the client uses another site."
                         )
                       }
                     >
@@ -486,24 +538,15 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                 </div>
               )}
               {draft.mode === "prospect" && (
-                <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField label="Business name" htmlFor="seo-prospect">
-                      <Input
-                        id="seo-prospect"
-                        value={draft.prospect}
-                        onChange={(e) => set({ prospect: e.target.value })}
-                      />
-                    </FormField>
-                    <FormField label="Website (optional)" htmlFor="seo-website">
-                      <Input
-                        id="seo-website"
-                        value={draft.website}
-                        placeholder="example.com"
-                        onChange={(e) => set({ website: e.target.value })}
-                      />
-                    </FormField>
-                  </div>
+                <div className="max-w-md space-y-4">
+                  <FormField label="Business name" htmlFor="seo-prospect">
+                    <Input
+                      id="seo-prospect"
+                      value={draft.prospect}
+                      autoComplete="off"
+                      onChange={(e) => set({ prospect: e.target.value })}
+                    />
+                  </FormField>
                   {dups.length > 0 ? (
                     <div className="rounded-xl border border-amber-300 bg-amber-50 p-4" role="alert">
                       <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
@@ -548,12 +591,17 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                         No, it is a different business
                       </Button>
                     </div>
-                  ) : (
-                    <p className="text-xs text-ink-500">
-                      Added to Clients as a prospect{marketId ? ` in ${marketName(lookups, marketId)}` : ""} when you
-                      continue.
-                    </p>
-                  )}
+                  ) : null}
+                  {marketField}
+                  <FormField label="Website (optional)" htmlFor="seo-website">
+                    <Input
+                      id="seo-website"
+                      value={draft.website}
+                      placeholder="example.com"
+                      onChange={(e) => set({ website: e.target.value })}
+                    />
+                  </FormField>
+                  <p className="text-xs text-ink-500">They are added to Clients as a prospect when you continue.</p>
                 </div>
               )}
               {draft.mode === "none" && (
@@ -566,38 +614,10 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
 
           {current === "products" && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-ink-900">What do they need?</h2>
-                  <p className="text-sm text-ink-500">Pick a package. Add extras if they need them.</p>
-                </div>
-                {groups.some((g) => g.subcategory && g.items.length > 1) && (
-                  <Segmented
-                    value={view}
-                    onChange={changeView}
-                    options={[
-                      {
-                        value: "compare",
-                        label: (
-                          <>
-                            <Columns3 />
-                            Compare
-                          </>
-                        ),
-                      },
-                      {
-                        value: "list",
-                        label: (
-                          <>
-                            <List />
-                            List
-                          </>
-                        ),
-                      },
-                    ]}
-                  />
-                )}
-              </div>
+              <StepHead
+                title="What are they getting?"
+                text={`${campaign?.name ?? "Campaign"} prices${marketId ? ` for ${marketName(lookups, marketId)}` : ""}.`}
+              />
               {campaigns.length > 1 && (
                 <FormField label="Campaign">
                   <ChoiceCards
@@ -615,102 +635,165 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
               {draft.campaign_id && !offered.length && (
                 <p className="text-sm text-ink-600">No products are offered in this market yet.</p>
               )}
-              {groups.map((g) =>
-                g.subcategory && g.items.length > 1 && view === "compare" ? (
-                  <ComparePackages
-                    key={g.key}
-                    title={g.subcategory}
-                    packages={g.items}
-                    rate={rate}
-                    isPicked={isPicked}
-                    onToggle={toggle}
-                  />
-                ) : (
-                  <section key={g.key} className="space-y-2">
-                    {g.subcategory && (
-                      <h3 className="text-sm font-semibold text-ink-800">
-                        {g.subcategory} <span className="font-normal text-ink-500">· choose one package</span>
-                      </h3>
+              {packageGroups.map((g, gi) => (
+                <section key={g.key} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-display text-base font-bold text-ink-900">
+                      {packageGroups.length > 1 ? g.subcategory : "Package"}{" "}
+                      <span className="font-sans text-sm font-normal text-ink-500">· pick one</span>
+                    </h3>
+                    {gi === 0 && (
+                      <Segmented
+                        value={view}
+                        onChange={changeView}
+                        options={[
+                          { value: "compare", label: "Compare" },
+                          { value: "list", label: "List" },
+                        ]}
+                      />
                     )}
-                    <ChoiceCards
-                      name={g.subcategory ?? g.items[0].name}
-                      multiple
-                      columns={g.items.length > 2 ? 3 : 2}
-                      value={draft.picked.map((p) => p.product_id)}
+                  </div>
+                  {view === "compare" ? (
+                    <ComparePackages
+                      title={g.subcategory ?? "Package"}
+                      packages={g.items}
+                      retail={(p) => priceOf(p)?.retail ?? 0}
+                      isPicked={isPicked}
                       onToggle={toggle}
-                      options={g.items.map((p) => ({
-                        value: p.id,
-                        title: p.name,
-                        description: p.description,
-                        aside: rate(p),
-                      }))}
                     />
-                  </section>
-                ),
+                  ) : (
+                    <div role="radiogroup" aria-label={g.subcategory ?? "Package"} className="space-y-2">
+                      {g.items.map((p) => (
+                        <PickRow
+                          key={p.id}
+                          kind="radio"
+                          product={p}
+                          retail={priceOf(p)?.retail ?? 0}
+                          detail={p.seo_product_features
+                            .slice(0, 3)
+                            .map((f) => f.label)
+                            .join(" · ")}
+                          on={isPicked(p.id)}
+                          onToggle={() => toggle(p.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))}
+              {addOns.length > 0 && (
+                <section className="space-y-3">
+                  <h3 className="font-display text-base font-bold text-ink-900">
+                    {packageGroups.length ? "Add-ons" : "Products"}{" "}
+                    <span className="font-sans text-sm font-normal text-ink-500">· optional</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {addOns.map((p) => (
+                      <PickRow
+                        key={p.id}
+                        kind="checkbox"
+                        product={p}
+                        retail={priceOf(p)?.retail ?? 0}
+                        detail={p.description ?? ""}
+                        on={isPicked(p.id)}
+                        onToggle={() => toggle(p.id)}
+                      />
+                    ))}
+                  </div>
+                </section>
               )}
             </div>
           )}
 
           {current === "terms" && (
             <div className="space-y-5">
-              <div>
-                <h2 className="font-display text-xl font-bold text-ink-900">When does it start?</h2>
-                <p className="text-sm text-ink-500">Set the start month and how long each product runs.</p>
-              </div>
+              <StepHead
+                title="When does it start, and for how long?"
+                text="Most estimates use one length for everything."
+              />
               <FormField label="Start month" htmlFor="seo-start" className="max-w-xs">
-                <Input
+                <Combobox
                   id="seo-start"
-                  type="month"
-                  value={draft.start_month.slice(0, 7)}
-                  onChange={(e) => e.target.value && set({ start_month: `${e.target.value}-01` })}
+                  clearable={false}
+                  value={draft.start_month}
+                  onChange={(v) => v && set({ start_month: v })}
+                  options={startMonths(draft.start_month).map((m) => ({ value: m, label: monthLabel(m, 0, "long") }))}
                 />
               </FormField>
-              <ul className="divide-y divide-ink-100 rounded-xl border border-ink-200">
-                {items.map((it) => {
-                  const pk = draft.picked.find((p) => p.product_id === it.product.id)!;
-                  const patch = (c: Partial<PickedItem>) =>
-                    set({ picked: draft.picked.map((p) => (p.product_id === pk.product_id ? { ...p, ...c } : p)) });
-                  return (
-                    <li key={it.product.id} className="flex flex-wrap items-end gap-x-5 gap-y-3 p-4">
-                      <div className="min-w-48 flex-1">
-                        <p className="font-medium text-ink-900">{it.product.name}</p>
-                        <p className="text-sm text-ink-600">{rate(it.product)}</p>
-                      </div>
-                      {it.billing_type === "monthly" && (
-                        <FormField label="Months" htmlFor={`term-${pk.product_id}`} className="w-24">
-                          <Input
-                            id={`term-${pk.product_id}`}
-                            type="number"
-                            min={1}
-                            max={60}
-                            value={pk.term_months}
-                            onChange={(e) =>
-                              patch({ term_months: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })
-                            }
+              {monthlyItems.length ? (
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-ink-700" id="seo-term">
+                    Contract length
+                  </p>
+                  <Segmented
+                    className="ui-mode w-full sm:w-auto"
+                    value={perItem ? "" : String(sharedTerm ?? "")}
+                    onChange={(v) => setTerm(Number(v))}
+                    options={TERMS.map((n) => ({ value: String(n), label: `${n} months` }))}
+                  />
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
+                      onClick={() =>
+                        perItem ? setTerm(TERMS.includes(sharedTerm ?? 0) ? sharedTerm! : 12) : setPerItem(true)
+                      }
+                    >
+                      {perItem ? "Use one length for everything" : "Set a length per product"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-ink-600">Only one-time items are picked, so there is no contract length.</p>
+              )}
+              {perItem && (
+                <ul className="divide-y divide-ink-100 rounded-xl border border-ink-200">
+                  {items.map((it) => {
+                    const pk = draft.picked.find((p) => p.product_id === it.product.id)!;
+                    const patch = (c: Partial<PickedItem>) =>
+                      set({ picked: draft.picked.map((p) => (p.product_id === pk.product_id ? { ...p, ...c } : p)) });
+                    return (
+                      <li key={it.product.id} className="flex flex-wrap items-end gap-x-5 gap-y-3 p-4">
+                        <div className="min-w-48 flex-1">
+                          <p className="font-medium text-ink-900">{it.product.name}</p>
+                          <p className="text-sm text-ink-600">{rate(it.product)}</p>
+                        </div>
+                        {it.billing_type === "monthly" && (
+                          <FormField label="Months" htmlFor={`term-${pk.product_id}`} className="w-24">
+                            <Input
+                              id={`term-${pk.product_id}`}
+                              type="number"
+                              min={1}
+                              max={60}
+                              value={pk.term_months}
+                              onChange={(e) =>
+                                patch({ term_months: Math.min(60, Math.max(1, Number(e.target.value) || 1)) })
+                              }
+                            />
+                          </FormField>
+                        )}
+                        <FormField label="Starts" className="w-40">
+                          <Combobox
+                            aria-label={`${it.product.name} starts`}
+                            clearable={false}
+                            value={String(pk.start_offset)}
+                            onChange={(v) => patch({ start_offset: Number(v) || 0 })}
+                            options={Array.from({ length: 12 }, (_, i) => ({
+                              value: String(i),
+                              label: monthLabel(draft.start_month, i),
+                              hint: i ? `Month ${i + 1}` : "First month",
+                            }))}
                           />
                         </FormField>
-                      )}
-                      <FormField label="Starts" className="w-40">
-                        <Combobox
-                          aria-label={`${it.product.name} starts`}
-                          clearable={false}
-                          value={String(pk.start_offset)}
-                          onChange={(v) => patch({ start_offset: Number(v) || 0 })}
-                          options={Array.from({ length: 12 }, (_, i) => ({
-                            value: String(i),
-                            label: monthLabel(draft.start_month, i),
-                            hint: i ? `Month ${i + 1}` : "First month",
-                          }))}
-                        />
-                      </FormField>
-                      <p className="ml-auto w-28 pb-2.5 text-right text-sm font-semibold tabular-nums text-ink-900">
-                        {amount(lineTotal(it))}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-              <FormField label="Notes (staff only)" htmlFor="seo-notes">
+                        <p className="ml-auto w-28 pb-2.5 text-right text-sm font-semibold tabular-nums text-ink-900">
+                          {amount(lineTotal(it))}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <FormField label="Notes (for staff, not on the proposal)" htmlFor="seo-notes">
                 <Textarea
                   id="seo-notes"
                   value={draft.notes}
@@ -731,16 +814,24 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           className="xl:sticky xl:top-28"
           monthly={totals.monthly}
           hint={items.length ? undefined : "Pick a package and the price shows here."}
+          footer={clientName ? `For ${clientName}${marketId ? ` · ${marketName(lookups, marketId)}` : ""}` : undefined}
           lines={[
             ...items.map((i) => ({
-              label: i.product.name,
+              label: (
+                <>
+                  {i.product.name}{" "}
+                  <span className="ui-chip ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-600">
+                    {i.billing_type === "monthly" ? `${i.term_months} mo` : "one time"}
+                  </span>
+                </>
+              ),
               value: `${amount(i.retail_price)}${i.billing_type === "monthly" ? "/mo" : ""}`,
             })),
             ...(totals.oneTime ? [{ label: "One time", value: amount(totals.oneTime) }] : []),
             ...(schedule.length
               ? [
                   {
-                    label: `Contract total, ${schedule.length} months`,
+                    label: "Contract total",
                     value: amount(totals.contractTotal),
                     strong: true,
                   },
@@ -763,79 +854,87 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   );
 }
 
-/** Packages of one group side by side: price, choose, what makes each different; what all include, once. */
+/** Packages of one group as a table: a column per package (price, Choose), a row per feature that differs. */
 function ComparePackages({
   title,
   packages,
-  rate,
+  retail,
   isPicked,
   onToggle,
 }: {
   title: string;
   packages: Product[];
-  rate: (p: Product) => string;
+  retail: (p: Product) => number;
   isPicked: (id: string) => boolean;
   onToggle: (id: string) => void;
 }) {
   const { common, differing } = splitFeatures(
     packages.map((p) => ({ id: p.id, features: p.seo_product_features.map((f) => f.label) })),
   );
+  // Rows: every differing feature once, in the order the packages list them.
+  const rows = [...new Set(packages.flatMap((p) => differing.get(p.id) ?? []))];
   return (
-    <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-ink-800">
-        {title} <span className="font-normal text-ink-500">· choose one package</span>
-      </h3>
-      <div
-        role="radiogroup"
-        aria-label={title}
-        className={cn("grid gap-3 sm:grid-cols-2", packages.length > 2 && "lg:grid-cols-3")}
-      >
-        {packages.map((p) => {
-          const on = isPicked(p.id);
-          const extra = differing.get(p.id) ?? [];
-          return (
-            <div
-              key={p.id}
-              className={cn(
-                "flex flex-col rounded-xl border bg-white p-4",
-                on ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20" : "border-ink-200",
-              )}
-            >
-              <p className="font-semibold text-ink-900">{p.name}</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink-900">{rate(p)}</p>
-              {p.description && <p className="mt-1 text-sm text-ink-600">{p.description}</p>}
-              {extra.length > 0 && (
-                <ul className="mt-3 space-y-1.5 text-sm text-ink-800">
-                  {extra.map((f) => (
-                    <li key={f} className="flex gap-2">
-                      <Check className="mt-0.5 size-4 shrink-0 text-brand-600" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-auto pt-4">
-                <Button
-                  role="radio"
-                  aria-checked={on}
-                  // Not a primary: Next is the one main button of the step.
-                  className={cn("w-full", on && "border-brand-500 bg-white text-brand-700 hover:bg-white")}
-                  variant="outline"
-                  onClick={() => onToggle(p.id)}
-                >
-                  {on ? (
-                    <>
-                      <Check />
-                      Chosen
-                    </>
-                  ) : (
-                    "Choose"
-                  )}
-                </Button>
-              </div>
-            </div>
-          );
-        })}
+    <div className="space-y-3">
+      <div role="radiogroup" aria-label={title} className="overflow-x-auto rounded-xl border border-ink-200 bg-white">
+        <table className="ui-compare w-full min-w-[520px] text-sm">
+          <thead>
+            <tr>
+              <th className="w-1/3" />
+              {packages.map((p) => {
+                const on = isPicked(p.id);
+                return (
+                  <th key={p.id} className={cn("p-2 align-top font-normal", on && "bg-brand-50")}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => onToggle(p.id)}
+                      className="flex w-full flex-col items-center gap-1 rounded-lg px-2 py-2 text-center hover:bg-ink-50"
+                    >
+                      <span className="font-semibold text-ink-900">{p.name}</span>
+                      <span className="font-display text-xl font-bold text-emerald-700 tabular-nums">
+                        {amount(retail(p))}
+                        {p.billing_type === "monthly" && <span className="text-xs font-medium">/mo</span>}
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-1 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold [&_svg]:size-3.5",
+                          on ? "bg-brand-600 text-white" : "border border-ink-200 text-ink-700",
+                        )}
+                      >
+                        {on && <Check />}
+                        {on ? "Chosen" : "Choose"}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-100 border-t border-ink-100">
+            {rows.map((f) => (
+              <tr key={f}>
+                <th scope="row" className="px-4 py-2.5 text-left font-normal text-ink-700">
+                  {f}
+                </th>
+                {packages.map((p) => {
+                  const has = (differing.get(p.id) ?? []).includes(f);
+                  return (
+                    <td key={p.id} className={cn("px-2 py-2.5 text-center", isPicked(p.id) && "bg-brand-50")}>
+                      {has ? (
+                        <Check className="mx-auto size-4 text-emerald-600" aria-label="Included" />
+                      ) : (
+                        <span className="text-ink-300">
+                          —<span className="sr-only">Not included</span>
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {common.length > 0 && (
         <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-4">
@@ -843,15 +942,98 @@ function ComparePackages({
           <ul className="grid gap-x-6 gap-y-1.5 text-sm text-ink-700 sm:grid-cols-2">
             {common.map((f) => (
               <li key={f} className="flex gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-ink-400" />
+                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                 {f}
               </li>
             ))}
           </ul>
         </div>
       )}
-    </section>
+    </div>
   );
+}
+
+/** One product to pick: icon tile, name and detail, price (green), then a radio dot or a checkbox. */
+function PickRow({
+  kind,
+  product,
+  retail,
+  detail,
+  on,
+  onToggle,
+}: {
+  kind: "radio" | "checkbox";
+  product: Product;
+  retail: number;
+  detail: string;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  const Icon = kind === "radio" ? Layers : Plus;
+  const monthly = product.billing_type === "monthly";
+  return (
+    <button
+      type="button"
+      role={kind}
+      aria-checked={on}
+      onClick={onToggle}
+      className={cn(
+        "ui-pick flex w-full items-center gap-3 rounded-xl border bg-white px-4 py-3 text-left transition",
+        on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100 hover:border-ink-300",
+      )}
+    >
+      <span className="ui-section-icon grid size-10 shrink-0 place-items-center rounded-xl border border-ink-200 bg-white text-ink-600">
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-ink-900">{product.name}</span>
+        {detail && <span className="block text-sm text-ink-500">{detail}</span>}
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="block font-semibold text-emerald-700 tabular-nums">
+          {amount(retail)}
+          {monthly ? "/mo" : ""}
+        </span>
+        <span className="block text-xs text-ink-500">{monthly ? "monthly" : "one time"}</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-5 shrink-0 place-items-center border-2",
+          kind === "checkbox" ? "rounded-md" : "rounded-full",
+          on ? "border-brand-600 bg-brand-600 text-white" : "border-ink-300",
+        )}
+      >
+        {on && <Check className="size-3" />}
+      </span>
+    </button>
+  );
+}
+
+/** A step's title and one line under it. */
+function StepHead({ title, text }: { title: string; text: string }) {
+  return (
+    <div>
+      <h2 className="font-display text-xl font-bold text-ink-900">{title}</h2>
+      <p className="text-sm text-ink-500">{text}</p>
+    </div>
+  );
+}
+
+const TERMS = [6, 12, 24];
+
+/** The next 12 months to start in (and the saved one, if it is earlier). */
+function startMonths(current: string): string[] {
+  const first = firstOfMonth();
+  const list = Array.from({ length: 12 }, (_, i) => addMonths(first, i));
+  return current < first ? [current, ...list] : list;
+}
+
+/** YYYY-MM-01 `offset` months after `start`. */
+function addMonths(start: string, offset: number): string {
+  const [y, m] = start.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + offset, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
 /**
@@ -864,14 +1046,12 @@ function ClientPicker({
   value,
   onPick,
   placeOf,
-  where,
 }: {
   orgs: Org[];
   loading: boolean;
   value: string;
   onPick: (id: string) => void;
   placeOf: (o: Org) => string;
-  where: string | null;
 }) {
   const [q, setQ] = useState("");
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -881,7 +1061,7 @@ function ClientPicker({
   const shown = matches.slice(0, SHOW_CLIENTS);
   return (
     <div>
-      <FormField label="Find a client" htmlFor="seo-client" hint={where ? `Clients in ${where}.` : undefined}>
+      <FormField label="Find a client" htmlFor="seo-client">
         <Input
           id="seo-client"
           type="search"
@@ -909,7 +1089,7 @@ function ClientPicker({
                 on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100 hover:border-ink-300",
               )}
             >
-              <Avatar name={o.name} className="rounded-xl" />
+              <OrgAvatar name={o.name} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-ink-900">{o.name}</span>
                 {meta && <span className="block truncate text-sm text-ink-500">{meta}</span>}
