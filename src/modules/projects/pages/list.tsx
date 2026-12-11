@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
@@ -6,7 +7,6 @@ import { Can, usePermission } from "@/platform/permissions/use-permission";
 import { PageHeader } from "@/platform/layout/states";
 import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
 import { Board, Draggable, DropColumn, MoveMenu } from "@/components/ui/board";
 import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
 import { Tabs, useTabParam } from "@/components/ui/tabs";
@@ -113,7 +113,7 @@ export default function ProjectsPage() {
       render: (r) => (
         <span className="flex -space-x-1.5" title={r.owners.map((o) => personName(people, o)).join(", ")}>
           {r.owners.slice(0, 3).map((o) => (
-            <Avatar key={o} name={personName(people, o)} size="sm" className="ring-2 ring-white" />
+            <PersonAvatar key={o} id={o} name={personName(people, o)} size="sm" className="ring-2 ring-white" />
           ))}
         </span>
       ),

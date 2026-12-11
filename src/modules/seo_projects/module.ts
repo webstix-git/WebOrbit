@@ -6,8 +6,9 @@ const Estimates = lazy(() => import("./pages/estimates"));
 const EstimateForm = lazy(() => import("./pages/estimate-form"));
 const EstimateDetail = lazy(() => import("./pages/estimate-detail"));
 const Proposal = lazy(() => import("./pages/proposal"));
-const Orders = lazy(() => import("./pages/orders"));
-const OrderDetail = lazy(() => import("./pages/order-detail"));
+const Projects = lazy(() => import("./pages/projects"));
+const ProjectDetail = lazy(() => import("./pages/project-detail"));
+const OldOrderLink = lazy(() => import("./pages/old-order-link"));
 const Catalog = lazy(() => import("./pages/catalog"));
 const ProductPage = lazy(() => import("./pages/product"));
 const ProposalSettings = lazy(() => import("./pages/proposal-settings"));
@@ -19,13 +20,13 @@ const PortalProjects = lazy(() => import("./pages/portal-projects"));
 const PortalProject = lazy(() => import("./pages/portal-project"));
 
 /**
- * SEO Projects (docs/product/seo-projects-scope.md): estimate → proposal (PowerPoint) → approved → order.
- * Rebuilt from the MWF Estimator for both brands. An approved order is the SEO project.
+ * SEO Projects (docs/product/seo-projects-scope.md): estimate → proposal (PowerPoint) → approved → project.
+ * Rebuilt from the MWF Estimator for both brands. An approved estimate becomes an SEO project (table seo_orders).
  */
 export default defineModule({
   id: "seo_projects",
   name: "SEO Projects",
-  description: "Estimates, proposals and SEO orders",
+  description: "Estimates, proposals and SEO projects",
   icon: Rocket,
   layer: "operational",
   sort: 25,
@@ -36,10 +37,12 @@ export default defineModule({
       pages: [
         { path: "", component: Estimates, nav: { label: "Estimates", icon: FileSpreadsheet } },
         { path: "new", component: EstimateForm, permission: "seo_projects.create" },
-        { path: "orders", component: Orders, nav: { label: "Orders", icon: Rocket } },
-        { path: "orders/:id", component: OrderDetail },
-        { path: "orders/:id/messages/new", component: MessageNew },
-        { path: "orders/:id/messages/:thread", component: MessagePage },
+        { path: "projects", component: Projects, nav: { label: "Projects", icon: Rocket } },
+        { path: "projects/:id", component: ProjectDetail },
+        { path: "projects/:id/messages/new", component: MessageNew },
+        { path: "projects/:id/messages/:thread", component: MessagePage },
+        // Links from before the rename (/orders/...) still work.
+        { path: "orders/*", component: OldOrderLink },
         { path: "activity", component: ActivityPage, nav: { label: "Activity", icon: Activity } },
         {
           path: "catalog",

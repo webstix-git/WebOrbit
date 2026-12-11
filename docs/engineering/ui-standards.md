@@ -41,6 +41,12 @@ Detail /admin/<module>/:id         RecordHeader view (Back · title · badges ·
 - Filters a link can preset (e.g. `/admin/domains?client=<id>`) are just `FilterDef` keys.
 - Text: sentence case, short, no "successfully". Toasts name the thing: `Client "Acme" created.`
 
+## People
+
+Show a person with `PersonAvatar` (`src/platform/auth/avatars.tsx`): their profile picture, else initials. It needs
+only the profile id and a name, works across companies (the `avatars` RPC returns only id + picture path) and batches
+every avatar on a screen into one request. Use the plain `Avatar` only for things that are not people.
+
 ## Rich text and attachments
 
 Where people write formatted text (e.g. SEO messages), use `RichTextEditor` and `FilePicker`/`FileList` from

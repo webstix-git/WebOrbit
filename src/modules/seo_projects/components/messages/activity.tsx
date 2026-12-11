@@ -38,7 +38,7 @@ export function ActivityFeed({ limit = 60, compact }: { limit?: number; compact?
   const href = (i: ActivityItem) =>
     portal
       ? `/portal/seo_projects/${i.order_id}/messages/${i.thread_id}`
-      : `/admin/seo_projects/orders/${i.order_id}/messages/${i.thread_id}`;
+      : `/admin/seo_projects/projects/${i.order_id}/messages/${i.thread_id}`;
 
   // Projects in order of their newest activity; items newest first within each.
   const groups = new Map<string, ActivityItem[]>();
@@ -57,7 +57,11 @@ export function ActivityFeed({ limit = 60, compact }: { limit?: number; compact?
         <Card key={items[0].order_id}>
           <div className="border-b border-ink-100 px-5 py-3">
             <Link
-              to={portal ? `/portal/seo_projects/${items[0].order_id}` : `/admin/seo_projects/orders/${items[0].order_id}`}
+              to={
+                portal
+                  ? `/portal/seo_projects/${items[0].order_id}`
+                  : `/admin/seo_projects/projects/${items[0].order_id}`
+              }
               className="font-semibold text-ink-900 hover:underline"
             >
               {items[0].order_name || items[0].order_code}
@@ -68,11 +72,20 @@ export function ActivityFeed({ limit = 60, compact }: { limit?: number; compact?
             {items.slice(0, compact ? 5 : undefined).map((i) => {
               const label = dayLabel(i.at, me.timezone);
               return (
-                <li key={`${i.kind}-${i.id}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5", i.is_private && "ui-private")}>
+                <li
+                  key={`${i.kind}-${i.id}`}
+                  className={cn(
+                    "flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5",
+                    i.is_private && "ui-private",
+                  )}
+                >
                   <Badge tone={KIND[i.kind].tone} className="w-20 justify-center">
                     {KIND[i.kind].label}
                   </Badge>
-                  <Link to={href(i)} className="min-w-0 flex-1 truncate text-sm font-medium text-brand-700 hover:underline">
+                  <Link
+                    to={href(i)}
+                    className="min-w-0 flex-1 truncate text-sm font-medium text-brand-700 hover:underline"
+                  >
                     {i.text}
                     {i.kind === "file" && <span className="font-normal text-ink-500"> · {i.thread_title}</span>}
                   </Link>

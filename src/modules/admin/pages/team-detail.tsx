@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@/platform/data/use-query";
@@ -5,7 +6,6 @@ import { usePermission } from "@/platform/permissions/use-permission";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { RecordHeader, useEditable, ViewFields } from "@/platform/layout/detail-page";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
@@ -118,7 +118,7 @@ function TeamRecord({
             <ul className="divide-y divide-ink-100" data-testid="team-people">
               {members.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 px-5 py-3">
-                  <Avatar name={personName(m.person!)} size="sm" />
+                  <PersonAvatar id={m.profile_id} name={personName(m.person!)} size="sm" />
                   <Link to={`/admin/admin/users/${m.profile_id}`} className="font-medium text-ink-900 hover:underline">
                     {personName(m.person!)}
                   </Link>

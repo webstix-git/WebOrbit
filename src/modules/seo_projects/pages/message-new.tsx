@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api } from "../api";
 import { RichTextEditor } from "../components/messages/editor";
-import { byCompany, FilePicker } from "../components/messages/parts";
+import { byCompany, FilePicker, PersonRow } from "../components/messages/parts";
 import { isWebstixStaff, useMessagePaths } from "../components/messages/thread-list";
 import { isBlank } from "../lib/html";
 import { messagesApi } from "../messages-api";
@@ -22,7 +22,7 @@ import { messagesApi } from "../messages-api";
 const WEBSTIX = "Webstix";
 
 /**
- * New message on an order (admin) or project (portal): title, rich text, files, who to notify. Webstix staff can
+ * New message on an SEO project (admin or portal): title, rich text, files, who to notify. Webstix staff can
  * make it private: then only Webstix people can be notified, and nobody else will ever see it.
  */
 export default function MessageNew() {
@@ -49,7 +49,9 @@ export default function MessageNew() {
   const others = members.filter((m) => m.profile_id !== me.id);
   const eligible = others.filter((m) => !isPrivate || (m.kind === "staff" && m.company === WEBSTIX));
   // Everyone on the order is ticked to start with; a private message only keeps Webstix people.
-  const chosen = new Set([...(notify ?? new Set(others.map((m) => m.profile_id)))].filter((p) => eligible.some((m) => m.profile_id === p)));
+  const chosen = new Set(
+    [...(notify ?? new Set(others.map((m) => m.profile_id)))].filter((p) => eligible.some((m) => m.profile_id === p)),
+  );
   const toggle = (p: string) => {
     const next = new Set(chosen);
     if (next.has(p)) next.delete(p);
@@ -76,7 +78,11 @@ export default function MessageNew() {
           toast.error(`Posted, but a file did not upload: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
-      toast.success(chosen.size ? `Message posted. ${chosen.size} ${chosen.size === 1 ? "person" : "people"} notified.` : "Message posted.");
+      toast.success(
+        chosen.size
+          ? `Message posted. ${chosen.size} ${chosen.size === 1 ? "person" : "people"} notified.`
+          : "Message posted.",
+      );
       navigate(paths.thread(threadId), { replace: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -90,7 +96,7 @@ export default function MessageNew() {
         backTo={paths.project}
         backLabel={order.name || order.code}
         title="New message"
-        subtitle={`${order.name || "Order"} · ${order.code}`}
+        subtitle={`${order.name || "Project"} · ${order.code}`}
         mode="create"
         busy={busy}
         saveLabel="Post message"
@@ -134,12 +140,16 @@ export default function MessageNew() {
           </p>
           {!eligible.length && (
             <p className="mt-3 text-sm text-ink-500">
-              {isPrivate ? "No other Webstix people on this order." : "Nobody else on this order yet."}
+              {isPrivate ? "No other Webstix people on this project." : "Nobody else on this project yet."}
             </p>
           )}
           {eligible.length > 1 && (
             <div className="mt-3 flex gap-3 text-xs">
-              <button type="button" className="text-brand-700 hover:underline" onClick={() => setNotify(new Set(eligible.map((m) => m.profile_id)))}>
+              <button
+                type="button"
+                className="text-brand-700 hover:underline"
+                onClick={() => setNotify(new Set(eligible.map((m) => m.profile_id)))}
+              >
                 Select all
               </button>
               <button type="button" className="text-brand-700 hover:underline" onClick={() => setNotify(new Set())}>
@@ -161,7 +171,7 @@ export default function MessageNew() {
                           checked={chosen.has(m.profile_id)}
                           onChange={() => toggle(m.profile_id)}
                         />
-                        {m.display_name}
+                        <PersonRow id={m.profile_id} name={m.display_name} />
                       </label>
                     </li>
                   ))}

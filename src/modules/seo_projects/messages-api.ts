@@ -77,6 +77,9 @@ const rpc = async <T>(fn: string, args: Record<string, unknown>) => {
   return data as T;
 };
 
+/** "Read" saves still on their way: the thread list waits for them, so going back never shows a stale dot. */
+const savingReads = new Set<Promise<unknown>>();
+
 export const messagesApi = {
   threads: (orderId: string) =>
     supabase
@@ -91,6 +94,7 @@ export const messagesApi = {
   /** When I last opened each message (own rows only). */
   reads: async (threadIds: string[]) => {
     if (!threadIds.length) return new Map<string, string>();
+    await Promise.allSettled(savingReads); // a message just opened counts as read in the list
     const rows = unwrap(
       await supabase.from("seo_thread_reads").select("thread_id, last_read_at").in("thread_id", threadIds),
     ) as { thread_id: string; last_read_at: string }[];
@@ -146,11 +150,18 @@ export const messagesApi = {
     ),
   deleteThread: (id: string) => rpc<null>("seo_delete_thread", { p_thread: id }),
   deleteComment: (id: string) => rpc<null>("seo_delete_comment", { p_comment: id }),
-  markRead: (id: string) => rpc<null>("seo_mark_read", { p_thread: id }),
+  markRead: (id: string) => {
+    const p = rpc<null>("seo_mark_read", { p_thread: id });
+    savingReads.add(p);
+    void p.finally(() => savingReads.delete(p)).catch(() => undefined);
+    return p;
+  },
   subscribe: (threadId: string, people: string[]) =>
     rpc<null>("seo_subscribe", { p_thread: threadId, p_people: people }),
   subscribeMe: async (threadId: string, me: string) =>
-    unwrap(await supabase.from("seo_thread_subscribers").insert({ thread_id: threadId, profile_id: me }).select("thread_id")),
+    unwrap(
+      await supabase.from("seo_thread_subscribers").insert({ thread_id: threadId, profile_id: me }).select("thread_id"),
+    ),
   unsubscribeMe: async (threadId: string, me: string) =>
     unwrap(
       await supabase
@@ -233,7 +244,13 @@ export const messagesApi = {
     // Embedded parents are single rows (many-to-one); the untyped client cannot know that.
     type O = { order_id: string; created_at: string; seo_orders: { code: string; name: string } | null };
     type T = { thread_id: string; seo_threads: { title: string; is_private: boolean } | null };
-    type ThreadRow = O & { id: string; title: string; is_private: boolean; author_name: string; author_company: string };
+    type ThreadRow = O & {
+      id: string;
+      title: string;
+      is_private: boolean;
+      author_name: string;
+      author_company: string;
+    };
     type CommentRow = O & T & { id: string; author_name: string; author_company: string };
     type FileRow = O & T & { id: string; name: string };
     const items: ActivityItem[] = [
@@ -291,7 +308,11 @@ export const messagesApi = {
   watch: (orderId: string, onChange: () => void) => {
     const channel = supabase
       .channel(`seo-messages-${orderId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "seo_threads", filter: `order_id=eq.${orderId}` }, onChange)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "seo_threads", filter: `order_id=eq.${orderId}` },
+        onChange,
+      )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "seo_thread_comments", filter: `order_id=eq.${orderId}` },

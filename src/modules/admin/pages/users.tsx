@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { Link } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 import { useQuery } from "@/platform/data/use-query";
@@ -5,7 +6,6 @@ import { Can } from "@/platform/permissions/use-permission";
 import { PageHeader } from "@/platform/layout/states";
 import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
 import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
 import { api, type ProfileRow, type TeamRow } from "../api";
 
@@ -21,7 +21,7 @@ const columns: Column<Row>[] = [
     sortValue: personName,
     render: (p) => (
       <Link to={`/admin/admin/users/${p.id}`} className="flex items-center gap-3">
-        <Avatar name={personName(p)} size="sm" />
+        <PersonAvatar id={p.id} name={personName(p)} size="sm" />
         <span className="min-w-0">
           <span className="block font-medium text-ink-900">{p.display_name || p.full_name || "—"}</span>
           <span className="block text-xs text-ink-500">{p.email}</span>

@@ -16,6 +16,7 @@ node scripts/import-projects.mjs --source <snapshot ref> --all --apply   # every
 node scripts/import-clients.mjs --source <snapshot ref> [--apply]        # every client and contact
 node scripts/import-domains.mjs --source <snapshot ref> [--apply]        # domains and services (after clients)
 node scripts/import-staff.mjs --source <snapshot ref> [--apply]          # staff not in WebOrbit yet
+node scripts/import-avatars.mjs --source <snapshot ref> [--apply]        # profile pictures (after staff/clients)
 node scripts/import-tasks.mjs --source <snapshot ref> [--apply]          # Day Planner (after projects)
 node scripts/import-passwords.mjs --source <snapshot ref> [--apply]      # old passwords for imported logins
 ```
@@ -108,3 +109,11 @@ Day Planner rules ([tasks-scope.md §7](../product/tasks-scope.md)):
 
 Not yet: client portal logins (74 old client users; contacts are not linked to logins yet) and the `legacy` archive
 schema.
+
+## Profile pictures (2026-12-11)
+
+`import-avatars.mjs` copies each person's picture from the old portal: the snapshot's `profiles.avatar_url` points at
+the old app's public `avatars` bucket; the file is downloaded (plain GET, read-only), checked (image, at most 2 MB) and
+stored in WebOrbit's public `avatars` bucket as `<profile id>/<hash>.<ext>` (`profiles.avatar_path`). Matched by id,
+else email; people who already have a picture are skipped (`--force` replaces). Dev, 2026-12-11: 63 old pictures,
+62 copied, 1 person not in WebOrbit. People change their own picture in My profile.

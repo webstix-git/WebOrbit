@@ -9,7 +9,7 @@ import { api } from "../api";
 import { when } from "../data";
 import { ActivityFeed } from "../components/messages/activity";
 
-/** Portal: the client's SEO projects (orders they were added to) and the latest activity on them. */
+/** Portal: the client's SEO projects (the ones they were added to) and the latest activity on them. */
 export default function PortalProjects() {
   const me = useMe();
   const q = useQuery(() => api.orders(), [], { key: `seo:portal-orders:${me.id}` });
@@ -28,7 +28,10 @@ export default function PortalProjects() {
           <ul className="divide-y divide-ink-100">
             {q.data.map((o) => (
               <li key={o.id}>
-                <Link to={`/portal/seo_projects/${o.id}`} className="flex items-center gap-3 px-5 py-4 hover:bg-ink-50/70">
+                <Link
+                  to={`/portal/seo_projects/${o.id}`}
+                  className="flex items-center gap-3 px-5 py-4 hover:bg-ink-50/70"
+                >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink-900">{o.name || o.code}</p>
                     <p className="text-xs text-ink-500">

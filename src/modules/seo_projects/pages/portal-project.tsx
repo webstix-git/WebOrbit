@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils";
 import { api } from "../api";
-import { byCompany } from "../components/messages/parts";
+import { byCompany, PersonRow } from "../components/messages/parts";
 import { ThreadList } from "../components/messages/thread-list";
 
 const TABS = ["messages", "reports"] as const;
@@ -79,9 +79,11 @@ export default function PortalProject() {
             {byCompany(members, ["Webstix", "Midwest Family Support"]).map(([company, rows]) => (
               <div key={company}>
                 <p className="mb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
-                <ul className="space-y-0.5 text-sm text-ink-800">
+                <ul className="space-y-1.5 text-sm text-ink-800">
                   {rows.map((m) => (
-                    <li key={m.id}>{m.display_name}</li>
+                    <li key={m.id}>
+                      <PersonRow id={m.profile_id} name={m.display_name} />
+                    </li>
                   ))}
                 </ul>
               </div>

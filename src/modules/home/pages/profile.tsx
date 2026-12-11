@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/platform/layout/states";
 import { TIMEZONES } from "@/lib/timezones";
 import { PasswordCard } from "./password-card";
+import { AvatarCard } from "./avatar-card";
 
 export default function ProfilePage() {
   const me = useMe();
@@ -33,6 +34,7 @@ export default function ProfilePage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader title="My profile" description={me.email} />
+      <AvatarCard />
       <Card>
         <CardHeader
           title="Details"

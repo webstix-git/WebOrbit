@@ -19,7 +19,7 @@ import { canSeeCost, loadLookups, personName, placeOf, regenerateSlides, totalsO
 import { money, monthLabel } from "../lib/pricing";
 import { STATUS_TONE } from "./estimates";
 
-/** One estimate, read-only. Edit reopens the wizard; Approve turns it into an order and locks it. */
+/** One estimate, read-only. Edit reopens the wizard; Approve turns it into a project and locks it. */
 export default function EstimateDetail() {
   const { id = "" } = useParams();
   const me = useMe();
@@ -65,14 +65,14 @@ export default function EstimateDetail() {
     if (status === "approved") {
       const ok = await confirm({
         title: `Approve ${e.code}?`,
-        message: "This creates the SEO order and locks the estimate. It cannot be edited or deleted afterwards.",
+        message: "This creates the SEO project and locks the estimate. It cannot be edited or deleted afterwards.",
         confirmLabel: "Approve",
       });
       if (!ok) return;
     }
     await run(
       () => api.setStatus(e.id, status),
-      status === "approved" ? "Approved. The order is ready." : `Marked ${STATUS_LABEL[status].toLowerCase()}.`,
+      status === "approved" ? "Approved. The project is ready." : `Marked ${STATUS_LABEL[status].toLowerCase()}.`,
     );
   }
 
@@ -161,12 +161,12 @@ export default function EstimateDetail() {
         <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-emerald-200 bg-emerald-50/60 p-4">
           <p className="flex items-center gap-2 text-sm text-emerald-900">
             <CheckCircle2 className="size-4" />
-            Approved{e.approved_at ? ` on ${when(e.approved_at, me.timezone)}` : ""}. Order {e.seo_orders.code} is the
-            SEO project.
+            Approved{e.approved_at ? ` on ${when(e.approved_at, me.timezone)}` : ""}. Project {e.seo_orders.code} is
+            ready.
           </p>
-          <LinkButton size="sm" to={`/admin/seo_projects/orders/${e.seo_orders.id}`}>
+          <LinkButton size="sm" to={`/admin/seo_projects/projects/${e.seo_orders.id}`}>
             <Rocket />
-            Open order
+            Open project
           </LinkButton>
         </Card>
       )}

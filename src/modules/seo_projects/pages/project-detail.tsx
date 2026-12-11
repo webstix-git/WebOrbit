@@ -19,7 +19,7 @@ import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
 import { api, type OrderStatus, type Report } from "../api";
 import { Investment } from "../components/investment";
-import { byCompany } from "../components/messages/parts";
+import { byCompany, PersonRow } from "../components/messages/parts";
 import { ThreadList } from "../components/messages/thread-list";
 import { messagesApi } from "../messages-api";
 import { canSeeCost, loadLookups, placeOf, totalsOf, when } from "../data";
@@ -43,7 +43,7 @@ function byMonth<T>(rows: T[], dateOf: (r: T) => string, timezone?: string) {
 }
 
 /**
- * An SEO order (the project). Both companies work here: Midwest staff on midwestportal.com and Webstix staff on
+ * An SEO project (table seo_orders). Both companies work here: Midwest staff on midwestportal.com and Webstix staff on
  * crm.webstix.com see the same messages, live; client people added under People see the public ones in the portal.
  */
 export default function OrderDetail() {
@@ -139,8 +139,8 @@ export default function OrderDetail() {
   return (
     <div>
       <RecordHeader
-        backTo="/admin/seo_projects/orders"
-        backLabel="Orders"
+        backTo="/admin/seo_projects/projects"
+        backLabel="Projects"
         title={client}
         subtitle={`${order.code} · ${placeOf(lookups, order.brand_id, order.market_id)} · ${brandConfig(order.brand_id).name}`}
         badges={
@@ -246,7 +246,7 @@ export default function OrderDetail() {
 
         <div className="space-y-5 xl:sticky xl:top-20">
           <Card>
-            <CardHeader title="Order" />
+            <CardHeader title="Project" />
             <div className="space-y-4 p-5">
               <ViewFields
                 className="sm:grid-cols-1"
@@ -255,7 +255,7 @@ export default function OrderDetail() {
                   { label: "Start", value: monthLabel(e.start_month, 0, "long") },
                   { label: "Per month", value: money(totals.monthly) },
                   { label: "One-time", value: money(totals.oneTime), hidden: !totals.oneTime },
-                  { label: "Ordered", value: when(order.created_at, me.timezone) },
+                  { label: "Started", value: when(order.created_at, me.timezone) },
                 ]}
               />
               {can(me, "seo_projects.edit") && (
@@ -295,7 +295,11 @@ export default function OrderDetail() {
                   options={[
                     ...(people.data?.staff ?? [])
                       .filter((p) => !members.some((m) => m.profile_id === p.id))
-                      .map((p) => ({ value: `staff:${p.id}`, label: p.display_name, hint: brandConfig(p.brand_id).name })),
+                      .map((p) => ({
+                        value: `staff:${p.id}`,
+                        label: p.display_name,
+                        hint: brandConfig(p.brand_id).name,
+                      })),
                     ...(people.data?.clients ?? [])
                       .filter((c) => !c.profile_id || !members.some((m) => m.profile_id === c.profile_id))
                       .filter((c) => c.profile_id || c.email)
@@ -309,7 +313,7 @@ export default function OrderDetail() {
                   ]}
                 />
                 <Button disabled={!person || busy} onClick={() => void addPerson()}>
-                  {person.startsWith("invite:") ? "Invite and add" : "Add to order"}
+                  {person.startsWith("invite:") ? "Invite and add" : "Add to project"}
                 </Button>
                 <Button size="icon" variant="ghost" aria-label="Cancel" onClick={() => setAdding(false)}>
                   <X />
@@ -322,8 +326,11 @@ export default function OrderDetail() {
                   <p className="px-5 pt-1 pb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
                   <ul>
                     {rows.map((m) => (
-                      <li key={m.id} className="flex items-center justify-between gap-2 px-5 py-1.5 text-sm text-ink-800">
-                        {m.display_name}
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 px-5 py-1.5 text-sm text-ink-800"
+                      >
+                        <PersonRow id={m.profile_id} name={m.display_name} />
                         {canWork && (
                           <Button
                             size="icon"
@@ -331,9 +338,11 @@ export default function OrderDetail() {
                             aria-label={`Remove ${m.display_name}`}
                             onClick={() =>
                               void confirm({
-                                title: `Remove ${m.display_name} from this order?`,
+                                title: `Remove ${m.display_name} from this project?`,
                                 message:
-                                  m.kind === "client" ? "They will no longer see this project in the portal." : undefined,
+                                  m.kind === "client"
+                                    ? "They will no longer see this project in the portal."
+                                    : undefined,
                                 confirmLabel: "Remove",
                                 tone: "danger",
                               }).then((ok) => ok && void run(() => api.removeMember(m.id), "Removed."))
@@ -351,9 +360,9 @@ export default function OrderDetail() {
             </div>
           </Card>
           <p className="px-1 text-xs text-ink-500">
-            Messages appear live for everyone on this order. Email notifications start with the email service.{" "}
-            <Link to="/admin/seo_projects/orders" className="underline">
-              All orders
+            Messages appear live for everyone on this project. Email notifications start with the email service.{" "}
+            <Link to="/admin/seo_projects/projects" className="underline">
+              All projects
             </Link>
           </p>
         </div>

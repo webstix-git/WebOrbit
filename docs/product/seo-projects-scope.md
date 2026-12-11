@@ -4,8 +4,10 @@ Module `seo_projects` (`src/modules/seo_projects/`), migration `202612100001_seo
 `supabase/tests/012_seo_projects.sql`. Built 2026-12-10 from the Lovable "MWF Estimator" app, for both brands.
 A separate **SEO Reports** app comes next.
 
-**Flow:** estimate → proposal (PowerPoint) → approve → **order**. The approved order _is_ the SEO project (the old
-"SEO" project type in Projects is retired for new projects; the "SEO" task type will link a task to an order).
+**Flow:** estimate → proposal (PowerPoint) → approve → **project**. Approving an estimate creates the SEO project
+(called "order" until 2026-12-11: the table is still `seo_orders`, numbers changed from ORD-… to PRJ-…, and old
+`/admin/seo_projects/orders/…` links open the same page under `/projects/…`). The old "SEO" project type in Projects
+is retired for new projects; the "SEO" task type will link a task to an SEO project.
 
 ## Who does what
 
@@ -21,7 +23,7 @@ Permissions are on the existing roles and can be changed in Admin → Roles (`se
 approve, view_cost, manage_catalog, manage_templates`).
 
 **Webstix staff never sign in to the Midwest site.** They see Midwest orders on crm.webstix.com; Midwest staff see the
-same order on midwestportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
+same project on midwestportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
 
 ## Screens
 
@@ -40,10 +42,10 @@ same order on midwestportal.com. Messages appear live on both; clients see publi
   - Investment: start month, months per product (1–60), start month per product, sticky summary (cost and margin only
     for people allowed to see cost).
 - **Estimate**: details, status (Draft / Sent / Lost / Approve), investment and monthly schedule, Duplicate (re-priced
-  at today's prices), Delete (confirm). Approving asks first, creates the order and **locks** the estimate.
+  at today's prices), Delete (confirm). Approving asks first, creates the project and **locks** the estimate.
 - **Proposal**: slides from the company's templates, edit text and image, reorder, add, delete, rebuild; **Download
   .pptx** (made in the browser, cleaned so PowerPoint opens it without a repair prompt).
-- **Orders** and **order**: Messages, report links by month, People (Webstix, Midwest Family Support and the
+- **Projects** and **project** (`/admin/seo_projects/projects`): Messages, report links by month, People (Webstix, Midwest Family Support and the
   client's logins, grouped by company), investment, Active/Completed.
 - **Activity**: the latest messages, comments and files across your SEO projects, grouped by project and day.
 - **Campaigns & products** (catalog): products with package group, billing, features, price per market (off = not
@@ -55,7 +57,7 @@ same order on midwestportal.com. Messages appear live on both; clients see publi
 
 ## Messages (Basecamp-style, rebuilt 2026-12-11)
 
-Each order (= SEO project) has **messages**: a title, a rich-text body (bold, italic, lists, links, headings, quotes)
+Each SEO project has **messages**: a title, a rich-text body (bold, italic, lists, links, headings, quotes)
 and attachments (up to 25 MB each). People reply with **comments**, which can also have files. Everything updates live.
 
 - **Three companies take part**: Webstix, Midwest Family Support and the client. Bylines show name and company;
@@ -72,11 +74,14 @@ and attachments (up to 25 MB each). People reply with **comments**, which can al
 - Message HTML is cleaned (DOMPurify, a short list of tags) when saved and again when shown.
 - Files: private bucket `seo-messages`, `<brand>/<order>/<thread>/…`, readable only by people who can see the message.
 
+People are shown with their **profile picture** (initials when they have none) in messages, comments, subscribers
+and People, on both sites and in the portal.
+
 ### Clients in the portal
 
-Clients are **added per project** in the order's People card: pick a contact of the order's client. A contact with no
+Clients are **added per project** in the project's People card: pick a contact of the project's client. A contact with no
 login is invited by email (Edge Function `seo-invite-client`: client login, `client_user` role, linked to the contact
-and added to the order). They then see **SEO Projects** in the portal (`/portal/seo_projects`): their projects, the
+and added to the project). They then see **SEO Projects** in the portal (`/portal/seo_projects`): their projects, the
 latest activity, and per project **Messages** (public only; they can post and comment) and **Reports**. No prices,
 estimates or investment. Removing a client from People ends their access to that project.
 
@@ -86,7 +91,7 @@ estimates or investment. Removing a client from People ends their access to that
   sends a price). Status by `seo_set_estimate_status`; delete by `seo_delete_estimate`.
 - Costs live in separate tables (`seo_product_costs`, `seo_estimate_item_costs`) readable only with `view_cost`.
   The old app sent wholesale prices to every rep; this one never does.
-- Market reps only see their markets' estimates and orders; people added to an order can see it and its estimate.
+- Market reps only see their markets' estimates and projects; people added to a project can see it and its estimate.
 - Names on orders (authors, people) are copied when written, because Midwest staff cannot read Webstix profiles.
 - Files: private bucket `seo-proposals`, paths `<brand>/templates|artwork/…` and `<brand>/estimates/<id>/…`.
 - A new market gets prices copied from the brand's highest-priced market.

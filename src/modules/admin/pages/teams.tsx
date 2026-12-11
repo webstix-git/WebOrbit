@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useQuery } from "@/platform/data/use-query";
@@ -5,7 +6,6 @@ import { Can } from "@/platform/permissions/use-permission";
 import { PageHeader } from "@/platform/layout/states";
 import { LinkButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar } from "@/components/ui/avatar";
 import { DataTable, type Column, type FilterDef } from "@/components/ui/data-table";
 import { api, type ProfileRow, type TeamRow } from "../api";
 import { personName } from "./team-form";
@@ -41,7 +41,7 @@ export default function TeamsPage() {
         <span className="flex flex-wrap items-center gap-2">
           {leadsOf(t).map((p) => (
             <span key={p.id} className="inline-flex items-center gap-1.5">
-              <Avatar name={personName(p)} size="sm" />
+              <PersonAvatar id={p.id} name={personName(p)} size="sm" />
               <span className="text-sm">{personName(p)}</span>
             </span>
           ))}

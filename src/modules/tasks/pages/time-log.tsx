@@ -1,9 +1,9 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useState } from "react";
 import { CalendarDays, Clock, Lock, Pencil, TrendingUp, User } from "lucide-react";
 import { useAuth } from "@/platform/auth/session";
 import { scopeOf } from "@/platform/permissions/can";
 import { Card } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
@@ -195,7 +195,7 @@ export function TimeLogCard({
                   </td>
                   <td className="px-3 py-3">
                     <span className="inline-flex items-center gap-2">
-                      <Avatar name={who} size="sm" />
+                      <PersonAvatar id={l.profile_id} name={who} size="sm" />
                       {who.split(" ")[0]}
                     </span>
                   </td>

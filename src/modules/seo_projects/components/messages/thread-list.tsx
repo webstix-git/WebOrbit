@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MessageSquare, Plus } from "lucide-react";
@@ -6,7 +7,6 @@ import { useQuery } from "@/platform/data/use-query";
 import { ErrorNote } from "@/platform/layout/states";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { when } from "../../data";
 import { preview } from "../../lib/html";
@@ -16,7 +16,7 @@ import { PrivateBadge } from "./parts";
 /** Where an order's messages live: the admin order page, or the client's project page in the portal. */
 export function useMessagePaths(orderId: string) {
   const portal = useLocation().pathname.startsWith("/portal");
-  const base = portal ? `/portal/seo_projects/${orderId}` : `/admin/seo_projects/orders/${orderId}`;
+  const base = portal ? `/portal/seo_projects/${orderId}` : `/admin/seo_projects/projects/${orderId}`;
   return {
     portal,
     project: base,
@@ -26,7 +26,8 @@ export function useMessagePaths(orderId: string) {
   };
 }
 
-export const isWebstixStaff = (me: { kind: string; brand_id: string }) => me.kind === "staff" && me.brand_id === "webstix";
+export const isWebstixStaff = (me: { kind: string; brand_id: string }) =>
+  me.kind === "staff" && me.brand_id === "webstix";
 
 /** Unread: something happened after I last opened it (my own new message counts as read). */
 export function isUnread(t: Thread, read: string | undefined, me: string) {
@@ -74,7 +75,7 @@ export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n
           return (
             <li key={t.id} className={cn(t.is_private && "ui-private")}>
               <Link to={paths.thread(t.id)} className="flex gap-3 px-5 py-4 hover:bg-ink-50/70">
-                <Avatar name={t.author_name || "?"} size="sm" className="mt-0.5" />
+                <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="md" className="mt-0.5" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     {unread && <span className="size-2 shrink-0 rounded-full bg-brand-600" aria-label="Unread" />}

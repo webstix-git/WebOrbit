@@ -16,8 +16,8 @@ interface Row extends Order {
   estimateCode: string;
 }
 
-/** Approved estimates become orders: the SEO project both companies work on. */
-export default function OrdersPage() {
+/** Approved estimates become SEO projects, which both companies work on. */
+export default function ProjectsPage() {
   const me = useMe();
   const q = useQuery(
     async () => {
@@ -26,7 +26,7 @@ export default function OrdersPage() {
       return { orders, estimates, lookups, orgs: await api.orgsByIds(orgIds) };
     },
     [],
-    { key: `seo:orders:${me.id}` },
+    { key: `seo:projects:${me.id}` },
   );
   const { orders = [], estimates = [], lookups, orgs = [] as Org[] } = q.data ?? {};
   const rows: Row[] = orders.map((o) => {
@@ -73,7 +73,7 @@ export default function OrdersPage() {
     },
     {
       key: "created",
-      header: "Ordered",
+      header: "Started",
       sortValue: (r) => r.created_at,
       render: (r) => when(r.created_at, me.timezone),
     },
@@ -106,7 +106,10 @@ export default function OrdersPage() {
 
   return (
     <div>
-      <PageHeader title="Orders" description="Approved estimates. Messages, people and reports for each SEO project." />
+      <PageHeader
+        title="Projects"
+        description="Approved estimates become projects: messages, people and reports for each."
+      />
       <DataTable
         rows={rows}
         columns={columns}
@@ -114,11 +117,11 @@ export default function OrdersPage() {
         rowKey={(r) => r.id}
         rowHref={(r) => r.id}
         searchText={(r) => `${r.code} ${r.estimateCode} ${r.client}`}
-        searchPlaceholder="Search client or order number"
+        searchPlaceholder="Search client or project number"
         defaultSort={{ key: "created", dir: "desc" }}
         loading={q.loading}
         error={q.error}
-        emptyText="No orders yet. Approving an estimate creates one."
+        emptyText="No projects yet. Approving an estimate creates one."
       />
     </div>
   );

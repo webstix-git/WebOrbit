@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -7,7 +8,6 @@ import { useQuery } from "@/platform/data/use-query";
 import { Can } from "@/platform/permissions/use-permission";
 import { PageHeader } from "@/platform/layout/states";
 import { resolveSetting } from "@/platform/settings/resolve";
-import { Avatar } from "@/components/ui/avatar";
 import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
@@ -367,7 +367,7 @@ function TeamRow({
       <div className="grid gap-0 lg:grid-cols-[15rem_repeat(4,minmax(0,1fr))]">
         <div className="border-b border-ink-100 bg-ink-50/60 p-3 lg:border-r lg:border-b-0">
           <div className="flex items-center gap-2">
-            <Avatar name={person.name} size="sm" />
+            <PersonAvatar id={person.id} name={person.name} size="sm" />
             <span className="truncate font-medium text-ink-900">{person.name}</span>
           </div>
           <p className="mt-2 text-xs text-ink-500">Working on</p>

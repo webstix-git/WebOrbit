@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { api } from "../api";
 import { when } from "../data";
 import { RichTextEditor } from "../components/messages/editor";
-import { byCompany, Byline, FileList, FilePicker, PrivateBadge } from "../components/messages/parts";
+import { byCompany, Byline, FileList, FilePicker, PersonRow, PrivateBadge } from "../components/messages/parts";
 import { useMessagePaths } from "../components/messages/thread-list";
 import { isBlank } from "../lib/html";
 import { sanitize } from "../lib/sanitize";
@@ -109,7 +109,14 @@ export default function MessagePage() {
   }
 
   async function removeThread() {
-    if (!(await confirm({ title: `Delete "${t.title}"?`, message: "Its comments and files go with it.", confirmLabel: "Delete", tone: "danger" })))
+    if (
+      !(await confirm({
+        title: `Delete "${t.title}"?`,
+        message: "Its comments and files go with it.",
+        confirmLabel: "Delete",
+        tone: "danger",
+      }))
+    )
       return;
     try {
       await messagesApi.deleteThread(t.id);
@@ -132,7 +139,8 @@ export default function MessagePage() {
 
   async function saveEdit() {
     if (!editing?.title.trim()) return toast.error("Give the message a title.");
-    if (await run(() => messagesApi.editThread(t.id, editing.title.trim(), editing.body), "Message saved.")) setEditing(null);
+    if (await run(() => messagesApi.editThread(t.id, editing.title.trim(), editing.body), "Message saved."))
+      setEditing(null);
   }
 
   return (
@@ -141,7 +149,7 @@ export default function MessagePage() {
         backTo={paths.project}
         backLabel={order.name || order.code}
         title={t.title}
-        subtitle={`${order.name || "Order"} · ${order.code}`}
+        subtitle={`${order.name || "Project"} · ${order.code}`}
         badges={t.is_private ? <PrivateBadge /> : undefined}
         mode="view"
         extra={
@@ -165,6 +173,7 @@ export default function MessagePage() {
         <div className="min-w-0 space-y-5">
           <Card className={cn("p-5 sm:p-6", t.is_private && "ui-private")}>
             <Byline
+              id={t.author_id}
               name={t.author_name}
               company={t.author_company}
               at={when(t.created_at, me.timezone, true)}
@@ -172,8 +181,17 @@ export default function MessagePage() {
             />
             {editing ? (
               <div className="mt-4 space-y-3">
-                <Input aria-label="Title" value={editing.title} maxLength={200} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
-                <RichTextEditor label="Message" value={editing.body} onChange={(body) => setEditing({ ...editing, body })} />
+                <Input
+                  aria-label="Title"
+                  value={editing.title}
+                  maxLength={200}
+                  onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                />
+                <RichTextEditor
+                  label="Message"
+                  value={editing.body}
+                  onChange={(body) => setEditing({ ...editing, body })}
+                />
                 <div className="flex justify-end gap-2">
                   <Button variant="ghost" onClick={() => setEditing(null)}>
                     Cancel
@@ -188,7 +206,12 @@ export default function MessagePage() {
             )}
             {filesOf(null).length > 0 && (
               <div className="mt-4">
-                <FileList files={filesOf(null)} me={me.id} canDeleteAny={canDeleteAny} onDeleted={(f) => void removeFile(f)} />
+                <FileList
+                  files={filesOf(null)}
+                  me={me.id}
+                  canDeleteAny={canDeleteAny}
+                  onDeleted={(f) => void removeFile(f)}
+                />
               </div>
             )}
           </Card>
@@ -196,7 +219,11 @@ export default function MessagePage() {
           <Card>
             <CardHeader title={`Comments (${comments.length})`} />
             {comments.length > shown.length && (
-              <button type="button" className="w-full border-b border-ink-100 px-5 py-2.5 text-left text-sm text-brand-700 hover:bg-ink-50" onClick={() => setShowAll(true)}>
+              <button
+                type="button"
+                className="w-full border-b border-ink-100 px-5 py-2.5 text-left text-sm text-brand-700 hover:bg-ink-50"
+                onClick={() => setShowAll(true)}
+              >
                 These are the last {shown.length} of {comments.length} comments. Show all
               </button>
             )}
@@ -205,6 +232,7 @@ export default function MessagePage() {
                 <li key={c.id} className="px-5 py-4">
                   <div className="flex items-start justify-between gap-2">
                     <Byline
+                      id={c.author_id}
                       name={c.author_name}
                       company={c.author_company}
                       at={when(c.created_at, me.timezone, true)}
@@ -212,12 +240,22 @@ export default function MessagePage() {
                     />
                     <div className="flex shrink-0 gap-1">
                       {c.author_id === me.id && editingComment?.id !== c.id && (
-                        <Button size="icon" variant="ghost" aria-label="Edit comment" onClick={() => setEditingComment({ id: c.id, body: c.body })}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Edit comment"
+                          onClick={() => setEditingComment({ id: c.id, body: c.body })}
+                        >
                           <Pencil />
                         </Button>
                       )}
                       {(c.author_id === me.id || canDeleteAny) && (
-                        <Button size="icon" variant="ghost" aria-label="Delete comment" onClick={() => void removeComment(c)}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Delete comment"
+                          onClick={() => void removeComment(c)}
+                        >
                           <Trash2 />
                         </Button>
                       )}
@@ -225,7 +263,11 @@ export default function MessagePage() {
                   </div>
                   {editingComment?.id === c.id ? (
                     <div className="mt-3 space-y-2 sm:pl-10">
-                      <RichTextEditor label="Comment" value={editingComment.body} onChange={(body) => setEditingComment({ id: c.id, body })} />
+                      <RichTextEditor
+                        label="Comment"
+                        value={editingComment.body}
+                        onChange={(body) => setEditingComment({ id: c.id, body })}
+                      />
                       <div className="flex justify-end gap-2">
                         <Button variant="ghost" size="sm" onClick={() => setEditingComment(null)}>
                           Cancel
@@ -248,7 +290,12 @@ export default function MessagePage() {
                   )}
                   {filesOf(c.id).length > 0 && (
                     <div className="mt-3 sm:pl-10">
-                      <FileList files={filesOf(c.id)} me={me.id} canDeleteAny={canDeleteAny} onDeleted={(f) => void removeFile(f)} />
+                      <FileList
+                        files={filesOf(c.id)}
+                        me={me.id}
+                        canDeleteAny={canDeleteAny}
+                        onDeleted={(f) => void removeFile(f)}
+                      />
                     </div>
                   )}
                 </li>
@@ -271,7 +318,9 @@ export default function MessagePage() {
                 </Button>
               </div>
               <p className="text-xs text-ink-500">
-                {subscribers.length - (subscribed ? 1 : 0)} other subscriber{subscribers.length - (subscribed ? 1 : 0) === 1 ? "" : "s"} will be notified. Commenting subscribes you.
+                {subscribers.length - (subscribed ? 1 : 0)} other subscriber
+                {subscribers.length - (subscribed ? 1 : 0) === 1 ? "" : "s"} will be notified. Commenting subscribes
+                you.
               </p>
             </div>
           </Card>
@@ -289,7 +338,8 @@ export default function MessagePage() {
                   disabled={busy}
                   onClick={() =>
                     void run(
-                      () => (subscribed ? messagesApi.unsubscribeMe(t.id, me.id) : messagesApi.subscribeMe(t.id, me.id)),
+                      () =>
+                        subscribed ? messagesApi.unsubscribeMe(t.id, me.id) : messagesApi.subscribeMe(t.id, me.id),
                       subscribed ? "You will no longer be notified." : "You will be notified of new comments.",
                     )
                   }
@@ -303,9 +353,11 @@ export default function MessagePage() {
               {byCompany(subscribers, ["Webstix", "Midwest Family Support"]).map(([company, rows]) => (
                 <div key={company}>
                   <p className="mb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
-                  <ul className="space-y-0.5 text-sm text-ink-800">
+                  <ul className="space-y-1.5 text-sm text-ink-800">
                     {rows.map((s) => (
-                      <li key={s.profile_id}>{s.display_name}</li>
+                      <li key={s.profile_id}>
+                        <PersonRow id={s.profile_id} name={s.display_name} />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -319,13 +371,21 @@ export default function MessagePage() {
                     value={adding}
                     onChange={setAdding}
                     placeholder="Notify someone else"
-                    options={notSubscribed.map((m) => ({ value: m.profile_id, label: m.display_name, hint: m.company }))}
+                    options={notSubscribed.map((m) => ({
+                      value: m.profile_id,
+                      label: m.display_name,
+                      hint: m.company,
+                    }))}
                   />
                   <Button
                     size="icon"
                     aria-label="Add to subscribers"
                     disabled={!adding || busy}
-                    onClick={() => void run(() => messagesApi.subscribe(t.id, [adding]), "Subscribed.").then((ok) => ok && setAdding(""))}
+                    onClick={() =>
+                      void run(() => messagesApi.subscribe(t.id, [adding]), "Subscribed.").then(
+                        (ok) => ok && setAdding(""),
+                      )
+                    }
                   >
                     <UserPlus />
                   </Button>

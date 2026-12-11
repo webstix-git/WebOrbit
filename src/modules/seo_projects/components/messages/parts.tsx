@@ -1,6 +1,6 @@
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useRef } from "react";
 import { Download, Lock, Paperclip, Trash2, X } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -19,11 +19,23 @@ export function PrivateBadge() {
   );
 }
 
-/** Name, company and time, with an avatar (initials). */
-export function Byline({ name, company, at, extra }: { name: string; company: string; at: string; extra?: React.ReactNode }) {
+/** Name, company and time, with the person's picture (initials when they have none). */
+export function Byline({
+  id,
+  name,
+  company,
+  at,
+  extra,
+}: {
+  id?: string | null;
+  name: string;
+  company: string;
+  at: string;
+  extra?: React.ReactNode;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <Avatar name={name || "?"} size="sm" />
+      <PersonAvatar id={id} name={name || "?"} size="md" />
       <div className="min-w-0 text-sm">
         <p className="truncate">
           <span className="font-semibold text-ink-900">{name || "Someone"}</span>
@@ -126,13 +138,30 @@ export function FileList({
           </button>
           <span className="shrink-0 text-xs text-ink-500">{fileSize(f.size_bytes)}</span>
           {(f.uploaded_by === me || canDeleteAny) && (
-            <Button size="icon" variant="ghost" className="size-6" aria-label={`Delete ${f.name}`} onClick={() => onDeleted(f)}>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-6"
+              aria-label={`Delete ${f.name}`}
+              onClick={() => onDeleted(f)}
+            >
               <Trash2 />
             </Button>
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A person in a people list: picture and name. */
+export function PersonRow({ id, name, children }: { id: string; name: string; children?: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <PersonAvatar id={id} name={name || "?"} size="sm" />
+      <span className="truncate">{name}</span>
+      {children}
+    </span>
   );
 }
 
