@@ -923,3 +923,14 @@ html[data-brand="midwest"] {
 :where(html[data-brand="midwest"]) .ui-btn-primary.ui-gold-button:hover {
   background: #d1a44c;
 }
+
+/* Rich text box: one ring, on the whole box (toolbar included), like the other fields. */
+html[data-brand="midwest"] .ui-editor:focus-within {
+  border-color: #376090;
+  box-shadow: none;
+  outline: 3px solid #c8993c;
+  outline-offset: 2px;
+}
+html[data-brand="midwest"] .ui-editor .tiptap:focus-visible {
+  outline: none;
+}

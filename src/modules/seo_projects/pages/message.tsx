@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { BellOff, BellRing, MessagesSquare, Pencil, Trash2, UserPlus } from "lucide-react";
+import { BellOff, BellRing, MessagesSquare, Pencil, Reply, Trash2, UserPlus } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { RecordHeader } from "@/platform/layout/detail-page";
@@ -244,7 +244,19 @@ export default function MessagePage() {
               </div>
             )}
             {!editing && (
-              <div className="mt-4">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const box = document.getElementById("reply-box");
+                    box?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    box?.querySelector<HTMLElement>(".tiptap")?.focus({ preventScroll: true });
+                  }}
+                >
+                  <Reply />
+                  Reply
+                </Button>
                 <ReactionBar
                   reactions={reactions.filter((r) => !r.comment_id)}
                   me={me.id}

@@ -248,9 +248,7 @@ export function Conversation(p: Props) {
   return (
     <div>
       {!groups.length && (
-        <p className="px-5 py-8 text-center text-sm text-ink-500">
-          No comments yet. Ask a question or share an update below.
-        </p>
+        <p className="px-5 py-8 text-center text-sm text-ink-500">No replies yet. Write the first one below.</p>
       )}
       <ol className="divide-y divide-ink-100">
         {groups.map((g) => {
@@ -308,7 +306,7 @@ export function Conversation(p: Props) {
           );
         })}
       </ol>
-      <div className="border-t border-ink-100 p-4 sm:p-5">
+      <div id="reply-box" className="scroll-mt-24 border-t border-ink-100 p-4 sm:p-5">
         <Composer
           people={p.people}
           audience={p.audience}
