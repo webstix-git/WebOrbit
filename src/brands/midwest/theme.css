@@ -588,7 +588,6 @@ html[data-brand="midwest"] {
 }
 :where(html[data-brand="midwest"]) .ui-pick:hover {
   background: #ecf2f8;
-  border-color: rgba(55, 96, 144, 0.3);
 }
 :where(html[data-brand="midwest"]) .ui-pick[aria-checked="true"] {
   background: #ecf2f8;
@@ -894,4 +893,23 @@ html[data-brand="midwest"] {
 :where(html[data-brand="midwest"]) .ui-back svg {
   width: 19px;
   height: 19px;
+}
+
+/* Hover never adds a blue border: cards lift a little and the shadow deepens (prototype). */
+:where(html[data-brand="midwest"]) .ui-stat {
+  border-color: var(--ui-card-border);
+  transition:
+    transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.15s;
+}
+:where(html[data-brand="midwest"]) .ui-stat:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 26px 50px -24px rgba(21, 42, 67, 0.45),
+    0 4px 12px -6px rgba(21, 42, 67, 0.15);
+}
+:where(html[data-brand="midwest"]) .ui-stat .text-sm.font-semibold {
+  font-size: 14px;
+  color: #4f5a69;
 }

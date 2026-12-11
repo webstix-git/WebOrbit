@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +12,11 @@ export interface MenuAction {
   checked?: boolean;
 }
 
-/** A "⋯" button with a short list of actions (a table row or a page header). Esc or a click outside closes it. */
+/**
+ * A "⋯" button with a short list of actions (a table row or a page header). Esc, a click outside or scrolling the
+ * page closes it. The list floats above the page (portal, fixed position) so a card never clips or covers it, and
+ * opens upwards when there is no room below.
+ */
 export function RowMenu({
   label,
   actions,
@@ -31,19 +36,43 @@ export function RowMenu({
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const id = useId();
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const inside = (t: EventTarget | null) =>
+      !!t && (box.current?.contains(t as Node) || menu.current?.contains(t as Node));
+    const close = (e: PointerEvent) => !inside(e.target) && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const shut = (e: Event) => !inside(e.target) && setOpen(false);
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", shut, true);
+    window.addEventListener("resize", shut);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", shut, true);
+      window.removeEventListener("resize", shut);
     };
   }, [open]);
+
+  // Place the list next to the button: below it, or above when the screen has no room below.
+  useLayoutEffect(() => {
+    const m = menu.current;
+    const b = box.current?.getBoundingClientRect();
+    if (!open || !m || !b) return;
+    const gap = 6;
+    const h = m.offsetHeight;
+    const above = up || (b.bottom + gap + h > window.innerHeight - 8 && b.top - gap - h > 8);
+    m.style.top = `${above ? b.top - gap - h : b.bottom + gap}px`;
+    // Line up with the trigger's left or right edge, but keep the menu 8px inside the screen.
+    const w = m.offsetWidth;
+    const want = align === "right" ? b.right - w : b.left;
+    m.style.left = `${Math.max(8, Math.min(want, window.innerWidth - w - 8))}px`;
+    m.style.visibility = "visible";
+  }, [open, up, align]);
 
   if (actions.length === 0) return null;
   return (
@@ -63,43 +92,42 @@ export function RowMenu({
       >
         {trigger ?? <MoreHorizontal className="size-4" />}
       </button>
-      {open && (
-        <div
-          id={id}
-          role="menu"
-          className={cn(
-            "absolute z-30 w-max min-w-56",
-            up ? "bottom-full mb-1" : "mt-1",
-            align === "right" ? "right-0" : "left-0",
-            "ui-menu rounded-xl border border-ink-200 bg-white p-1 shadow-lg",
-          )}
-        >
-          {actions.map((a, i) => (
-            <Fragment key={a.label}>
-              {a.danger && i > 0 && !actions[i - 1].danger && (
-                <div role="separator" className="ui-menu-sep my-1 border-t border-ink-100" />
-              )}
-              <button
-                type="button"
-                role={a.checked === undefined ? "menuitem" : "menuitemradio"}
-                aria-checked={a.checked}
-                onClick={() => {
-                  setOpen(false);
-                  a.run();
-                }}
-                className={cn(
-                  "ui-menu-item flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
-                  a.danger ? "ui-menu-danger text-red-700 [&_svg]:text-red-600" : "text-ink-800 [&_svg]:text-ink-600",
+      {open &&
+        createPortal(
+          <div
+            id={id}
+            ref={menu}
+            role="menu"
+            style={{ position: "fixed", top: 0, visibility: "hidden" }}
+            className="ui-menu z-[70] w-max min-w-56 rounded-xl border border-ink-200 bg-white p-1 shadow-lg"
+          >
+            {actions.map((a, i) => (
+              <Fragment key={a.label}>
+                {a.danger && i > 0 && !actions[i - 1].danger && (
+                  <div role="separator" className="ui-menu-sep my-1 border-t border-ink-100" />
                 )}
-              >
-                {a.icon && <a.icon />}
-                <span className="flex-1">{a.label}</span>
-                {a.checked && <Check className="text-brand-600" />}
-              </button>
-            </Fragment>
-          ))}
-        </div>
-      )}
+                <button
+                  type="button"
+                  role={a.checked === undefined ? "menuitem" : "menuitemradio"}
+                  aria-checked={a.checked}
+                  onClick={() => {
+                    setOpen(false);
+                    a.run();
+                  }}
+                  className={cn(
+                    "ui-menu-item flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
+                    a.danger ? "ui-menu-danger text-red-700 [&_svg]:text-red-600" : "text-ink-800 [&_svg]:text-ink-600",
+                  )}
+                >
+                  {a.icon && <a.icon />}
+                  <span className="flex-1">{a.label}</span>
+                  {a.checked && <Check className="text-brand-600" />}
+                </button>
+              </Fragment>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

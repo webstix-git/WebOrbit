@@ -356,7 +356,7 @@ export default function EstimateDetail() {
                         "ui-slide flex aspect-video w-44 flex-col justify-between rounded-xl border p-3 text-left",
                         i === 0
                           ? "ui-slide-cover border-transparent bg-brand-900 text-white"
-                          : "border-ink-200 bg-white text-ink-900 hover:border-brand-300",
+                          : "border-ink-200 bg-white text-ink-900",
                       )}
                     >
                       <span className={cn("text-[11px]", i === 0 ? "text-amber-300" : "text-ink-500")}>

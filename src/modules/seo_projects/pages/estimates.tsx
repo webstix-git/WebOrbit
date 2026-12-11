@@ -384,10 +384,7 @@ export default function EstimatesPage() {
               type="button"
               aria-pressed={active}
               onClick={() => setFilter("status", s.status)}
-              className={cn(
-                "ui-card ui-stat p-4 text-left transition sm:p-5",
-                active ? "border-brand-500 ring-2 ring-brand-500/25" : "hover:border-brand-300",
-              )}
+              className={cn("ui-card ui-stat p-4 text-left transition sm:p-5")}
             >
               <span className="flex items-center gap-2.5">
                 <span className={cn("grid size-8 place-items-center rounded-lg", s.chip)}>
@@ -397,7 +394,7 @@ export default function EstimatesPage() {
               </span>
               <span className="mt-3 flex items-baseline gap-1.5">
                 <span className="text-3xl font-bold tracking-tight text-ink-900 tabular-nums">{these.length}</span>
-                <span className="text-sm font-medium text-ink-600 tabular-nums">
+                <span className="text-sm font-semibold text-ink-600 tabular-nums">
                   {price(these.reduce((n, r) => n + r.monthly, 0))}/mo
                 </span>
               </span>

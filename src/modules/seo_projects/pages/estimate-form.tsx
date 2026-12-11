@@ -997,7 +997,7 @@ function PickRow({
       onClick={onToggle}
       className={cn(
         "ui-pick flex w-full items-center gap-3.5 rounded-2xl border bg-white/80 px-4 py-3.5 text-left transition",
-        on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-white hover:border-brand-300 hover:bg-brand-50",
+        on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-white hover:bg-brand-50",
       )}
     >
       <span className="ui-section-icon grid size-10 shrink-0 place-items-center rounded-xl border border-ink-200 bg-white text-ink-600">
@@ -1113,7 +1113,7 @@ function ClientPicker({
               onClick={() => onPick(on ? "" : o.id)}
               className={cn(
                 "ui-pick flex w-full items-center gap-3 rounded-xl border bg-white px-4 py-3 text-left transition",
-                on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100 hover:border-ink-300",
+                on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100",
               )}
             >
               <OrgAvatar name={o.name} />
