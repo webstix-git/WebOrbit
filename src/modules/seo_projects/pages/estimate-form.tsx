@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Layers, Plus, TriangleAlert } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
-import { allBrands, brand as site } from "@/platform/brand/brand";
+import { brand as site } from "@/platform/brand/brand";
 import { RecordHeader } from "@/platform/layout/detail-page";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Button } from "@/components/ui/button";
@@ -134,7 +134,6 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const me = useMe();
   const navigate = useNavigate();
   const toast = useToast();
-  const showCost = canSeeCost(me);
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState<Draft>(() => startDraft(me, data));
   const [dirty, setDirty] = useState(false);
@@ -146,7 +145,6 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const existing = data.existing;
   const brandMarkets = marketsFor(me, lookups.markets, draft.brand_id);
   const hasMarkets = lookups.markets.some((m) => m.brand_id === draft.brand_id && m.is_active);
-  const chooseCompany = me.is_super_admin && !id;
   const chooseMarket = hasMarkets && brandMarkets.length !== 1;
 
   const set = (patch: Partial<Draft>) => {
@@ -411,7 +409,9 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         </Button>
       )}
       {items.length > 0 && (
-        <span className="ml-auto text-sm font-bold text-ink-900 tabular-nums xl:hidden">{amount(totals.monthly)}/mo</span>
+        <span className="ml-auto text-sm font-bold text-ink-900 tabular-nums xl:hidden">
+          {amount(totals.monthly)}/mo
+        </span>
       )}
       {isLast ? (
         <Button disabled={busy} onClick={() => void finish()}>
@@ -462,22 +462,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           {current === "client" && (
             <div className="space-y-5">
               <StepHead title="Who is this for?" text="Pick a client, or add a new prospect." />
-              {(chooseCompany || (draft.mode === "client" && clientNeedsMarket)) && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {chooseCompany && (
-                    <FormField label="Company">
-                      <Segmented
-                        value={draft.brand_id}
-                        onChange={(v) =>
-                          set({ brand_id: v, market_id: "", organization_id: "", campaign_id: "", picked: [] })
-                        }
-                        options={allBrands.map((b) => ({ value: b.id, label: b.name }))}
-                      />
-                    </FormField>
-                  )}
-                  {draft.mode !== "prospect" && clientNeedsMarket && marketField}
-                </div>
-              )}
+              {draft.mode === "client" && clientNeedsMarket && marketField}
               <Segmented
                 className="ui-mode w-full sm:w-auto"
                 value={draft.mode}
@@ -860,12 +845,6 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                     value: amount(totals.contractTotal),
                     strong: true,
                   },
-                ]
-              : []),
-            ...(showCost && items.length
-              ? [
-                  { label: "Cost", value: amount(totals.wholesaleTotal), muted: true },
-                  { label: "Margin", value: amount(totals.margin), muted: true },
                 ]
               : []),
           ]}

@@ -8,7 +8,6 @@ import {
   Download,
   ExternalLink,
   FilePen,
-  Mail,
   Pencil,
   Plus,
   Send,
@@ -246,15 +245,6 @@ export default function EstimatesPage() {
             ...(canEdit && r.status !== "approved"
               ? [{ label: "Edit", icon: Pencil, run: () => navigate(`${r.id}/edit`) }]
               : []),
-            ...(canEdit && (r.status === "draft" || r.status === "sent")
-              ? [
-                  {
-                    label: r.due ? "Email a follow-up" : "Email proposal",
-                    icon: Mail,
-                    run: () => navigate(r.due ? `${r.id}/email?followup=1` : `${r.id}/email`),
-                  },
-                ]
-              : []),
             ...(canDelete && r.status !== "approved"
               ? [{ label: "Delete", icon: Trash2, danger: true, run: () => void remove(r) }]
               : []),
@@ -319,7 +309,7 @@ export default function EstimatesPage() {
       <PageHeader
         title="Estimates"
         description={
-          oneMarket ? `Your ${oneMarket} estimates, and what to do next.` : "Estimates, and what to do next."
+          oneMarket ? `Your ${oneMarket} estimates, and what to do next.` : "Your estimates, and what to do next."
         }
         primaryAction={
           <Can perm="seo_projects.create">
@@ -343,7 +333,7 @@ export default function EstimatesPage() {
                 <span className="ui-attention-icon grid size-9 shrink-0 place-items-center rounded-xl bg-amber-200 text-amber-900">
                   <Clock className="size-4" />
                 </span>
-                <p className="min-w-0 flex-1 text-sm text-ink-700">
+                <p className="min-w-0 flex-1 basis-[calc(100%-3rem)] text-sm text-ink-700 sm:basis-0">
                   <strong className="font-semibold text-ink-900">
                     {followUps.length} {followUps.length === 1 ? "estimate needs" : "estimates need"} a follow-up.
                   </strong>{" "}

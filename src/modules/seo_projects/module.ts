@@ -5,7 +5,6 @@ import { defineModule } from "@/platform/modules/define";
 const Estimates = lazy(() => import("./pages/estimates"));
 const EstimateForm = lazy(() => import("./pages/estimate-form"));
 const EstimateDetail = lazy(() => import("./pages/estimate-detail"));
-const EstimateEmail = lazy(() => import("./pages/estimate-email"));
 const Proposal = lazy(() => import("./pages/proposal"));
 const OldOrderLink = lazy(() => import("./pages/old-order-link"));
 const Catalog = lazy(() => import("./pages/catalog"));
@@ -71,7 +70,6 @@ export default defineModule({
         },
         { path: ":id", component: EstimateDetail },
         { path: ":id/edit", component: EstimateForm, permission: "seo_projects.edit" },
-        { path: ":id/email", component: EstimateEmail, permission: "seo_projects.edit" },
         { path: ":id/proposal", component: Proposal },
       ],
     },

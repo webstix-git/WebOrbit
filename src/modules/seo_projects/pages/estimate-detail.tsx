@@ -27,7 +27,7 @@ import { api, STATUS_LABEL, type EstimateStatus } from "../api";
 import { Investment, SectionHead } from "../components/investment";
 import { EstimateSummary } from "../components/estimate-summary";
 import { RowMenu, type MenuAction } from "../components/row-menu";
-import { canSeeCost, loadLookups, personName, placeOf, regenerateSlides, totalsOf, when } from "../data";
+import { loadLookups, personName, placeOf, regenerateSlides, totalsOf, when } from "../data";
 import { downloadProposal } from "../download";
 import { ago, daysSince, FOLLOW_UP_DAYS, followUpDue } from "../lib/flow";
 import { price } from "../lib/pricing";
@@ -44,21 +44,19 @@ export default function EstimateDetail() {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
-  const showCost = canSeeCost(me);
   const [busy, setBusy] = useState(false);
   const q = useQuery(async () => {
     const [e, lookups] = await Promise.all([api.estimate(id), loadLookups()]);
-    const [orgs, costs, slides] = await Promise.all([
+    const [orgs, slides] = await Promise.all([
       api.orgsByIds(e.organization_id ? [e.organization_id] : []),
-      showCost ? api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : Promise.resolve(null),
       api.slides(e.id),
     ]);
-    return { e, lookups, org: orgs[0] ?? null, costs, slides };
+    return { e, lookups, org: orgs[0] ?? null, slides };
   }, [id]);
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
-  const { e, lookups, org, costs, slides } = q.data;
+  const { e, lookups, org, slides } = q.data;
   const approved = e.status === "approved";
   const canEdit = !approved && can(me, "seo_projects.edit");
   const canDelete = !approved && can(me, "seo_projects.delete");
@@ -98,7 +96,8 @@ export default function EstimateDetail() {
     );
   }
 
-  async function download() {
+  /** Download the proposal; from a draft it then counts as sent (the rep emails the file themselves). */
+  async function download(markSent = false) {
     setBusy(true);
     try {
       let slides = await api.slides(e.id);
@@ -107,12 +106,17 @@ export default function EstimateDetail() {
         slides = await api.slides(e.id);
       }
       await downloadProposal(e, slides, lookups, client);
+      if (markSent) await api.setStatus(e.id, "sent");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
       setBusy(false);
       return;
     }
     setBusy(false);
+    if (markSent) {
+      toast.success(`${e.code} downloaded and marked as sent.`);
+      q.reload();
+    }
   }
 
   async function approve() {
@@ -191,39 +195,29 @@ export default function EstimateDetail() {
     download: { label: "Download .pptx", icon: Download, run: () => void download() },
     edit: { label: "Edit", icon: Pencil, run: () => navigate("edit") },
     lost: { label: "Mark lost", icon: X, run: () => moveTo("lost", `${e.code} marked as lost.`) },
-    sent: { label: "Mark as sent without email", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
-    resend: { label: "Email the proposal again", icon: Send, run: () => navigate("email") },
+    sent: { label: "Already sent? Mark as sent", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
     duplicate: { label: "Duplicate", icon: Copy, run: () => void duplicate() },
     remove: { label: "Delete", icon: Trash2, danger: true, run: () => void remove() },
   } satisfies Record<string, MenuAction>;
   const canCreate = can(me, "seo_projects.create");
   /** Shown as buttons on a wide screen (they join the ⋯ menu on a phone). */
   const secondary: MenuAction[] =
-    e.status === "draft"
-      ? [...only(canEdit, A.edit), A.download]
-      : e.status === "sent"
-        ? only(canEdit, A.lost)
-        : [A.download];
+    e.status === "draft" ? only(canEdit, A.edit) : e.status === "sent" ? only(canEdit, A.lost) : [A.download];
   const menu: MenuAction[] =
     e.status === "draft"
       ? [...only(canEdit, A.sent), ...only(canCreate, A.duplicate), ...only(canDelete, A.remove)]
       : e.status === "sent"
-        ? [
-            ...only(canEdit, A.resend, A.edit),
-            A.download,
-            ...only(canCreate, A.duplicate),
-            ...only(canDelete, A.remove),
-          ]
+        ? [...only(canEdit, A.edit), A.download, ...only(canCreate, A.duplicate), ...only(canDelete, A.remove)]
         : e.status === "approved"
           ? only(canCreate, A.duplicate)
           : [...only(canCreate, A.duplicate), ...only(canDelete, A.remove)];
 
   const primary =
     e.status === "draft" && canEdit ? (
-      <LinkButton to="email">
-        <Send />
-        Email proposal
-      </LinkButton>
+      <Button disabled={busy} onClick={() => void download(true)}>
+        <Download />
+        Download proposal to send
+      </Button>
     ) : e.status === "sent" && canApprove ? (
       <Button disabled={busy} onClick={() => void approve()}>
         <Check />
@@ -301,8 +295,8 @@ export default function EstimateDetail() {
             </>
           ) : e.status === "draft" ? (
             <>
-              <strong className="font-semibold text-ink-900">Next:</strong> check the slides, then email the proposal to{" "}
-              {client}. It moves to Sent when you do.
+              <strong className="font-semibold text-ink-900">Next:</strong> check the slides, then download the proposal
+              and email it to {client}. It moves to Sent when you download it.
             </>
           ) : e.status === "sent" ? (
             <>
@@ -322,13 +316,9 @@ export default function EstimateDetail() {
         </p>
         {due && canEdit && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" disabled={busy} onClick={followedUp}>
-              I followed up another way
+            <Button className="ui-gold" disabled={busy} onClick={followedUp}>
+              <Check />I followed up
             </Button>
-            <LinkButton to="email?followup=1" className="ui-gold">
-              <Send />
-              Email a follow-up
-            </LinkButton>
           </div>
         )}
       </NextStep>
@@ -379,7 +369,7 @@ export default function EstimateDetail() {
               </ol>
             )}
           </section>
-          <Investment items={e.seo_estimate_items} startMonth={e.start_month} costs={costs} />
+          <Investment items={e.seo_estimate_items} startMonth={e.start_month} />
         </div>
 
         <div className="space-y-5 xl:sticky xl:top-28">
