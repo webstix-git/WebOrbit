@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ExternalLink, FileSpreadsheet, Send, Trash2, UserPlus, X } from "lucide-react";
+import { ExternalLink, FileSpreadsheet, Trash2, UserPlus, X } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { can } from "@/platform/permissions/can";
@@ -11,14 +11,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
-import { Input, Segmented, Textarea } from "@/components/ui/field";
+import { Input, Segmented } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
 import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/utils";
-import { api, type Message, type OrderStatus, type Report } from "../api";
+import { api, type OrderStatus, type Report } from "../api";
 import { Investment } from "../components/investment";
+import { byCompany } from "../components/messages/parts";
+import { ThreadList } from "../components/messages/thread-list";
+import { messagesApi } from "../messages-api";
 import { canSeeCost, loadLookups, placeOf, totalsOf, when } from "../data";
 import { money, monthLabel } from "../lib/pricing";
 
@@ -41,7 +44,7 @@ function byMonth<T>(rows: T[], dateOf: (r: T) => string, timezone?: string) {
 
 /**
  * An SEO order (the project). Both companies work here: Midwest staff on midwestportal.com and WebStix staff on
- * crm.webstix.com see the same messages, live.
+ * crm.webstix.com see the same messages, live; client people added under People see the public ones in the portal.
  */
 export default function OrderDetail() {
   const { id = "" } = useParams();
@@ -61,10 +64,7 @@ export default function OrderDetail() {
     const costs = showCost ? await api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : null;
     return { order, lookups, e, org: orgs[0] ?? null, members, reports, costs };
   }, [id]);
-  const msgs = useQuery(() => api.messages(id), [id]);
-  const messages = msgs.data ?? [];
-  const reloadMessages = msgs.reload;
-  const [text, setText] = useState("");
+  const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [person, setPerson] = useState("");
@@ -73,9 +73,13 @@ export default function OrderDetail() {
     report_date: new Date().toISOString().slice(0, 10),
     url: "",
   }));
-  const people = useQuery(() => (adding ? api.peopleOptions(id) : Promise.resolve([])), [adding, id]);
-
-  useEffect(() => api.watchMessages(id, () => void reloadMessages()), [id, reloadMessages]);
+  const people = useQuery(
+    async () =>
+      adding
+        ? { staff: await api.peopleOptions(id), clients: await messagesApi.clientOptions(id) }
+        : { staff: [], clients: [] },
+    [adding, id],
+  );
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
@@ -99,28 +103,16 @@ export default function OrderDetail() {
     }
   }
 
-  async function send() {
-    const body = text.trim();
-    if (!body) return;
-    setBusy(true);
-    try {
-      await api.postMessage(id, body);
-      setText("");
-      await reloadMessages();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeMessage(m: Message) {
-    if (!(await confirm({ title: "Delete this message?", confirmLabel: "Delete", tone: "danger" }))) return;
-    try {
-      await api.deleteMessage(m.id);
-      await reloadMessages();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+  /** "staff:<profile>", "client:<profile>" or "invite:<contact>" (a client contact without a login yet). */
+  async function addPerson() {
+    const [kind, value] = person.split(":");
+    const ok = await run(
+      () => (kind === "invite" ? messagesApi.inviteClient(id, value) : api.addMember(id, value)),
+      kind === "invite" ? "Invited to the portal and added. They get an email to set a password." : "Added.",
+    );
+    if (ok) {
+      setPerson("");
+      setAdding(false);
     }
   }
 
@@ -168,7 +160,7 @@ export default function OrderDetail() {
         <div className="min-w-0">
           <Tabs
             items={[
-              { value: "messages", label: "Messages", count: messages.length },
+              { value: "messages", label: "Messages", count: messageCount },
               { value: "reports", label: "Reports", count: reports.length },
               { value: "investment", label: "Investment" },
             ]}
@@ -176,61 +168,7 @@ export default function OrderDetail() {
             onChange={setTab}
           />
 
-          {tab === "messages" && (
-            <Card>
-              <div className="space-y-6 p-5">
-                {!messages.length && (
-                  <p className="text-sm text-ink-500">No messages yet. Replies show here for both teams.</p>
-                )}
-                {byMonth(messages, (m) => m.created_at, me.timezone).map(([month, rows]) => (
-                  <section key={month}>
-                    <h3 className="mb-3 text-xs font-semibold tracking-wide text-ink-500 uppercase">{month}</h3>
-                    <ul className="space-y-3">
-                      {rows.map((m) => (
-                        <li key={m.id} className="group rounded-xl border border-ink-100 bg-ink-50/60 p-3">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <p className="text-sm font-semibold text-ink-900">{m.author_name}</p>
-                            <div className="flex items-center gap-1">
-                              <span className="text-xs text-ink-500">{when(m.created_at, me.timezone, true)}</span>
-                              {m.author_id === me.id && (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  aria-label="Delete message"
-                                  onClick={() => void removeMessage(m)}
-                                >
-                                  <Trash2 />
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          <p className="mt-1 text-sm whitespace-pre-line text-ink-800">{m.body}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-              {canWork && (
-                <div className="flex flex-col gap-2 border-t border-ink-100 p-4 sm:flex-row sm:items-end">
-                  <Textarea
-                    aria-label="Message"
-                    placeholder="Write a message to the team"
-                    value={text}
-                    onChange={(ev) => setText(ev.target.value)}
-                    onKeyDown={(ev) => {
-                      if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) void send();
-                    }}
-                    className="min-h-20 flex-1"
-                  />
-                  <Button disabled={busy || !text.trim()} onClick={() => void send()}>
-                    <Send />
-                    Send
-                  </Button>
-                </div>
-              )}
-            </Card>
-          )}
+          {tab === "messages" && <ThreadList orderId={id} onCount={setMessageCount} />}
 
           {tab === "reports" && (
             <Card>
@@ -335,7 +273,7 @@ export default function OrderDetail() {
           <Card>
             <CardHeader
               title="People"
-              description="Staff of either company working on this order."
+              description="Staff of either company and the client's people. Clients see public messages and reports."
               action={
                 canWork &&
                 !adding && (
@@ -354,55 +292,66 @@ export default function OrderDetail() {
                   value={person}
                   onChange={setPerson}
                   placeholder={people.loading ? "Loading…" : "Choose a person"}
-                  options={(people.data ?? [])
-                    .filter((p) => !members.some((m) => m.profile_id === p.id))
-                    .map((p) => ({ value: p.id, label: p.display_name, hint: brandConfig(p.brand_id).name }))}
+                  options={[
+                    ...(people.data?.staff ?? [])
+                      .filter((p) => !members.some((m) => m.profile_id === p.id))
+                      .map((p) => ({ value: `staff:${p.id}`, label: p.display_name, hint: brandConfig(p.brand_id).name })),
+                    ...(people.data?.clients ?? [])
+                      .filter((c) => !c.profile_id || !members.some((m) => m.profile_id === c.profile_id))
+                      .filter((c) => c.profile_id || c.email)
+                      .map((c) => ({
+                        value: c.profile_id ? `client:${c.profile_id}` : `invite:${c.contact_id}`,
+                        label: c.name || c.email || "Contact",
+                        hint: c.profile_id
+                          ? `${client}${c.invited ? " · invited" : ""}`
+                          : `${client} · invite to the portal`,
+                      })),
+                  ]}
                 />
-                <Button
-                  disabled={!person || busy}
-                  onClick={() =>
-                    void run(() => api.addMember(id, person), "Added.").then((ok) => {
-                      if (ok) {
-                        setPerson("");
-                        setAdding(false);
-                      }
-                    })
-                  }
-                >
-                  Add to order
+                <Button disabled={!person || busy} onClick={() => void addPerson()}>
+                  {person.startsWith("invite:") ? "Invite and add" : "Add to order"}
                 </Button>
                 <Button size="icon" variant="ghost" aria-label="Cancel" onClick={() => setAdding(false)}>
                   <X />
                 </Button>
               </div>
             )}
-            <ul className="divide-y divide-ink-100">
-              {members.map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-2 px-5 py-2.5 text-sm text-ink-800">
-                  {m.display_name}
-                  {canWork && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Remove ${m.display_name}`}
-                      onClick={() =>
-                        void confirm({
-                          title: `Remove ${m.display_name} from this order?`,
-                          confirmLabel: "Remove",
-                          tone: "danger",
-                        }).then((ok) => ok && void run(() => api.removeMember(m.id), "Removed."))
-                      }
-                    >
-                      <X />
-                    </Button>
-                  )}
-                </li>
+            <div className="divide-y divide-ink-100">
+              {byCompany(members, ["WebStix", "Midwest Family Support"]).map(([company, rows]) => (
+                <section key={company} className="py-2">
+                  <p className="px-5 pt-1 pb-1 text-xs font-semibold tracking-wide text-ink-500 uppercase">{company}</p>
+                  <ul>
+                    {rows.map((m) => (
+                      <li key={m.id} className="flex items-center justify-between gap-2 px-5 py-1.5 text-sm text-ink-800">
+                        {m.display_name}
+                        {canWork && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Remove ${m.display_name}`}
+                            onClick={() =>
+                              void confirm({
+                                title: `Remove ${m.display_name} from this order?`,
+                                message:
+                                  m.kind === "client" ? "They will no longer see this project in the portal." : undefined,
+                                confirmLabel: "Remove",
+                                tone: "danger",
+                              }).then((ok) => ok && void run(() => api.removeMember(m.id), "Removed."))
+                            }
+                          >
+                            <X />
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-              {!members.length && <li className="px-5 py-3 text-sm text-ink-500">Nobody added yet.</li>}
-            </ul>
+              {!members.length && <p className="px-5 py-3 text-sm text-ink-500">Nobody added yet.</p>}
+            </div>
           </Card>
           <p className="px-1 text-xs text-ink-500">
-            Messages appear live for everyone on this order. Email notifications come with the email service.{" "}
+            Messages appear live for everyone on this order. Email notifications start with the email service.{" "}
             <Link to="/admin/seo_projects/orders" className="underline">
               All orders
             </Link>

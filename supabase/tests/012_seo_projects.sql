@@ -199,7 +199,7 @@ begin
       'items', jsonb_build_array(jsonb_build_object('product_id', '00000000-0000-4000-d000-0000000012d1'))));
   exception when others then ok := true; end;
   assert ok, 'FAIL 4f: an approved estimate cannot be edited';
-  insert into public.seo_order_messages (order_id, body) values ((select id from k where name = 'o1'), 'S from Midwest');
+  insert into k select 'th1', public.seo_post_thread((select id from k where name = 'o1'), 'S Kickoff', '<p>S from Midwest</p>', false);
 end $$;
 reset role;
 
@@ -208,10 +208,12 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a1","aal":"aal1"}';
 do $$ begin
   assert exists (select 1 from public.seo_orders where id = (select id from k where name = 'o1')), 'FAIL 5a: WebStix sees the Midwest order';
-  insert into public.seo_order_messages (order_id, body) values ((select id from k where name = 'o1'), 'S from WebStix');
+  perform public.seo_post_comment((select id from k where name = 'th1'), 'S from WebStix');
   insert into public.seo_order_reports (order_id, name, url) values ((select id from k where name = 'o1'), 'S January', 'https://r.example/1');
   insert into public.seo_order_members (order_id, profile_id) values ((select id from k where name = 'o1'), '00000000-0000-4000-a000-0000000012a1');
-  assert (select count(*) from public.seo_order_messages where order_id = (select id from k where name = 'o1')) = 2, 'FAIL 5b: both messages';
+  assert (select comment_count from public.seo_threads where id = (select id from k where name = 'th1')) = 1
+     and (select count(*) from public.seo_thread_comments where order_id = (select id from k where name = 'o1')) = 1,
+    'FAIL 5b: WebStix sees the Midwest message and comments on it';
 end $$;
 reset role;
 
@@ -221,15 +223,18 @@ set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000012a3","a
 do $$
 declare ok boolean := false;
 begin
-  assert (select author_name from public.seo_order_messages where body = 'S from WebStix') = 'S s-w1', 'FAIL 6a: author name shown';
+  assert (select author_name || ' / ' || author_company from public.seo_thread_comments where body = 'S from WebStix')
+         = 'S s-w1 / ' || (select name from public.brands where id = 'webstix'), 'FAIL 6a: author name and company shown';
   assert (select display_name from public.seo_order_members where profile_id = '00000000-0000-4000-a000-0000000012a1') = 'S s-w1',
     'FAIL 6b: member name shown';
   assert exists (select 1 from public.seo_order_people_options((select id from k where name = 'o1')) x
                  where x.id = '00000000-0000-4000-a000-0000000012a1'), 'FAIL 6c: WebStix staff can be put on the order';
   assert (select count(*) from public.seo_order_reports) = 1, 'FAIL 6d: report link visible';
   -- someone else's message cannot be deleted
-  delete from public.seo_order_messages where body = 'S from WebStix';
-  assert (select count(*) from public.seo_order_messages where body = 'S from WebStix') = 1, 'FAIL 6e: only own messages can be deleted';
+  begin perform public.seo_delete_comment((select id from public.seo_thread_comments where body = 'S from WebStix'));
+  exception when others then ok := true; end;
+  assert ok and (select count(*) from public.seo_thread_comments where body = 'S from WebStix') = 1,
+    'FAIL 6e: a rep cannot delete someone else''s comment';
   -- market B work is invisible to m1
   assert not exists (select 1 from public.seo_estimates where id = (select id from k where name = 'e2')), 'FAIL 6f: other market hidden';
 end $$;

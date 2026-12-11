@@ -41,6 +41,13 @@ Detail /admin/<module>/:id         RecordHeader view (Back · title · badges ·
 - Filters a link can preset (e.g. `/admin/domains?client=<id>`) are just `FilterDef` keys.
 - Text: sentence case, short, no "successfully". Toasts name the thing: `Client "Acme" created.`
 
+## Rich text and attachments
+
+Where people write formatted text (e.g. SEO messages), use `RichTextEditor` and `FilePicker`/`FileList` from
+`src/modules/seo_projects/components/messages/` (TipTap, loaded only on those pages). Clean the HTML with
+`sanitize` (`lib/sanitize.ts`) before saving and before showing it (`ui-prose` class). Files go to a private bucket and download
+through short-lived signed links.
+
 ## Optional long text
 
 A long text field that is rarely filled (e.g. a task description) starts **collapsed**: a dashed "Add a description (optional)" button with a pencil opens the textarea. It opens by itself when it already has text.

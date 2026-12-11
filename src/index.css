@@ -117,6 +117,90 @@
   .ui-total-label {
     color: var(--color-ink-600);
   }
+
+  /* Rich text (messages): what the editor makes, shown and edited the same way. */
+  .ui-prose {
+    color: var(--color-ink-800);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .ui-prose > * + * {
+    margin-top: 0.75em;
+  }
+  .ui-prose h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--color-ink-900);
+  }
+  .ui-prose h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-ink-900);
+  }
+  .ui-prose ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .ui-prose ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  .ui-prose li + li {
+    margin-top: 0.25em;
+  }
+  .ui-prose a {
+    color: var(--color-brand-700);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .ui-prose blockquote {
+    border-left: 3px solid var(--color-ink-200);
+    padding-left: 0.9em;
+    color: var(--color-ink-600);
+  }
+  .ui-prose code {
+    border-radius: 0.25rem;
+    background: var(--color-ink-100);
+    padding: 0.1em 0.3em;
+    font-size: 0.875em;
+  }
+  .ui-prose pre {
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    background: var(--color-ink-100);
+    padding: 0.75em 1em;
+  }
+  .ui-prose pre code {
+    background: none;
+    padding: 0;
+  }
+  .ui-editor {
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--ui-control-radius);
+    background: #fff;
+  }
+  .ui-editor:focus-within {
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-500) 18%, transparent);
+  }
+  .ui-editor .tiptap {
+    min-height: 7rem;
+    padding: 0.75rem 0.9rem;
+    outline: none;
+  }
+  .ui-editor .tiptap p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--color-ink-400);
+  }
+  /* WebStix-only (private) messages: a warm tint everyone on the team recognises. */
+  .ui-private {
+    border-color: color-mix(in srgb, #e11d48 30%, transparent);
+    background: color-mix(in srgb, #ffe4e6 55%, var(--ui-card-bg));
+  }
 }
 
 @layer base {

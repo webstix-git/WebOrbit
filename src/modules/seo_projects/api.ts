@@ -116,6 +116,8 @@ export interface Slide {
 export interface Order {
   id: string;
   code: string;
+  /** Client (or estimate) name, readable by clients too */
+  name: string;
   estimate_id: string;
   brand_id: string;
   market_id: string | null;
@@ -127,13 +129,9 @@ export interface Member {
   id: string;
   profile_id: string;
   display_name: string;
-}
-export interface Message {
-  id: string;
-  author_id: string;
-  author_name: string;
-  body: string;
-  created_at: string;
+  kind: "staff" | "client";
+  /** WebStix, Midwest Family Support, or the client's name */
+  company: string;
 }
 export interface Report {
   id: string;
@@ -149,7 +147,7 @@ const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, 
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;
-const ORDER_COLS = "id, code, estimate_id, brand_id, market_id, organization_id, status, created_at";
+const ORDER_COLS = "id, code, name, estimate_id, brand_id, market_id, organization_id, status, created_at";
 const BUCKET = "seo-proposals";
 
 const num = <T extends object>(row: T, keys: (keyof T)[]): T => {
@@ -392,7 +390,7 @@ export const api = {
   members: (orderId: string) =>
     supabase
       .from("seo_order_members")
-      .select("id, profile_id, display_name")
+      .select("id, profile_id, display_name, kind, company")
       .eq("order_id", orderId)
       .order("display_name")
       .then(unwrap) as Promise<Member[]>,
@@ -405,17 +403,6 @@ export const api = {
     unwrap(await supabase.from("seo_order_members").insert({ order_id: orderId, profile_id: profileId }).select("id")),
   removeMember: async (id: string) =>
     unwrap(await supabase.from("seo_order_members").delete().eq("id", id).select("id")),
-  messages: (orderId: string) =>
-    supabase
-      .from("seo_order_messages")
-      .select("id, author_id, author_name, body, created_at")
-      .eq("order_id", orderId)
-      .order("created_at")
-      .then(unwrap) as Promise<Message[]>,
-  postMessage: async (orderId: string, body: string) =>
-    unwrap(await supabase.from("seo_order_messages").insert({ order_id: orderId, body }).select("id")),
-  deleteMessage: async (id: string) =>
-    unwrap(await supabase.from("seo_order_messages").delete().eq("id", id).select("id")),
   reports: (orderId: string) =>
     supabase
       .from("seo_order_reports")
@@ -432,18 +419,6 @@ export const api = {
     ),
   deleteReport: async (id: string) =>
     unwrap(await supabase.from("seo_order_reports").delete().eq("id", id).select("id")),
-  /** Calls `onChange` whenever a message on this order is added or removed (both sites see replies live). */
-  watchMessages: (orderId: string, onChange: () => void) => {
-    const channel = supabase
-      .channel(`seo-order-${orderId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "seo_order_messages", filter: `order_id=eq.${orderId}` },
-        onChange,
-      )
-      .subscribe();
-    return () => void supabase.removeChannel(channel);
-  },
 
   // ---------- catalog ----------
   saveCampaign: async (c: Partial<Campaign> & { brand_id: string; name: string }) =>

@@ -21,7 +21,7 @@ Permissions are on the existing roles and can be changed in Admin → Roles (`se
 approve, view_cost, manage_catalog, manage_templates`).
 
 **WebStix staff never sign in to the Midwest site.** They see Midwest orders on crm.webstix.com; Midwest staff see the
-same order on midwestportal.com. Messages appear live on both. Each site shows its own theme.
+same order on midwestportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
 
 ## Screens
 
@@ -43,14 +43,42 @@ same order on midwestportal.com. Messages appear live on both. Each site shows i
   at today's prices), Delete (confirm). Approving asks first, creates the order and **locks** the estimate.
 - **Proposal**: slides from the company's templates, edit text and image, reorder, add, delete, rebuild; **Download
   .pptx** (made in the browser, cleaned so PowerPoint opens it without a repair prompt).
-- **Orders** and **order**: messages by month (live; delete your own), report links by month, people from either
-  company, investment, Active/Completed.
+- **Orders** and **order**: Messages, report links by month, People (WebStix, Midwest Family Support and the
+  client's logins, grouped by company), investment, Active/Completed.
+- **Activity**: the latest messages, comments and files across your SEO projects, grouped by project and day.
 - **Campaigns & products** (catalog): products with package group, billing, features, price per market (off = not
   offered there), cost per market for people who may see cost; delete is soft and can be restored.
 - **Pricing** (`manage_catalog`): one market's price list on one page: offered, price, cost and margin per product;
   copy from another market, adjust offered prices by a % (costs too, optional), Undo, Save once. Super Admin can switch
   company. Saving changes the price for new estimates only; estimates already made keep theirs.
 - **Proposal settings**: the template slides per company, and the 11 artwork pages (`base-1.png` … `base-11.png`).
+
+## Messages (Basecamp-style, rebuilt 2026-12-11)
+
+Each order (= SEO project) has **messages**: a title, a rich-text body (bold, italic, lists, links, headings, quotes)
+and attachments (up to 25 MB each). People reply with **comments**, which can also have files. Everything updates live.
+
+- **Three companies take part**: WebStix, Midwest Family Support and the client. Bylines show name and company;
+  staff are shown by display name, never by email.
+- **Private (WebStix only)**: only WebStix staff see the switch. A private message, its comments and its files are
+  invisible to Midwest staff and the client (not in lists, Activity or by URL). Only WebStix people can be subscribed
+  to it or notified. The database enforces this (RLS and triggers), not the screen.
+- **Subscribers**: on a new message you tick who is notified (all project people by default, WebStix only when
+  private). The author and anyone who comments are subscribed; anyone can subscribe or unsubscribe, or add someone.
+- **Unread**: a dot on messages with activity since you last opened them.
+- **Edit / delete**: your own messages and comments (Super Admin can delete any).
+- **Notifications**: every new message or comment writes a row per subscriber (except the author) to
+  `seo_notifications`. Emails are sent from that outbox once the email service exists; nothing in this module changes then.
+- Message HTML is cleaned (DOMPurify, a short list of tags) when saved and again when shown.
+- Files: private bucket `seo-messages`, `<brand>/<order>/<thread>/…`, readable only by people who can see the message.
+
+### Clients in the portal
+
+Clients are **added per project** in the order's People card: pick a contact of the order's client. A contact with no
+login is invited by email (Edge Function `seo-invite-client`: client login, `client_user` role, linked to the contact
+and added to the order). They then see **SEO Projects** in the portal (`/portal/seo_projects`): their projects, the
+latest activity, and per project **Messages** (public only; they can post and comment) and **Reports**. No prices,
+estimates or investment. Removing a client from People ends their access to that project.
 
 ## Rules the database enforces
 
@@ -75,4 +103,5 @@ The old Estimator's products, features, prices and costs were imported on 2026-1
   read-only access to that Lovable project. Estimate numbers continue after the old highest.
 - **Proposal artwork**: the designed layout needs the 11 artwork pages (upload in Proposal settings). Until then
   proposals use a plain layout in the company's colours. WebStix uses the plain layout until it has its own artwork.
-- **Emails** (new message, estimate approved), branded by the record's company: with the email service.
+- **Emails** (new message or comment to subscribers from the `seo_notifications` outbox, estimate approved), branded
+  by the record's company: with the email service. Until then the portal invite uses Supabase's built-in email.
