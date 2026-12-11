@@ -10,7 +10,7 @@ export function OrgAvatar({ name, className }: { name: string; className?: strin
     <span
       aria-hidden="true"
       className={cn(
-        "inline-grid size-9 shrink-0 place-items-center rounded-xl text-xs font-bold text-white",
+        "ui-org-avatar inline-grid size-9 shrink-0 place-items-center rounded-xl text-xs font-bold text-white",
         tones[i],
         className,
       )}

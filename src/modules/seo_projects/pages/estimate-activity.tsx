@@ -93,7 +93,7 @@ export default function EstimateActivity() {
                   >
                     <OrgAvatar name={ev.client} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-ink-900">
+                      <span className="ui-row-name block truncate font-semibold text-ink-900">
                         {ev.client} <span className="text-xs font-medium text-ink-500">{ev.code}</span>
                       </span>
                       <span className="block truncate text-sm text-ink-500">

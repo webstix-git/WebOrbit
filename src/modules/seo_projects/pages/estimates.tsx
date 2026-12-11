@@ -179,7 +179,7 @@ export default function EstimatesPage() {
         <span className="flex items-center gap-3">
           <OrgAvatar name={r.client} />
           <span className="min-w-0">
-            <Link to={r.id} className="block truncate font-semibold text-ink-900 hover:underline">
+            <Link to={r.id} className="ui-row-name block truncate font-semibold text-ink-900 hover:underline">
               {r.client}
             </Link>
             <span className="block text-xs text-ink-500">
@@ -468,16 +468,16 @@ export default function EstimatesPage() {
             aria-pressed={mine}
             onClick={() => setFilter("mine", mine ? "" : "1")}
             className={cn(
-              "ui-pill h-9 rounded-full border px-4 text-sm font-semibold transition",
+              "ui-pill h-9 rounded-full border px-3.5 font-semibold transition",
               mine
-                ? "border-brand-600 bg-brand-600 text-white"
-                : "border-ink-200 bg-white text-ink-800 hover:bg-ink-50",
+                ? "border-brand-600 bg-brand-50 text-brand-700"
+                : "border-[#d3dae4] bg-white text-ink-700 hover:bg-ink-50",
             )}
           >
             Only mine
           </button>
           {shown.length > 0 && (
-            <Button variant="ghost" className="hidden text-brand-700 sm:inline-flex" onClick={exportCsv}>
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={exportCsv}>
               <Download />
               Export
             </Button>

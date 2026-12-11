@@ -294,13 +294,13 @@ export function DataTable<T>({
                           }
                         : undefined
                     }
-                    className={cn("hover:bg-ink-50/60", clickable && "cursor-pointer")}
+                    className={cn("ui-tr hover:bg-ink-50/60", clickable && "cursor-pointer")}
                   >
                     {visibleColumns.map((c) => (
                       <td
                         key={c.key}
                         className={cn(
-                          "px-4 py-2.5 text-ink-700",
+                          "ui-td px-4 py-2.5 text-ink-700",
                           c.align === "right" && "text-right tabular-nums",
                           c.className,
                         )}

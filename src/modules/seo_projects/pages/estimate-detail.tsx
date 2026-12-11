@@ -316,7 +316,7 @@ export default function EstimateDetail() {
         </p>
         {due && canEdit && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="ui-gold" disabled={busy} onClick={followedUp}>
+            <Button size="sm" className="ui-gold" disabled={busy} onClick={followedUp}>
               <Check />I followed up
             </Button>
           </div>
@@ -340,7 +340,7 @@ export default function EstimateDetail() {
                     {slides.length ? "Edit slides" : "Build slides"}
                   </LinkButton>
                 ) : (
-                  <LinkButton variant="ghost" size="sm" to="proposal">
+                  <LinkButton variant="outline" size="sm" to="proposal">
                     View slides
                   </LinkButton>
                 )
@@ -407,7 +407,7 @@ export default function EstimateDetail() {
               {activity.map((a) => (
                 <li key={a.what + a.at} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div>
-                    <p className="text-sm font-semibold text-ink-900">{a.what}</p>
+                    <p className="ui-event-title text-sm font-semibold text-ink-900">{a.what}</p>
                     {a.who && <p className="text-xs text-ink-500">{a.who}</p>}
                   </div>
                   <p className="shrink-0 text-xs text-ink-500">{when(a.at, me.timezone)}</p>

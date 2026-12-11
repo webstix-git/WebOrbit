@@ -158,8 +158,8 @@ export function Combobox(props: ComboboxProps) {
           input.current?.focus();
         }}
         className={cn(
-          "flex min-h-(--ui-control-h) w-full cursor-text flex-wrap items-center gap-1 rounded-(--ui-control-radius) border border-ink-200 bg-white py-1 pr-14 pl-3 text-sm transition-colors",
-          open && "border-brand-500 ring-2 ring-brand-500/15",
+          "ui-combo flex min-h-(--ui-control-h) w-full cursor-text flex-wrap items-center gap-1 rounded-(--ui-control-radius) border border-ink-200 bg-white py-1 pr-14 pl-3 text-sm transition-colors",
+          open && "ui-combo-open border-brand-500 ring-2 ring-brand-500/15",
           disabled && "cursor-not-allowed bg-ink-50 opacity-60",
         )}
       >

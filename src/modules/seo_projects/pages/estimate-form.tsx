@@ -399,7 +399,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   const stepNav = (
     <>
       {stepIndex === 0 ? (
-        <Button variant="ghost" disabled={busy} onClick={() => navigate(leaveTo)}>
+        <Button variant="outline" disabled={busy} onClick={() => navigate(leaveTo)}>
           Cancel
         </Button>
       ) : (
@@ -673,7 +673,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                       </div>
                       <button
                         type="button"
-                        className="mt-1 text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
+                        className="mt-1 text-sm font-semibold text-brand-600 underline-offset-2 hover:underline"
                         onClick={() => changeView("compare")}
                       >
                         Compare packages side by side
@@ -737,7 +737,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                   <div className="mt-2">
                     <button
                       type="button"
-                      className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
+                      className="text-sm font-semibold text-brand-600 underline-offset-2 hover:underline"
                       onClick={() =>
                         perItem ? setTerm(TERMS.includes(sharedTerm ?? 0) ? sharedTerm! : 12) : setPerItem(true)
                       }
@@ -1041,8 +1041,8 @@ function PickRow({
 function StepHead({ title, text }: { title: string; text: string }) {
   return (
     <div>
-      <h2 className="font-display text-xl font-bold text-ink-900">{title}</h2>
-      <p className="text-sm text-ink-500">{text}</p>
+      <h2 className="ui-step-title font-display text-xl font-bold text-ink-900">{title}</h2>
+      <p className="ui-step-text text-sm text-ink-500">{text}</p>
     </div>
   );
 }
@@ -1118,13 +1118,13 @@ function ClientPicker({
             >
               <OrgAvatar name={o.name} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-ink-900">{o.name}</span>
-                {meta && <span className="block truncate text-sm text-ink-500">{meta}</span>}
+                <span className="ui-pick-name block truncate font-semibold text-ink-900">{o.name}</span>
+                {meta && <span className="ui-pick-meta block truncate text-sm text-ink-500">{meta}</span>}
               </span>
               <span
                 aria-hidden="true"
                 className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-full border-2",
+                  "ui-radio-dot grid size-5 shrink-0 place-items-center rounded-full border-2",
                   on ? "border-brand-600 bg-brand-600 text-white" : "border-ink-300",
                 )}
               >

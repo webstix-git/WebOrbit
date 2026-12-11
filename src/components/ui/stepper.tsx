@@ -47,17 +47,17 @@ export function Stepper({
             >
               <span
                 className={cn(
-                  "flex size-8 items-center justify-center rounded-full text-xs font-semibold",
-                  done && "bg-emerald-600 text-white",
-                  active && "bg-brand-600 text-white shadow-sm",
-                  !done && !active && "bg-white text-ink-500 ring-1 ring-ink-200",
+                  "ui-step-dot flex size-8 items-center justify-center rounded-full text-xs font-semibold",
+                  done && "ui-step-done bg-emerald-600 text-white",
+                  active && "ui-step-current bg-brand-600 text-white shadow-sm",
+                  !done && !active && "ui-step-todo bg-white text-ink-500 ring-1 ring-ink-200",
                 )}
               >
                 {done ? <Check className="size-4" /> : i + 1}
               </span>
               <span
                 className={cn(
-                  "text-sm whitespace-nowrap",
+                  "ui-step-label text-sm whitespace-nowrap",
                   active ? "font-semibold text-ink-900" : "text-ink-600",
                   stretch && "hidden sm:inline",
                 )}

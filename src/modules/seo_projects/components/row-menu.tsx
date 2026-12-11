@@ -71,13 +71,13 @@ export function RowMenu({
             "absolute z-30 w-max min-w-56",
             up ? "bottom-full mb-1" : "mt-1",
             align === "right" ? "right-0" : "left-0",
-            "rounded-xl border border-ink-200 bg-white p-1 shadow-lg",
+            "ui-menu rounded-xl border border-ink-200 bg-white p-1 shadow-lg",
           )}
         >
           {actions.map((a, i) => (
             <Fragment key={a.label}>
               {a.danger && i > 0 && !actions[i - 1].danger && (
-                <div role="separator" className="my-1 border-t border-ink-100" />
+                <div role="separator" className="ui-menu-sep my-1 border-t border-ink-100" />
               )}
               <button
                 type="button"
@@ -88,8 +88,8 @@ export function RowMenu({
                   a.run();
                 }}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
-                  a.danger ? "text-red-700 [&_svg]:text-red-600" : "text-ink-800 [&_svg]:text-ink-600",
+                  "ui-menu-item flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
+                  a.danger ? "ui-menu-danger text-red-700 [&_svg]:text-red-600" : "text-ink-800 [&_svg]:text-ink-600",
                 )}
               >
                 {a.icon && <a.icon />}
