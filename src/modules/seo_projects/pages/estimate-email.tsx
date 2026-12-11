@@ -139,7 +139,7 @@ export default function EstimateEmail() {
       ];
 
   return (
-    <div>
+    <div className="pb-24 sm:pb-0">
       <RecordHeader
         backTo={back}
         backLabel={e.code}
@@ -148,7 +148,7 @@ export default function EstimateEmail() {
         mode="view"
       />
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_360px]">
-        <Card className="p-5 sm:p-6">
+        <Card className="min-w-0 p-5 sm:p-6">
           {opened ? (
             <div className="space-y-4 py-4 text-center">
               <span className="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-700">
@@ -221,9 +221,12 @@ export default function EstimateEmail() {
                   </div>
                 </div>
               )}
-              <Switch checked={copy} onChange={setCopy} label={`Send me a copy (${me.email})`} />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
-                <Button variant="outline" disabled={busy} onClick={() => navigate(back)}>
+              <div className="min-w-0 break-words">
+                <Switch checked={copy} onChange={setCopy} label={`Send me a copy (${me.email})`} />
+              </div>
+              {/* Phones: Cancel / Open stay in reach at the bottom of the screen. */}
+              <div className="ui-action-bar fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-ink-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:z-auto sm:border-ink-100 sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
+                <Button variant="ghost" disabled={busy} onClick={() => navigate(back)}>
                   Cancel
                 </Button>
                 <Button disabled={busy} onClick={() => void openEmail()}>

@@ -31,16 +31,18 @@ export default function SoldProjects() {
       const orgs = await api.orgsByIds([
         ...new Set(sold.map((e) => e.organization_id).filter((x): x is string => !!x)),
       ]);
-      return sold.map<Row>((e) => ({
-        id: e.seo_orders!.id,
-        client: orgs.find((o) => o.id === e.organization_id)?.name ?? e.name,
-        code: e.seo_orders!.code,
-        estimate: e.code,
-        place: placeOf(lookups, e.brand_id, e.market_id),
-        start: e.start_month,
-        monthly: totalsOf(e).monthly,
-        approvedAt: e.approved_at ?? e.updated_at,
-      }));
+      return sold
+        .toSorted((a, b) => (b.approved_at ?? "").localeCompare(a.approved_at ?? ""))
+        .map<Row>((e) => ({
+          id: e.seo_orders!.id,
+          client: orgs.find((o) => o.id === e.organization_id)?.name ?? e.name,
+          code: e.seo_orders!.code,
+          estimate: e.code,
+          place: placeOf(lookups, e.brand_id, e.market_id),
+          start: e.start_month,
+          monthly: totalsOf(e).monthly,
+          approvedAt: e.approved_at ?? e.updated_at,
+        }));
     },
     [],
     { key: `seo:sold:${me.id}` },
@@ -97,7 +99,6 @@ export default function SoldProjects() {
           rowKey={(r) => r.id}
           rowHref={(r) => r.id}
           stackOnPhone
-          defaultSort={{ key: "start", dir: "desc" }}
           loading={q.loading}
           error={q.error}
           emptyText="No projects yet."

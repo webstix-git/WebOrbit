@@ -39,6 +39,7 @@ export default defineModule({
     run: async (q: string) => (await import("./search")).searchSeo(q),
   },
   navCounts: async () => (await import("./search")).seoNavCounts(),
+  launcherInfo: async () => (await import("./search")).seoLauncherInfo(),
   areas: {
     admin: {
       permission: "seo_projects.view",

@@ -335,3 +335,27 @@ html[data-brand="midwest"] {
     padding: 0.25rem 0.5rem 0.25rem 0.25rem;
   }
 }
+
+/* Prototype form labels (.fl): 14px semibold, dark. */
+[data-brand="midwest"] .ui-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0f1a2a;
+}
+[data-brand="midwest"] .ui-label .ui-label-note {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: #4f5a69;
+}
+/* Small segmented (Compare / List). */
+[data-brand="midwest"] .ui-mode.ui-mode-sm {
+  padding: 3px;
+}
+[data-brand="midwest"] .ui-mode.ui-mode-sm > button {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.84rem;
+}
+/* All apps cards. */
+[data-brand="midwest"] .ui-app-card:hover {
+  transform: translateY(-2px);
+}

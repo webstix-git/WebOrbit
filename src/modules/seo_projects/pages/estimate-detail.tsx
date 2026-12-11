@@ -7,7 +7,6 @@ import {
   Copy,
   Download,
   FileText,
-  Mail,
   Pencil,
   Presentation,
   RotateCcw,
@@ -192,8 +191,8 @@ export default function EstimateDetail() {
     download: { label: "Download .pptx", icon: Download, run: () => void download() },
     edit: { label: "Edit", icon: Pencil, run: () => navigate("edit") },
     lost: { label: "Mark lost", icon: X, run: () => moveTo("lost", `${e.code} marked as lost.`) },
-    sent: { label: "Mark as sent", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
-    resend: { label: "Email the proposal again", icon: Mail, run: () => navigate("email") },
+    sent: { label: "Mark as sent without email", icon: Send, run: () => moveTo("sent", `${e.code} marked as sent.`) },
+    resend: { label: "Email the proposal again", icon: Send, run: () => navigate("email") },
     duplicate: { label: "Duplicate", icon: Copy, run: () => void duplicate() },
     remove: { label: "Delete", icon: Trash2, danger: true, run: () => void remove() },
   } satisfies Record<string, MenuAction>;
@@ -442,7 +441,7 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
   return (
     <div className={cn("min-w-0", wide && "col-span-2")}>
       <dt className="ui-fact-label text-xs font-semibold text-ink-500">{label}</dt>
-      <dd className="mt-0.5 break-words text-ink-900">{children}</dd>
+      <dd className="mt-0.5 font-semibold break-words text-ink-900">{children}</dd>
     </div>
   );
 }
@@ -465,7 +464,7 @@ function NextStep({
   className?: string;
   children: ReactNode;
 }) {
-  const at = status === "lost" ? 1 : JOURNEY.findIndex((j) => j.status === status);
+  const at = status === "lost" ? 2 : JOURNEY.findIndex((j) => j.status === status);
   return (
     <div
       className={cn(
@@ -486,7 +485,7 @@ function NextStep({
       >
         {JOURNEY.map((j, i) => {
           const done = i < at || (i === at && status === "approved");
-          const here = i === at && status !== "approved";
+          const here = i === at && status !== "approved" && status !== "lost";
           const lostHere = status === "lost" && i === 2;
           return (
             <li key={j.status} className="flex items-center gap-2">

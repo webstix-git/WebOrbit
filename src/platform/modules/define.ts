@@ -73,6 +73,8 @@ export interface ModuleManifest {
    * estimates waiting for a follow-up. Load code with a dynamic import; return 0 or leave a key out to hide it.
    */
   navCounts?: () => Promise<Record<string, number>>;
+  /** The app's card on the All apps page: a highlighted badge (e.g. "2 to follow up") and a small note. */
+  launcherInfo?: () => Promise<{ badge?: string; note?: string }>;
 }
 
 /** One top-bar search hit: a link inside the app. */

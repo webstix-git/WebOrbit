@@ -14,6 +14,9 @@ export interface BrandConfig {
   supportEmail: string;
   /** Mark for dark surfaces (sidebar), shown with `name` beside it. Overrides the white-chip fallback. */
   markOnDark?: string;
+  /** Name beside the mark in the sidebar, and a second line under it (default: `name`, none). */
+  sidebarName?: string;
+  sidebarTagline?: string;
   /** Small square mark for the favicon (falls back to `logo`). */
   mark?: string;
   /** Second brand colour (Tailwind `accent`): thin stripes and highlights, never large areas. */

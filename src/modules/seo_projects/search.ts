@@ -59,3 +59,17 @@ export async function seoNavCounts(): Promise<Record<string, number>> {
   if (error) return {};
   return { "": count ?? 0 };
 }
+
+/** The SEO card on All apps: estimates to follow up, and my drafts to finish. */
+export async function seoLauncherInfo(): Promise<{ badge?: string; note?: string }> {
+  const [counts, drafts] = await Promise.all([
+    seoNavCounts(),
+    supabase.from("seo_estimates").select("id", { count: "exact", head: true }).eq("status", "draft"),
+  ]);
+  const due = counts[""] ?? 0;
+  const d = drafts.count ?? 0;
+  return {
+    badge: due ? `${due} to follow up` : undefined,
+    note: d ? `${d} ${d === 1 ? "draft" : "drafts"} to finish` : undefined,
+  };
+}

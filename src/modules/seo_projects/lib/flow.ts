@@ -148,3 +148,89 @@ export function splitFeatures<T extends { id: string; features: string[] }>(
   const differing = new Map(packages.map((p) => [p.id, p.features.filter((f) => !commonSet.has(norm(f)))]));
   return { common, differing };
 }
+
+// ---------- package comparison rows ----------
+
+export interface SpecRow {
+  label: string;
+  /** Per package id: the value ("Up to 10"), true (included, no value) or null (not included). */
+  cells: Map<string, string | true | null>;
+}
+
+const cap = (s: string) => (s.length > 1 && /[a-z]/.test(s[1]) ? s[0].toUpperCase() + s.slice(1) : s);
+const topicKey = (label: string) =>
+  label
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/s$/, ""))
+    .join(" ");
+
+/** One feature line as topic + value: "Up to 5 review responses" → "Review responses" / "Up to 5". */
+export function parseFeature(text: string): { label: string; value: string | null } {
+  let t = ` ${text.trim()} `;
+  let value: string | null = null;
+  const take = (re: RegExp, fmt: (m: RegExpMatchArray) => string) => {
+    const m = t.match(re);
+    if (!m || value) return;
+    value = fmt(m);
+    t = t.replace(re, " ");
+  };
+  take(/\s(\d+)\s+(.+?)\s+(?:per|a)\s+month\s/i, (m) => {
+    t = ` ${m[2]} `;
+    return `${m[1]} a month`;
+  });
+  take(/\sup to (\d+)\s/i, (m) => `Up to ${m[1]}`);
+  take(/\severy (\d+) months?\s/i, (m) => `Every ${m[1]} months`);
+  take(/^\s*monthly\s/i, () => "Monthly");
+  // "Keyword tracking (15)" → "15 keywords": the count with the topic's first word.
+  take(/\s\((\d+)\)\s/, (m) => {
+    const noun = (t.replace(m[0], " ").trim().split(/\s+/)[0] ?? "").toLowerCase();
+    if (!noun) return m[1];
+    return `${m[1]} ${m[1] !== "1" && !noun.endsWith("s") ? `${noun}s` : noun}`;
+  });
+  const lead = value ? null : t.match(/^\s*(\d+)\s(.+)$/);
+  if (lead) {
+    // "1 additional listing / citation effort": the count with the last word ("1 effort").
+    value = `${lead[1]} ${lead[2].trim().split(/\s+/).at(-1) ?? ""}`;
+    t = ` ${lead[2]} `;
+  }
+  const label = t.replace(/\s+/g, " ").replace(/^[\s,:/-]+|[\s,:/-]+$/g, "");
+  return { label: cap(label), value };
+}
+
+/**
+ * Rows for the package comparison: features that differ, grouped by topic across packages, so "1 GBP post per
+ * month" and "3 GBP posts per month" share one "GBP posts" row with "1 a month" and "3 a month".
+ */
+export function specRows(packages: readonly { id: string; features: string[] }[]): SpecRow[] {
+  const { differing } = splitFeatures(packages);
+  const rows = new Map<string, SpecRow>();
+  for (const p of packages)
+    for (const f of differing.get(p.id) ?? []) {
+      const { label, value } = parseFeature(f);
+      const key = topicKey(label);
+      let row = rows.get(key);
+      if (!row) {
+        row = { label, cells: new Map(packages.map((x) => [x.id, null])) };
+        rows.set(key, row);
+      }
+      // Prefer the plural form of the label ("GBP posts" over "GBP post").
+      if (label.length > row.label.length) row.label = label;
+      row.cells.set(p.id, value ?? true);
+    }
+  return [...rows.values()];
+}
+
+/** One line about a package for the List view: "GBP posts: 1 a month, review responses: up to 5". */
+export function specSummary(rows: readonly SpecRow[], id: string): string {
+  return rows
+    .flatMap((r, i) => {
+      const v = r.cells.get(id);
+      if (!v) return [];
+      // Later items start lower case, except names ("Google", "GBP").
+      const name = /^(Google|Facebook|Bing|Apple|Yelp)\b/.test(r.label) || !/^.[a-z]/.test(r.label);
+      const label = i === 0 || name ? r.label : r.label[0].toLowerCase() + r.label.slice(1);
+      return [v === true ? label : `${label}: ${/^\d/.test(v) ? v : v.toLowerCase()}`];
+    })
+    .join(", ");
+}

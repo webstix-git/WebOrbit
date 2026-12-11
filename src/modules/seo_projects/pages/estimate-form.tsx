@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, CircleAlert, Layers, Plus, TriangleAlert } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
@@ -30,7 +30,7 @@ import {
 import { bareDomain, clientDomain } from "../lib/domain";
 import { EstimateSummary } from "../components/estimate-summary";
 import { OrgAvatar } from "../components/org-avatar";
-import { findDuplicates, nameTokens, splitFeatures } from "../lib/flow";
+import { findDuplicates, nameTokens, specRows, specSummary, splitFeatures } from "../lib/flow";
 import { groupProducts, togglePick, type PickedItem } from "../lib/products";
 import {
   clearSavedDraft,
@@ -122,7 +122,8 @@ function startDraft(me: Me, { lookups, existing }: Loaded): Draft {
     website: "",
     domain: "",
     campaign_id: campaigns.length === 1 ? campaigns[0].id : "",
-    start_month: firstOfMonth(new Date(Date.now() + 15 * 86400000)),
+    // Most work starts the month after the estimate.
+    start_month: addMonths(firstOfMonth(), 1),
     notes: "",
     picked: [],
     notDuplicate: "",
@@ -410,9 +411,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
         </Button>
       )}
       {items.length > 0 && (
-        <span className="ml-auto hidden text-sm font-semibold tabular-nums text-ink-600 sm:inline">
-          {amount(totals.monthly)}/mo
-        </span>
+        <span className="ml-auto text-sm font-bold text-ink-900 tabular-nums xl:hidden">{amount(totals.monthly)}/mo</span>
       )}
       {isLast ? (
         <Button disabled={busy} onClick={() => void finish()}>
@@ -504,6 +503,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                   />
                   {draft.organization_id && (
                     <FormField
+                      className="max-w-md"
                       label="Website"
                       htmlFor="seo-domain"
                       hint={
@@ -593,7 +593,14 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                     </div>
                   ) : null}
                   {marketField}
-                  <FormField label="Website (optional)" htmlFor="seo-website">
+                  <FormField
+                    label={
+                      <>
+                        Website <span className="ui-label-note">(optional)</span>
+                      </>
+                    }
+                    htmlFor="seo-website"
+                  >
                     <Input
                       id="seo-website"
                       value={draft.website}
@@ -638,12 +645,15 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
               {packageGroups.map((g, gi) => (
                 <section key={g.key} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-display text-base font-bold text-ink-900">
-                      {packageGroups.length > 1 ? g.subcategory : "Package"}{" "}
-                      <span className="font-sans text-sm font-normal text-ink-500">· pick one</span>
+                    <h3 className="font-display text-lg font-extrabold tracking-tight text-ink-900">
+                      {packageGroups.length > 1 ? g.subcategory : "Package"}
+                      <small className="ml-2 font-sans text-[13px] font-medium tracking-normal text-ink-500">
+                        pick one
+                      </small>
                     </h3>
                     {gi === 0 && (
                       <Segmented
+                        className="ui-mode ui-mode-sm"
                         value={view}
                         onChange={changeView}
                         options={[
@@ -662,32 +672,40 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                       onToggle={toggle}
                     />
                   ) : (
-                    <div role="radiogroup" aria-label={g.subcategory ?? "Package"} className="space-y-2">
-                      {g.items.map((p) => (
-                        <PickRow
-                          key={p.id}
-                          kind="radio"
-                          product={p}
-                          retail={priceOf(p)?.retail ?? 0}
-                          detail={p.seo_product_features
-                            .slice(0, 3)
-                            .map((f) => f.label)
-                            .join(" · ")}
-                          on={isPicked(p.id)}
-                          onToggle={() => toggle(p.id)}
-                        />
-                      ))}
+                    <div>
+                      <div role="radiogroup" aria-label={g.subcategory ?? "Package"} className="space-y-2.5">
+                        {g.items.map((p) => (
+                          <PickRow
+                            key={p.id}
+                            kind="radio"
+                            product={p}
+                            retail={priceOf(p)?.retail ?? 0}
+                            detail={specSummary(rowsFor(g.items), p.id) || (p.description ?? "")}
+                            on={isPicked(p.id)}
+                            onToggle={() => toggle(p.id)}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="mt-1 text-sm font-semibold text-brand-700 underline-offset-2 hover:underline"
+                        onClick={() => changeView("compare")}
+                      >
+                        Compare packages side by side
+                      </button>
                     </div>
                   )}
                 </section>
               ))}
               {addOns.length > 0 && (
                 <section className="space-y-3">
-                  <h3 className="font-display text-base font-bold text-ink-900">
-                    {packageGroups.length ? "Add-ons" : "Products"}{" "}
-                    <span className="font-sans text-sm font-normal text-ink-500">· optional</span>
+                  <h3 className="font-display text-lg font-extrabold tracking-tight text-ink-900">
+                    {packageGroups.length ? "Add-ons" : "Products"}
+                    <small className="ml-2 font-sans text-[13px] font-medium tracking-normal text-ink-500">
+                      optional
+                    </small>
                   </h3>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {addOns.map((p) => (
                       <PickRow
                         key={p.id}
@@ -722,7 +740,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
               </FormField>
               {monthlyItems.length ? (
                 <div>
-                  <p className="mb-1.5 text-xs font-medium text-ink-700" id="seo-term">
+                  <p className="ui-label mb-1.5 text-sm font-semibold text-ink-900" id="seo-term">
                     Contract length
                   </p>
                   <Segmented
@@ -793,7 +811,14 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
                   })}
                 </ul>
               )}
-              <FormField label="Notes (for staff, not on the proposal)" htmlFor="seo-notes">
+              <FormField
+                label={
+                  <>
+                    Notes <span className="ui-label-note">(for staff, not on the proposal)</span>
+                  </>
+                }
+                htmlFor="seo-notes"
+              >
                 <Textarea
                   id="seo-notes"
                   value={draft.notes}
@@ -805,7 +830,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
           )}
 
           {/* Back / Next: at the end of the card on wide screens. */}
-          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-ink-100 pt-5 xl:flex">
+          <div className="mt-8 hidden items-center justify-between gap-3 border-t border-ink-200 pt-5 xl:flex">
             {stepNav}
           </div>
         </Card>
@@ -820,7 +845,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
               label: (
                 <>
                   {i.product.name}{" "}
-                  <span className="ui-chip ml-1 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ink-600">
+                  <span className="ui-chip ml-1 rounded-full bg-violet-50 px-2 py-px text-[11.5px] font-bold whitespace-nowrap text-violet-700">
                     {i.billing_type === "monthly" ? `${i.term_months} mo` : "one time"}
                   </span>
                 </>
@@ -854,7 +879,7 @@ function Wizard({ id, data }: { id: string | undefined; data: Loaded }) {
   );
 }
 
-/** Packages of one group as a table: a column per package (price, Choose), a row per feature that differs. */
+/** Packages of one group side by side: a column per package (price, Choose), a row per topic that differs. */
 function ComparePackages({
   title,
   packages,
@@ -868,80 +893,90 @@ function ComparePackages({
   isPicked: (id: string) => boolean;
   onToggle: (id: string) => void;
 }) {
-  const { common, differing } = splitFeatures(
-    packages.map((p) => ({ id: p.id, features: p.seo_product_features.map((f) => f.label) })),
-  );
-  // Rows: every differing feature once, in the order the packages list them.
-  const rows = [...new Set(packages.flatMap((p) => differing.get(p.id) ?? []))];
+  const rows = rowsFor(packages);
+  const { common } = splitFeatures(featuresOf(packages));
+  const cell = "flex items-center border-t border-ink-200/70 px-3.5 py-2.5 text-sm";
   return (
-    <div className="space-y-3">
-      <div role="radiogroup" aria-label={title} className="overflow-x-auto rounded-xl border border-ink-200 bg-white">
-        <table className="ui-compare w-full min-w-[520px] text-sm">
-          <thead>
-            <tr>
-              <th className="w-1/3" />
+    <div>
+      <div className="overflow-x-auto rounded-[18px]">
+        <div
+          role="radiogroup"
+          aria-label={title}
+          className="ui-compare grid min-w-[560px] rounded-[18px] border border-white bg-white/80"
+          style={{ gridTemplateColumns: `minmax(150px,1.25fr) repeat(${packages.length}, minmax(118px,1fr))` }}
+        >
+          <div aria-hidden="true" />
+          {packages.map((p) => {
+            const on = isPicked(p.id);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onToggle(p.id)}
+                className={cn(
+                  "flex flex-col items-center justify-end gap-1.5 px-3 pt-4 pb-3.5 text-center transition-colors hover:bg-brand-50/70",
+                  on && "bg-brand-50",
+                )}
+              >
+                <span className="text-[15.5px] font-extrabold tracking-tight text-ink-900">{p.name}</span>
+                <span className="text-[22px] leading-tight font-extrabold tracking-tight text-emerald-700 tabular-nums">
+                  {amount(retail(p))}
+                  {p.billing_type === "monthly" && (
+                    <small className="text-[13px] font-semibold text-ink-500">/mo</small>
+                  )}
+                </span>
+                <span
+                  className={cn(
+                    "mt-1 inline-flex h-8 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold [&_svg]:size-3.5",
+                    on
+                      ? "ui-chosen border-brand-600 bg-brand-600 text-white shadow-sm"
+                      : "border-ink-200 bg-white text-ink-800",
+                  )}
+                >
+                  {on && <Check />}
+                  {on ? "Chosen" : "Choose"}
+                </span>
+              </button>
+            );
+          })}
+          {rows.map((r) => (
+            <Fragment key={r.label}>
+              <div className={cn(cell, "font-medium text-ink-700")}>{r.label}</div>
               {packages.map((p) => {
-                const on = isPicked(p.id);
+                const v = r.cells.get(p.id);
                 return (
-                  <th key={p.id} className={cn("p-2 align-top font-normal", on && "bg-brand-50")}>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => onToggle(p.id)}
-                      className="flex w-full flex-col items-center gap-1 rounded-lg px-2 py-2 text-center hover:bg-ink-50"
-                    >
-                      <span className="font-semibold text-ink-900">{p.name}</span>
-                      <span className="font-display text-xl font-bold text-emerald-700 tabular-nums">
-                        {amount(retail(p))}
-                        {p.billing_type === "monthly" && <span className="text-xs font-medium">/mo</span>}
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-1 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold [&_svg]:size-3.5",
-                          on ? "bg-brand-600 text-white" : "border border-ink-200 text-ink-700",
-                        )}
-                      >
-                        {on && <Check />}
-                        {on ? "Chosen" : "Choose"}
-                      </span>
-                    </button>
-                  </th>
+                  <div
+                    key={p.id}
+                    className={cn(
+                      cell,
+                      "justify-center text-center tabular-nums",
+                      v ? "font-semibold text-ink-900" : "font-normal text-ink-500",
+                      isPicked(p.id) && "bg-brand-50",
+                    )}
+                  >
+                    {v === true ? (
+                      <>
+                        <Check className="size-[18px] text-emerald-600" />
+                        <span className="sr-only">Included</span>
+                      </>
+                    ) : (
+                      (v ?? "Not included")
+                    )}
+                  </div>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink-100 border-t border-ink-100">
-            {rows.map((f) => (
-              <tr key={f}>
-                <th scope="row" className="px-4 py-2.5 text-left font-normal text-ink-700">
-                  {f}
-                </th>
-                {packages.map((p) => {
-                  const has = (differing.get(p.id) ?? []).includes(f);
-                  return (
-                    <td key={p.id} className={cn("px-2 py-2.5 text-center", isPicked(p.id) && "bg-brand-50")}>
-                      {has ? (
-                        <Check className="mx-auto size-4 text-emerald-600" aria-label="Included" />
-                      ) : (
-                        <span className="text-ink-300">
-                          —<span className="sr-only">Not included</span>
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </Fragment>
+          ))}
+        </div>
       </div>
       {common.length > 0 && (
-        <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-4">
-          <p className="mb-2 text-xs font-semibold text-ink-700">Every package includes</p>
-          <ul className="grid gap-x-6 gap-y-1.5 text-sm text-ink-700 sm:grid-cols-2">
+        <div className="mt-3 rounded-2xl border border-white bg-white/60 px-4 py-3.5">
+          <p className="mb-2 text-sm font-bold text-ink-900">Every package includes</p>
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-[18px] gap-y-1.5 text-[13.5px] text-ink-700">
             {common.map((f) => (
-              <li key={f} className="flex gap-2">
+              <li key={f} className="flex items-start gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                 {f}
               </li>
@@ -952,6 +987,10 @@ function ComparePackages({
     </div>
   );
 }
+
+const featuresOf = (packages: Product[]) =>
+  packages.map((p) => ({ id: p.id, features: p.seo_product_features.map((f) => f.label) }));
+const rowsFor = (packages: Product[]) => specRows(featuresOf(packages));
 
 /** One product to pick: icon tile, name and detail, price (green), then a radio dot or a checkbox. */
 function PickRow({
@@ -978,23 +1017,32 @@ function PickRow({
       aria-checked={on}
       onClick={onToggle}
       className={cn(
-        "ui-pick flex w-full items-center gap-3 rounded-xl border bg-white px-4 py-3 text-left transition",
-        on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-ink-100 hover:border-ink-300",
+        "ui-pick flex w-full items-center gap-3.5 rounded-2xl border bg-white/80 px-4 py-3.5 text-left transition",
+        on ? "border-brand-500 ring-2 ring-brand-500/20" : "border-white hover:border-brand-300 hover:bg-brand-50",
       )}
     >
       <span className="ui-section-icon grid size-10 shrink-0 place-items-center rounded-xl border border-ink-200 bg-white text-ink-600">
         <Icon className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-ink-900">{product.name}</span>
-        {detail && <span className="block text-sm text-ink-500">{detail}</span>}
+        <span className="block text-[15.5px] font-bold text-ink-900">{product.name}</span>
+        {detail && (
+          <span
+            className={cn(
+              "block",
+              kind === "radio" ? "mt-1.5 text-[13px] text-ink-700" : "mt-0.5 text-sm text-ink-600",
+            )}
+          >
+            {detail}
+          </span>
+        )}
       </span>
       <span className="shrink-0 text-right">
-        <span className="block font-semibold text-emerald-700 tabular-nums">
+        <span className="block text-[15px] font-extrabold whitespace-nowrap text-emerald-700 tabular-nums">
           {amount(retail)}
           {monthly ? "/mo" : ""}
         </span>
-        <span className="block text-xs text-ink-500">{monthly ? "monthly" : "one time"}</span>
+        <span className="block text-xs font-medium text-ink-600">{monthly ? "monthly" : "one time"}</span>
       </span>
       <span
         aria-hidden="true"

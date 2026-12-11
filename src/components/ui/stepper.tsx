@@ -34,7 +34,7 @@ export function Stepper({
                 className={cn(
                   "h-0.5 rounded",
                   stretch ? "mx-2 block min-w-4 flex-1" : "hidden w-6 sm:block",
-                  done || active ? "bg-brand-300" : "bg-ink-200",
+                  done || active ? "bg-emerald-600" : "bg-ink-200",
                 )}
               />
             )}
@@ -59,7 +59,7 @@ export function Stepper({
                 className={cn(
                   "text-sm whitespace-nowrap",
                   active ? "font-semibold text-ink-900" : "text-ink-600",
-                  stretch && !active && "hidden sm:inline",
+                  stretch && "hidden sm:inline",
                 )}
               >
                 {label}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Check, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -68,31 +68,35 @@ export function RowMenu({
           id={id}
           role="menu"
           className={cn(
-            "absolute z-30 w-56",
+            "absolute z-30 w-max min-w-56",
             up ? "bottom-full mb-1" : "mt-1",
             align === "right" ? "right-0" : "left-0",
             "rounded-xl border border-ink-200 bg-white p-1 shadow-lg",
           )}
         >
-          {actions.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              role={a.checked === undefined ? "menuitem" : "menuitemradio"}
-              aria-checked={a.checked}
-              onClick={() => {
-                setOpen(false);
-                a.run();
-              }}
-              className={cn(
-                "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
-                a.danger ? "text-red-700 [&_svg]:text-red-500" : "text-ink-700 [&_svg]:text-ink-400",
+          {actions.map((a, i) => (
+            <Fragment key={a.label}>
+              {a.danger && i > 0 && !actions[i - 1].danger && (
+                <div role="separator" className="my-1 border-t border-ink-100" />
               )}
-            >
-              {a.icon && <a.icon />}
-              <span className="flex-1">{a.label}</span>
-              {a.checked && <Check className="text-brand-600" />}
-            </button>
+              <button
+                type="button"
+                role={a.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={a.checked}
+                onClick={() => {
+                  setOpen(false);
+                  a.run();
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-ink-50 [&_svg]:size-4",
+                  a.danger ? "text-red-700 [&_svg]:text-red-600" : "text-ink-800 [&_svg]:text-ink-600",
+                )}
+              >
+                {a.icon && <a.icon />}
+                <span className="flex-1">{a.label}</span>
+                {a.checked && <Check className="text-brand-600" />}
+              </button>
+            </Fragment>
           ))}
         </div>
       )}

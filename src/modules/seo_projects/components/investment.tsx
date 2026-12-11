@@ -86,10 +86,6 @@ export function Investment({
             );
           })}
         </ul>
-        <div className="mt-3 flex items-baseline justify-between gap-3 px-4 text-sm">
-          <span className="font-semibold text-ink-900">Contract total</span>
-          <span className="font-semibold text-ink-900 tabular-nums">{price(totals.contractTotal)}</span>
-        </div>
         {showCost && (
           <div className="mt-1 flex items-baseline justify-between gap-3 px-4 text-sm text-ink-500">
             <span>Cost · margin</span>
@@ -107,17 +103,20 @@ export function Investment({
             title="Month by month"
             description={`${schedule.length} month${schedule.length === 1 ? "" : "s"}`}
           />
-          <div className="overflow-x-auto pb-1">
-            <ol className="flex min-w-max items-end gap-1.5 sm:min-w-0" aria-label="Amount billed each month">
+          <div className="pb-1">
+            <ol className="flex items-end gap-1 sm:gap-2" aria-label="Amount billed each month">
               {schedule.map((m) => (
-                <li key={m.index} className="flex min-w-11 flex-1 flex-col items-center gap-1.5">
-                  <span className="text-xs font-semibold text-ink-800 tabular-nums">{price(m.retail)}</span>
+                <li key={m.index} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-ink-800 tabular-nums sm:text-xs">{price(m.retail)}</span>
                   <span
-                    className={cn("ui-bar w-full max-w-12 rounded-t-md bg-brand-600", m.retail === 0 && "bg-ink-200")}
+                    className={cn(
+                      "ui-bar w-full max-w-[46px] rounded-t-lg bg-brand-600",
+                      m.retail === 0 && "bg-ink-200",
+                    )}
                     style={{ height: `${Math.max(4, Math.round((m.retail / top) * 96))}px` }}
                     aria-hidden="true"
                   />
-                  <span className="text-xs whitespace-nowrap text-ink-500">
+                  <span className="text-center text-[11px] leading-tight text-ink-600 sm:text-xs sm:whitespace-nowrap">
                     {monthLabel(startMonth, m.index).replace(/ 20(\d\d)$/, " $1")}
                   </span>
                 </li>

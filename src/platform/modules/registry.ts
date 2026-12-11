@@ -22,6 +22,9 @@ const all: readonly ModuleManifest[] = [home, admin, tasks, projects, seoProject
 const ON = new Set(["home", "seo_projects"]);
 export const modules: readonly ModuleManifest[] = all.filter((m) => ON.has(m.id));
 
+/** Apps that are off in this build: the All apps page lists them as coming soon. */
+export const comingSoon: readonly ModuleManifest[] = all.filter((m) => !ON.has(m.id));
+
 export function getModule(id: string): ModuleManifest | undefined {
   return modules.find((m) => m.id === id);
 }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { daysSince, findDuplicates, followUpDue, hostOf, nameTokens, nextStepText, splitFeatures } from "./flow";
+import {
+  daysSince,
+  findDuplicates,
+  followUpDue,
+  hostOf,
+  nameTokens,
+  nextStepText,
+  parseFeature,
+  specRows,
+  specSummary,
+  splitFeatures,
+} from "./flow";
 
 const NOW = new Date("2026-12-11T15:00:00Z").getTime();
 const ago = (days: number) => new Date(NOW - days * 86_400_000 - 60_000).toISOString();
@@ -64,5 +75,73 @@ describe("package compare", () => {
   });
   it("has nothing in common for a single package", () => {
     expect(splitFeatures([{ id: "a", features: ["x"] }]).common).toEqual([]);
+  });
+});
+
+describe("package comparison rows", () => {
+  const pk = [
+    {
+      id: "b",
+      features: [
+        "GBP optimization",
+        "1 GBP post per month",
+        "Up to 5 review responses",
+        "Google review requests every 6 months",
+      ],
+    },
+    {
+      id: "a",
+      features: [
+        "GBP optimization",
+        "2 GBP posts per month",
+        "Up to 10 review responses",
+        "Google review requests every 3 months",
+        "Review digest",
+        "Keyword tracking (15)",
+        "1 additional listing / citation effort",
+      ],
+    },
+    {
+      id: "p",
+      features: [
+        "GBP optimization",
+        "Review digest",
+        "Keyword tracking (15)",
+        "3 GBP posts per month",
+        "Up to 15 review responses",
+        "Monthly Google review requests",
+        "2 additional listing / citation efforts",
+      ],
+    },
+  ];
+  it("reads topic and value from a feature line", () => {
+    expect(parseFeature("Up to 5 review responses")).toEqual({ label: "Review responses", value: "Up to 5" });
+    expect(parseFeature("1 GBP post per month")).toEqual({ label: "GBP post", value: "1 a month" });
+    expect(parseFeature("Monthly Google review requests")).toEqual({
+      label: "Google review requests",
+      value: "Monthly",
+    });
+    expect(parseFeature("Review digest")).toEqual({ label: "Review digest", value: null });
+    expect(parseFeature("Keyword tracking (15)")).toEqual({ label: "Keyword tracking", value: "15 keywords" });
+    expect(parseFeature("2 additional listing / citation efforts")).toEqual({
+      label: "Additional listing / citation efforts",
+      value: "2 efforts",
+    });
+  });
+  it("groups the differing features of packages by topic", () => {
+    const rows = specRows(pk);
+    expect(rows.map((r) => r.label)).toEqual([
+      "GBP posts",
+      "Review responses",
+      "Google review requests",
+      "Review digest",
+      "Keyword tracking",
+      "Additional listing / citation efforts",
+    ]);
+    expect([...rows[2].cells.values()]).toEqual(["Every 6 months", "Every 3 months", "Monthly"]);
+    expect([...rows[3].cells.values()]).toEqual([null, true, true]);
+    expect(specSummary(rows, "b")).toBe(
+      "GBP posts: 1 a month, review responses: up to 5, Google review requests: every 6 months",
+    );
   });
 });
