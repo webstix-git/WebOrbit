@@ -36,7 +36,16 @@ export function isUnread(t: Thread, read: string | undefined, me: string) {
 }
 
 /** The Messages tab: newest activity first, unread marked, private ones tinted (Webstix only ever gets those). */
-export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n: number) => void }) {
+export function ThreadList({
+  orderId,
+  onCount,
+  hideNew,
+}: {
+  orderId: string;
+  onCount?: (n: number) => void;
+  /** The page header already has New message. */
+  hideNew?: boolean;
+}) {
   const me = useMe();
   const paths = useMessagePaths(orderId);
   const q = useQuery(async () => {
@@ -58,10 +67,12 @@ export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n
         <p className="text-sm text-ink-600">
           {q.data ? `${threads.length} message${threads.length === 1 ? "" : "s"}` : "Loading…"}
         </p>
-        <LinkButton to={paths.create} size="sm">
-          <Plus />
-          New message
-        </LinkButton>
+        {!hideNew && (
+          <LinkButton to={paths.create} size="sm">
+            <Plus />
+            New message
+          </LinkButton>
+        )}
       </div>
       {q.data && !threads.length && (
         <div className="px-5 py-10 text-center text-sm text-ink-500">

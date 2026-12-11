@@ -913,3 +913,13 @@ html[data-brand="midwest"] {
   font-size: 14px;
   color: #4f5a69;
 }
+
+/* SEO projects: the gold "Add {Month} report" action on a late strip. */
+:where(html[data-brand="midwest"]) .ui-btn-primary.ui-gold-button {
+  background: #dbb261;
+  color: #152942;
+  box-shadow: 0 10px 22px -10px rgba(125, 89, 23, 0.75);
+}
+:where(html[data-brand="midwest"]) .ui-btn-primary.ui-gold-button:hover {
+  background: #d1a44c;
+}

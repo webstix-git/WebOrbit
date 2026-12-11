@@ -132,6 +132,8 @@ export interface Order {
   organization_id: string | null;
   status: OrderStatus;
   created_at: string;
+  /** When it last changed: for a completed project, when it was completed. */
+  updated_at: string;
 }
 export interface Member {
   id: string;
@@ -155,7 +157,7 @@ const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, 
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;
-const ORDER_COLS = "id, code, name, estimate_id, brand_id, market_id, organization_id, status, created_at";
+const ORDER_COLS = "id, code, name, estimate_id, brand_id, market_id, organization_id, status, created_at, updated_at";
 const BUCKET = "seo-proposals";
 
 const num = <T extends object>(row: T, keys: (keyof T)[]): T => {
@@ -425,6 +427,24 @@ export const api = {
       .eq("order_id", orderId)
       .order("report_date", { ascending: false })
       .then(unwrap) as Promise<Report[]>,
+  /** Report dates of many projects at once (the Projects list). */
+  reportDates: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_order_reports")
+          .select("order_id, report_date")
+          .in("order_id", orderIds)
+          .then(unwrap)) as { order_id: string; report_date: string }[])
+      : [],
+  /** Last message time of many projects at once (the Projects list). */
+  lastMessages: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_threads")
+          .select("order_id, last_activity_at")
+          .in("order_id", orderIds)
+          .then(unwrap)) as { order_id: string; last_activity_at: string }[])
+      : [],
   addReport: async (orderId: string, r: { name: string; report_date: string; url: string }) =>
     unwrap(
       await supabase
