@@ -148,6 +148,8 @@ export interface Report {
   name: string;
   report_date: string;
   url: string;
+  /** When the link was shared. */
+  created_at: string;
 }
 
 const ITEM_COLS =
@@ -423,7 +425,7 @@ export const api = {
   reports: (orderId: string) =>
     supabase
       .from("seo_order_reports")
-      .select("id, name, report_date, url")
+      .select("id, name, report_date, url, created_at")
       .eq("order_id", orderId)
       .order("report_date", { ascending: false })
       .then(unwrap) as Promise<Report[]>,

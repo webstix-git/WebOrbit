@@ -1,48 +1,28 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  CalendarClock,
-  CheckCircle2,
-  ExternalLink,
-  FileBarChart,
-  FileSpreadsheet,
-  Info,
-  Plus,
-  RotateCcw,
-  Trash2,
-  UserPlus,
-  X,
-} from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, FileSpreadsheet, Plus, RotateCcw, Trash2, UserPlus, X } from "lucide-react";
+import { PersonAvatar } from "@/platform/auth/avatars";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { can } from "@/platform/permissions/can";
 import { brandConfig } from "@/platform/brand/brand";
 import { RecordHeader } from "@/platform/layout/detail-page";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
-import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
-import { Tabs, useTabParam } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api, type Report } from "../api";
-import { Investment } from "../components/investment";
-import { byCompany, PersonRow } from "../components/messages/parts";
 import { ThreadList } from "../components/messages/thread-list";
 import { RowMenu } from "../components/row-menu";
 import { messagesApi } from "../messages-api";
-import { canSeeCost, loadLookups, personName, placeOf, totalsOf, when } from "../data";
-import { ago } from "../lib/flow";
+import { loadLookups, personName, placeOf, totalsOf, when } from "../data";
 import { monthLabel, price } from "../lib/pricing";
 import { monthName, reportDue, schedule, shortDate, termOf, todayIn, type ReportMonth } from "../lib/project";
-
-const TABS = ["messages", "reports", "investment"] as const;
-const WEBSTIX = "Webstix";
-const MIDWEST = "Midwest Family Support";
 
 const isLink = (s: string) => /^https:\/\/[^\s.]+\.[^\s]+$/i.test(s.trim());
 
@@ -56,8 +36,7 @@ export default function ProjectPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
-  const [tab, setTab] = useTabParam(TABS);
-  const showCost = canSeeCost(me);
+  const showContract = me.kind === "staff";
   const [now] = useState(() => new Date());
   const today = todayIn(me.timezone, now);
   const q = useQuery(async () => {
@@ -69,8 +48,7 @@ export default function ProjectPage() {
       api.reports(id),
       api.lastMessages([id]),
     ]);
-    const costs = showCost ? await api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : null;
-    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads, costs };
+    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads };
   }, [id]);
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
@@ -87,7 +65,7 @@ export default function ProjectPage() {
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
-  const { order, lookups, e, org, members, reports, threads, costs } = q.data;
+  const { order, lookups, e, org, members, reports, threads } = q.data;
   const canEdit = can(me, "seo_projects.edit");
   const canWork = canEdit || members.some((m) => m.profile_id === me.id);
   const client = org?.name ?? order.name ?? e.name;
@@ -104,10 +82,6 @@ export default function ProjectPage() {
     completedOn: completed ? completedOn : null,
   });
   const late = completed ? [] : s.late;
-  const lastMessage = threads
-    .map((t) => t.last_activity_at)
-    .toSorted()
-    .at(-1);
   const messages = messageCount ?? threads.length;
   const months = s.months.toReversed();
   const inMonth = (m: string) => reports.filter((r) => r.report_date.slice(0, 7) === m.slice(0, 7));
@@ -181,22 +155,52 @@ export default function ProjectPage() {
     }
   }
 
-  const progress = completed ? (
-    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800">
-      <CheckCircle2 className="size-4" />
-      Completed
-    </span>
-  ) : s.current ? (
-    <span className="block w-36">
-      <span className="text-sm font-semibold text-ink-900 tabular-nums">
-        Month {s.current} of {term}
-      </span>
-      <span className="ui-progress mt-1.5 block h-1.5 overflow-hidden rounded-full bg-ink-200/70" aria-hidden="true">
-        <span className="block h-full rounded-full bg-brand-600" style={{ width: `${(s.current / term) * 100}%` }} />
-      </span>
-    </span>
-  ) : (
-    <span className="text-sm font-semibold text-ink-900">Starts {monthLabel(e.start_month, 0, "long")}</span>
+  const facts: [string, React.ReactNode][] = [
+    [
+      "Status",
+      <span key="s" className={cn("inline-flex items-center gap-1.5", completed ? "text-ink-700" : "text-emerald-700")}>
+        <span className={cn("size-2 rounded-full", completed ? "bg-ink-400" : "bg-emerald-600")} aria-hidden />
+        {completed ? `Completed ${shortDate(completedOn, today)}` : "Active"}
+      </span>,
+    ],
+    [
+      "Progress",
+      completed ? (
+        `${term} months`
+      ) : s.current ? (
+        <span key="p" className="block">
+          Month {s.current} of {term}
+          <span className="ui-progress mt-1.5 block h-1.5 overflow-hidden rounded-full bg-ink-200/80" aria-hidden>
+            <span
+              className="block h-full rounded-full bg-brand-600"
+              style={{ width: `${(s.current / term) * 100}%` }}
+            />
+          </span>
+        </span>
+      ) : (
+        `Starts ${monthLabel(e.start_month, 0, "long")}`
+      ),
+    ],
+    ["Dates", `${monthLabel(e.start_month, 0, "short")} – ${monthLabel(s.end, 0, "short")}`],
+    ...(place ? [["Market", place] as [string, React.ReactNode]] : []),
+    ["Code", order.code],
+  ];
+  const contract: [string, React.ReactNode][] = [
+    ["Monthly", price(totals.monthly)],
+    ...(totals.oneTime ? [["One time", price(totals.oneTime)] as [string, React.ReactNode]] : []),
+    [
+      "Sold by",
+      <>
+        {personName(lookups, e.created_by)} ·{" "}
+        <Link to={`/admin/seo_projects/${e.id}`} className="font-semibold text-brand-700 hover:underline">
+          {e.code}
+        </Link>
+      </>,
+    ],
+  ];
+  /** Months with a report, the late ones, and the one due next: newest first. */
+  const reportMonths = months.filter(
+    (m) => inMonth(m.month).length || (!completed && (m.state === "late" || m.month === s.next?.month)),
   );
 
   return (
@@ -204,15 +208,6 @@ export default function ProjectPage() {
       <RecordHeader
         backTo="/admin/seo_projects/projects"
         backLabel="Projects"
-        eyebrow={
-          <>
-            <Badge tone={completed ? "neutral" : "green"}>{completed ? "Completed" : "Active"}</Badge>
-            <span>
-              {order.code}
-              {place ? ` · ${place}` : ` · ${brandConfig(order.brand_id).name}`}
-            </span>
-          </>
-        }
         title={client}
         subtitle={e.domain || undefined}
         mode="view"
@@ -222,7 +217,6 @@ export default function ProjectPage() {
               label="More for this project"
               actions={[
                 { label: `View ${e.code}`, icon: FileSpreadsheet, run: () => navigate(`/admin/seo_projects/${e.id}`) },
-                { label: "Monthly reports", icon: FileBarChart, run: () => setTab("reports") },
                 ...(canEdit
                   ? completed
                     ? [{ label: "Reopen project", icon: RotateCcw, run: reopen }]
@@ -245,276 +239,186 @@ export default function ProjectPage() {
         }
       />
 
-      <div
-        className={cn(
-          "ui-strip mb-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-4 py-3 sm:px-5",
-          completed
-            ? "ui-strip-ok border-emerald-200 bg-emerald-50"
-            : late.length
-              ? "ui-strip-due border-amber-300 bg-amber-50"
-              : "ui-card",
-        )}
-      >
-        <div className="sm:border-r sm:border-ink-200 sm:pr-5">{progress}</div>
-        <p className="min-w-0 flex-1 basis-60 text-sm text-ink-700">
-          {completed ? (
-            <>
-              <strong className="font-semibold text-ink-900">Completed {shortDate(completedOn, today)}.</strong>{" "}
-              Messages and reports stay here. Reopen it if the client renews.
-            </>
-          ) : late.length ? (
-            <>
-              <strong className="font-semibold text-ink-900">The {monthName(late[0].month)} report is late.</strong> It
-              was due {shortDate(late[0].due, today)}. Add the link so {client} sees their results.
-            </>
-          ) : !messages ? (
-            <>
-              <strong className="font-semibold text-ink-900">Next: post a kickoff message.</strong> Say hello, and what
-              happens in the first month.
-            </>
-          ) : s.next ? (
-            <>
-              <strong className="font-semibold text-ink-900">Next: the {monthName(s.next.month)} report</strong>, due by{" "}
-              {shortDate(s.next.due, today)}.
-            </>
-          ) : s.current ? (
-            <>
-              <strong className="font-semibold text-ink-900">All reports are in.</strong>
-              {lastMessage ? ` Last message ${ago(lastMessage, now.getTime())}.` : ""}
-            </>
-          ) : (
-            <>
-              <strong className="font-semibold text-ink-900">
-                Work starts {monthLabel(e.start_month, 0, "long")}.
-              </strong>{" "}
-              The first report is due by {shortDate(reportDue(e.start_month), today)}.
-            </>
-          )}
-        </p>
-        {!completed && canWork && late.length > 0 && (
-          <Button
-            className="ui-gold-button bg-amber-500 text-amber-950 hover:bg-amber-400"
-            disabled={busy}
-            onClick={() => openReport(late[0])}
-          >
-            <Plus />
-            Add {monthName(late[0].month)} report
-          </Button>
-        )}
-        {!completed && !late.length && !messages && (
-          <LinkButton variant="outline" to="messages/new">
-            Write kickoff
-          </LinkButton>
-        )}
-      </div>
-
-      <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
-        <div className="min-w-0">
-          <Tabs
-            items={[
-              { value: "messages", label: "Messages", count: messages },
-              {
-                value: "reports",
-                label: (
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_320px] xl:gap-8">
+        <div className="min-w-0 space-y-8">
+          {(late.length > 0 || completed) && (
+            <div
+              role="status"
+              className={cn(
+                "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border px-4 py-3 text-sm",
+                completed
+                  ? "ui-strip-ok border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "ui-strip-due border-amber-300 bg-amber-50 text-amber-900",
+              )}
+            >
+              {completed ? <CheckCircle2 className="size-4 shrink-0" /> : <Clock className="size-4 shrink-0" />}
+              <p className="min-w-0 flex-1 basis-56">
+                {completed ? (
                   <>
-                    Reports
-                    {late.length > 0 && (
-                      <span className="size-2 rounded-full bg-amber-500" aria-label={`${late.length} late`} />
-                    )}
+                    <strong className="font-semibold">Completed {shortDate(completedOn, today)}.</strong> Messages and
+                    reports stay here. Reopen it if the client renews.
                   </>
-                ),
-                count: reports.length,
-              },
-              { value: "investment", label: "Investment" },
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
-
-          {tab === "messages" && <ThreadList orderId={id} onCount={setMessageCount} hideNew={!completed} />}
-
-          {tab === "reports" && (
-            <section className="ui-card">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-3">
-                <p className="text-sm text-ink-600">
-                  One report a month, due by the 5th of the next month. {client} sees them in the portal.
-                </p>
-                {canWork && (
-                  <Button size="sm" variant="outline" onClick={() => openReport()}>
-                    <Plus />
-                    Add report
-                  </Button>
+                ) : (
+                  <>
+                    <strong className="font-semibold">The {monthName(late[0].month)} report is late.</strong> It was due{" "}
+                    {shortDate(late[0].due, today)}.
+                  </>
                 )}
-              </div>
-              {!months.length && !otherReports.length && (
-                <p className="px-5 py-10 text-center text-sm text-ink-500">
-                  The first report is for {monthLabel(e.start_month, 0, "long")}.
+              </p>
+              {!completed && canWork && (
+                <Button className="ui-gold-button" disabled={busy} onClick={() => openReport(late[0])}>
+                  <Plus />
+                  Add {monthName(late[0].month)} report
+                </Button>
+              )}
+            </div>
+          )}
+
+          <section aria-labelledby="conv-h">
+            <SectionHead id="conv-h" title="Conversations" count={messages} />
+            <ThreadList orderId={id} onCount={setMessageCount} canStart={!completed} />
+          </section>
+
+          <section aria-labelledby="rep-h">
+            <SectionHead
+              id="rep-h"
+              title="Monthly reports"
+              count={`${s.months.filter((m) => inMonth(m.month).length).length} of ${term}`}
+              action={
+                canWork &&
+                !completed && (
+                  <button
+                    type="button"
+                    onClick={() => openReport()}
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+                  >
+                    <Plus className="size-4" />
+                    Add report
+                  </button>
+                )
+              }
+            />
+            <div className="ui-card overflow-hidden">
+              {!reportMonths.length && !otherReports.length && (
+                <p className="px-5 py-8 text-center text-sm text-ink-500">
+                  The first report is for {monthLabel(e.start_month, 0, "long")}, due by{" "}
+                  {shortDate(reportDue(e.start_month), today)}.
                 </p>
               )}
               <ul className="divide-y divide-ink-100">
-                {months.map((m) => {
+                {reportMonths.map((m) => {
                   const shared = inMonth(m.month);
-                  const isLate = m.state === "late" && !completed;
+                  const isLate = !shared.length && m.state === "late" && !completed;
                   return (
                     <li
                       key={m.month}
                       className={cn(
-                        "flex flex-wrap items-center gap-3 px-5 py-3.5",
-                        isLate && "ui-late-row bg-amber-50/70",
+                        "flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5",
+                        isLate && "bg-amber-50/70",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-xl",
-                          shared.length
-                            ? "bg-emerald-50 text-emerald-700"
-                            : isLate
-                              ? "bg-amber-200 text-amber-900"
-                              : "bg-ink-100 text-ink-500",
+                      <p className="min-w-0 flex-1 basis-full font-semibold text-ink-900 sm:basis-0">
+                        {monthLabel(m.month, 0, "long")} report
+                        {shared.length > 1 && (
+                          <span className="ml-2 text-xs font-normal text-ink-500">{shared.length} links</span>
                         )}
-                      >
-                        {shared.length ? <CheckCircle2 className="size-4" /> : <CalendarClock className="size-4" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-ink-900">
-                          {monthLabel(m.month, 0, "long")}
-                          <span className="ml-2 text-xs font-normal text-ink-500">Month {m.n}</span>
-                        </p>
-                        {shared.length ? (
-                          shared.map((r) => (
-                            <p key={r.id} className="truncate text-sm text-ink-600">
-                              {r.name}
-                            </p>
-                          ))
-                        ) : (
-                          <p className={cn("text-sm", isLate ? "font-semibold text-amber-800" : "text-ink-600")}>
-                            {isLate
-                              ? `Late. It was due ${shortDate(m.due, today)}`
-                              : `Due by ${shortDate(m.due, today)}`}
-                          </p>
-                        )}
-                      </div>
+                      </p>
                       {shared.length ? (
-                        <div className="flex items-center gap-1">
+                        <>
+                          <span className="mr-auto text-xs font-semibold text-emerald-700 sm:mr-0">
+                            Shared {shortDate(todayIn(me.timezone, new Date(shared[0].created_at)), today)}
+                          </span>
                           {shared.map((r) => (
                             <ReportActions key={r.id} r={r} canWork={canWork} onDelete={() => void removeReport(r)} />
                           ))}
-                        </div>
+                        </>
                       ) : (
-                        canWork &&
-                        !completed && (
-                          <Button size="sm" variant={isLate ? "primary" : "outline"} onClick={() => openReport(m)}>
-                            Add link
-                          </Button>
-                        )
+                        <>
+                          <span
+                            className={cn(
+                              "mr-auto text-xs font-semibold sm:mr-0",
+                              isLate ? "text-amber-800" : "text-ink-500",
+                            )}
+                          >
+                            {isLate ? `Late · was due ${shortDate(m.due, today)}` : `Due by ${shortDate(m.due, today)}`}
+                          </span>
+                          {canWork && (
+                            <Button size="sm" variant={isLate ? "primary" : "outline"} onClick={() => openReport(m)}>
+                              Add link
+                            </Button>
+                          )}
+                        </>
                       )}
                     </li>
                   );
                 })}
                 {otherReports.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-                      <FileBarChart className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-ink-900">{r.name}</p>
-                      <p className="text-sm text-ink-600">{when(r.report_date, "UTC")}</p>
-                    </div>
+                  <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                    <p className="min-w-0 flex-1 basis-full truncate font-semibold text-ink-900 sm:basis-0">{r.name}</p>
+                    <span className="mr-auto text-xs text-ink-500 sm:mr-0">{when(r.report_date, "UTC")}</span>
                     <ReportActions r={r} canWork={canWork} onDelete={() => void removeReport(r)} />
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-
-          {tab === "investment" && <Investment items={e.seo_estimate_items} startMonth={e.start_month} costs={costs} />}
+            </div>
+          </section>
         </div>
 
-        <div className="space-y-5 xl:sticky xl:top-20">
-          <section className="ui-card p-5" aria-label="Project">
-            <h2 className="mb-3 font-display text-lg font-bold text-ink-900">Project</h2>
-            <dl className="divide-y divide-ink-100 text-sm">
-              {(
-                [
-                  ["Started", when(e.approved_at ?? order.created_at, me.timezone)],
-                  ["Work starts", monthLabel(e.start_month, 0, "long")],
-                  ["Contract", `${term} month${term === 1 ? "" : "s"}`],
-                  ["Ends", monthLabel(s.end, 0, "long")],
-                  ["Per month", `${price(totals.monthly)}/mo`],
-                  ...(totals.oneTime ? [["One time", price(totals.oneTime)]] : []),
-                  [
-                    "Sold by",
-                    <>
-                      {personName(lookups, e.created_by)} ·{" "}
-                      <Link to={`/admin/seo_projects/${e.id}`} className="font-semibold text-brand-700 hover:underline">
-                        {e.code}
-                      </Link>
-                    </>,
-                  ],
-                ] as [string, React.ReactNode][]
-              ).map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                  <dt className="text-ink-500">{k}</dt>
-                  <dd className="text-right font-medium text-ink-900 tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <section className="ui-card" aria-label="People">
-            <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
-              <h2 className="font-display text-lg font-bold text-ink-900">People</h2>
+        <aside className="ui-card p-5 xl:sticky xl:top-20" aria-label="Project details">
+          <SideGroup title="Project" rows={facts} />
+          {showContract && <SideGroup title="Contract" rows={contract} />}
+          <section>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="font-display text-sm font-bold text-ink-900">People</h2>
               {canWork && (
-                <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-                  <UserPlus />
-                  Add
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="inline-flex items-center gap-1 rounded-lg text-sm font-semibold text-brand-700 hover:underline"
+                >
+                  <UserPlus className="size-4" />
+                  Add member
+                </button>
               )}
             </div>
-            <div className="divide-y divide-ink-100">
-              {byCompany(members, [WEBSTIX, MIDWEST]).map(([company, rows]) => (
-                <section key={company} className="py-2">
-                  <p className="px-5 pt-1 pb-1 text-xs font-semibold text-ink-500">{company}</p>
-                  <ul>
-                    {rows.map((m) => (
-                      <li
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 px-5 py-1.5 text-sm text-ink-800"
-                      >
-                        <PersonRow id={m.profile_id} name={m.display_name} />
-                        {canWork && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Remove ${m.display_name}`}
-                            onClick={() =>
-                              void confirm({
-                                title: `Remove ${m.display_name} from this project?`,
-                                message:
-                                  m.kind === "client"
-                                    ? "They will no longer see this project in the portal."
-                                    : "They stop getting its messages.",
-                                confirmLabel: "Remove",
-                                tone: "danger",
-                              }).then((ok) => ok && void run(() => api.removeMember(m.id), "Removed."))
-                            }
-                          >
-                            <X />
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+            <ul>
+              {members.map((m) => (
+                <li key={m.id} className="group flex items-center gap-3 py-1.5">
+                  <PersonAvatar id={m.profile_id} name={m.display_name || "?"} size="sm" />
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="truncate text-sm font-semibold text-ink-900">{m.display_name}</p>
+                    <p className="truncate text-xs text-ink-500">{m.company}</p>
+                  </div>
+                  {canWork && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-8 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+                      aria-label={`Remove ${m.display_name}`}
+                      onClick={() =>
+                        void confirm({
+                          title: `Remove ${m.display_name} from this project?`,
+                          message:
+                            m.kind === "client"
+                              ? "They will no longer see this project in the portal."
+                              : "They stop getting its messages.",
+                          confirmLabel: "Remove",
+                          tone: "danger",
+                        }).then((ok) => ok && void run(() => api.removeMember(m.id), "Removed."))
+                      }
+                    >
+                      <X />
+                    </Button>
+                  )}
+                </li>
               ))}
-              {!members.length && <p className="px-5 py-3 text-sm text-ink-500">Nobody added yet.</p>}
-            </div>
-            <p className="flex gap-2 border-t border-ink-100 px-5 py-3 text-xs text-ink-500">
-              <Info className="mt-px size-3.5 shrink-0" />
-              {client}&rsquo;s people see the messages and the reports. Never prices or private messages.
+              {!members.length && <li className="py-1.5 text-sm text-ink-500">Nobody added yet.</li>}
+            </ul>
+            <p className="mt-3 text-xs leading-relaxed text-ink-500">
+              {client} sees conversations and reports, never prices or Webstix-only messages.
             </p>
           </section>
-        </div>
+        </aside>
       </div>
 
       {report && (
@@ -665,5 +569,44 @@ function FieldError({ children }: { children: React.ReactNode }) {
     <span role="alert" className="font-medium text-red-700">
       {children}
     </span>
+  );
+}
+
+function SectionHead({
+  id,
+  title,
+  count,
+  action,
+}: {
+  id: string;
+  title: string;
+  count?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+      <h2 id={id} className="font-display text-base font-bold text-ink-900">
+        {title}
+        {count !== undefined && <span className="ml-2 font-semibold text-ink-400 tabular-nums">{count}</span>}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+/** A titled block of label/value rows in the side card, with a line under it. */
+function SideGroup({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
+  return (
+    <section className="mb-5 border-b border-ink-100 pb-5">
+      <h2 className="mb-2 font-display text-sm font-bold text-ink-900">{title}</h2>
+      <dl className="space-y-1 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-3 py-1">
+            <dt className="text-ink-500">{k}</dt>
+            <dd className="min-w-0 font-semibold text-ink-900 tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
