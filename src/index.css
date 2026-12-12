@@ -337,3 +337,11 @@ html[data-brand] .ui-classic .ui-comment-new::before {
   width: 3px;
   background: var(--color-brand-600);
 }
+html[data-brand] .ui-classic .ui-btn-outline {
+  background: #fff;
+  border-color: var(--color-ink-300);
+  backdrop-filter: none;
+}
+html[data-brand] .ui-classic .ui-btn-outline:hover {
+  background: var(--color-ink-50);
+}

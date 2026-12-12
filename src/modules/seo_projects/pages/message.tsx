@@ -344,7 +344,7 @@ export default function MessagePage() {
                 <li key={x.id} className="flex items-center gap-3">
                   <PersonAvatar id={x.id} name={x.name || "?"} size="sm" />
                   <div className="min-w-0 leading-tight">
-                    <p className="truncate text-sm font-semibold text-ink-900">{x.name}</p>
+                    <p className="truncate text-sm font-semibold text-ink-900">{x.id === me.id ? "You" : x.name}</p>
                     <p className="truncate text-xs text-ink-500">{x.company}</p>
                   </div>
                 </li>
