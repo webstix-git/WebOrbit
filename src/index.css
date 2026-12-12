@@ -304,29 +304,36 @@
 }
 
 /*
-  Classic reading page (wrap a screen in .ui-classic): a plain white page, flat bordered boxes with a grey title
-  strip, square pictures and thin lines between entries, like a mail or forum thread. Used by the SEO message
-  page. Specific on purpose: it must win over each brand's card skin.
+  Reading page (wrap a screen in .ui-classic): a plain white page where the message and its comments share one
+  soft rounded box, thin lines separate entries, avatars are small and light, and an unread entry gets a left
+  accent bar. Used by the SEO message page. Specific on purpose: it must win over each brand's card skin.
 */
 .ui-canvas:has(.ui-classic) {
   --ui-canvas: #fff;
 }
-html[data-brand] .ui-classic .ui-card {
+html[data-brand] .ui-classic .ui-card,
+html[data-brand] .ui-classic .ui-thread {
   border: 1px solid var(--color-ink-200);
-  border-radius: 0;
+  border-radius: 14px;
   background: #fff;
   box-shadow: none;
+  overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 html[data-brand] .ui-classic .ui-card-head {
   border-bottom: 1px solid var(--color-ink-200);
-  background: var(--color-ink-50);
-  padding: 0.75rem 1rem;
+  background: #fff;
+  padding: 0.75rem 1.25rem;
 }
 html[data-brand] .ui-classic .ui-avatar {
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-brand-600) 11%, white);
+  color: var(--color-brand-700);
 }
-html[data-brand] .ui-classic .ui-editor {
-  border-radius: 0;
+html[data-brand] .ui-classic .ui-comment-new::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-brand-600);
 }

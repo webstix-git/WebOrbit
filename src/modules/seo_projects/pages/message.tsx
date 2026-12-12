@@ -14,7 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api } from "../api";
 import { RichTextEditor } from "../components/messages/editor";
-import { byCompany, FileList, PersonRow, PrivateBadge } from "../components/messages/parts";
+import { FileList, PrivateBadge } from "../components/messages/parts";
 import { commentTime, Conversation } from "../components/messages/conversation";
 import { useMessagePaths } from "../components/messages/thread-list";
 import { isBlank, mentionsIn } from "../lib/html";
@@ -176,43 +176,39 @@ export default function MessagePage() {
         ‹ All messages
       </Link>
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
-        <div className={cn("min-w-0", t.is_private && "ui-private")}>
-          <div className="flex items-start justify-between gap-4 pt-2 pb-4">
+        <div className={cn("ui-thread min-w-0", t.is_private && "ui-private")}>
+          <div className="flex items-start justify-between gap-4 px-7 pt-6 pb-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink-900">{t.title}</h1>
                 {t.is_private && <PrivateBadge />}
               </div>
-              <p className="mt-2 text-sm text-ink-600">
-                <span className="text-ink-500">From </span>
-                <strong className="font-semibold text-ink-900">{isAuthor ? "You" : t.author_name || "Someone"}</strong>
-                {t.author_company && <span className="text-ink-500"> · {t.author_company}</span>}
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-ink-500">
+                <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="sm" className="size-6 text-[10px]" />
+                <span>
+                  From{" "}
+                  <strong className="font-semibold text-ink-900">
+                    {isAuthor ? "You" : t.author_name || "Someone"}
+                  </strong>
+                  {t.author_company && ` · ${t.author_company}`} · {commentTime(t.created_at, me.timezone)}
+                  {t.edited_at ? " · edited" : ""}
+                </span>
               </p>
-              <p className="text-sm text-ink-600">
-                <span className="text-ink-500">Date </span>
-                {commentTime(t.created_at, me.timezone)}
-                {t.edited_at ? " · edited" : ""}
-              </p>
-              {(isAuthor || canDeleteAny) && !editing && (
-                <p className="mt-3 flex gap-4 text-sm font-semibold">
-                  {isAuthor && (
-                    <button
-                      type="button"
-                      className="text-brand-700 hover:underline"
-                      onClick={() => setEditing({ title: t.title, body: t.body })}
-                    >
-                      Edit this message
-                    </button>
-                  )}
-                  <button type="button" className="text-red-700 hover:underline" onClick={() => void removeThread()}>
-                    Delete
-                  </button>
-                </p>
-              )}
             </div>
-            <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="lg" className="size-16 shrink-0 text-lg" />
+            {(isAuthor || canDeleteAny) && !editing && (
+              <div className="flex shrink-0 gap-2">
+                {isAuthor && (
+                  <Button variant="outline" size="sm" onClick={() => setEditing({ title: t.title, body: t.body })}>
+                    Edit
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={() => void removeThread()}>
+                  Delete
+                </Button>
+              </div>
+            )}
           </div>
-          <div className="pb-2">
+          <div className="px-7 pb-7">
             {editing ? (
               <div className="space-y-3">
                 <Input
@@ -272,39 +268,32 @@ export default function MessagePage() {
           <Card className="overflow-hidden">
             <CardHeader title="Comment notification" />
             <div className="space-y-4 p-5">
-              <p className="text-sm text-ink-600">
-                These people are subscribed to receive notifications when new comments are posted.
-              </p>
+              <p className="text-sm text-ink-500">They are notified when a comment is posted.</p>
+              <ul className="space-y-3">
+                {subscribers.map((s) => (
+                  <li key={s.profile_id} className="flex items-center gap-3">
+                    <PersonAvatar id={s.profile_id} name={s.display_name || "?"} size="sm" />
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-sm font-semibold text-ink-900">
+                        {s.profile_id === me.id ? "You" : s.display_name}
+                      </p>
+                      <p className="truncate text-xs text-ink-500">{s.company}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
               {subscribed && (
-                <p className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold text-ink-900">You</span>
-                  <button
-                    type="button"
-                    className="font-semibold text-brand-700 hover:underline disabled:opacity-50"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => messagesApi.unsubscribeMe(t.id, me.id), "You will no longer be notified.")
-                    }
-                  >
-                    Unsubscribe
-                  </button>
-                </p>
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-brand-700 hover:underline disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(() => messagesApi.unsubscribeMe(t.id, me.id), "You will no longer be notified.")
+                  }
+                >
+                  Unsubscribe me
+                </button>
               )}
-              {byCompany(
-                subscribers.filter((s) => s.profile_id !== me.id),
-                ["Webstix", "Midwest Family Support"],
-              ).map(([company, rows]) => (
-                <div key={company}>
-                  <p className="mb-1 text-sm font-bold text-ink-900">{company}</p>
-                  <ul className="space-y-1.5 text-sm text-ink-800">
-                    {rows.map((s) => (
-                      <li key={s.profile_id}>
-                        <PersonRow id={s.profile_id} name={s.display_name} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
               {!subscribed && (
                 <Button
                   size="sm"

@@ -61,17 +61,38 @@ export function Conversation(p: Props) {
 
   return (
     <div>
-      {hidden > 0 && (
-        <p className="mt-6 border-y border-ink-200 bg-ink-100/70 px-4 py-2.5 text-sm text-ink-800">
-          These are the last <strong>{limit} comments</strong> out of {p.comments.length} total —{" "}
-          <button
-            type="button"
-            className="font-semibold text-brand-700 hover:underline"
-            onClick={() => setLimit(limit + COMMENTS_SHOWN)}
-          >
-            Show {Math.min(hidden, COMMENTS_SHOWN)} more
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-ink-200 bg-ink-50 px-7 py-3 text-sm text-ink-600">
+        <p>
+          <strong className="text-ink-900">
+            {p.comments.length} {p.comments.length === 1 ? "comment" : "comments"}
+          </strong>
+          {hidden > 0 && (
+            <>
+              {" "}
+              · showing the last {limit}{" "}
+              <button
+                type="button"
+                className="font-semibold text-brand-700 hover:underline"
+                onClick={() => setLimit(limit + COMMENTS_SHOWN)}
+              >
+                Show {Math.min(hidden, COMMENTS_SHOWN)} more
+              </button>
+            </>
+          )}
         </p>
+        <a
+          href="#reply-box"
+          className="font-semibold text-brand-700 hover:underline"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("reply-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        >
+          Add a comment ↓
+        </a>
+      </div>
+      {p.comments.length === 0 && (
+        <p className="px-7 py-8 text-sm text-ink-500">No comments yet. Start the conversation below.</p>
       )}
       <ol>
         {shown.map((c) => {
@@ -81,46 +102,49 @@ export function Conversation(p: Props) {
             <li
               key={c.id}
               id={`comment-${c.id}`}
-              className={cn("ui-comment group/c border-b border-ink-200 px-1 py-5", isNew(c) && "ui-comment-new")}
+              className={cn(
+                "ui-comment group/c relative border-b border-ink-200 px-7 py-5",
+                isNew(c) && "ui-comment-new",
+              )}
             >
               <article className="flex gap-4" aria-label={c.author_name}>
                 <PersonAvatar id={c.author_id} name={c.author_name || "?"} size="md" className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                    <span className="font-bold text-ink-900">{mine ? "You" : c.author_name || "Someone"}</span>
-                    <time className="text-sm text-ink-500" dateTime={c.created_at}>
-                      {commentTime(c.created_at, p.timezone)}
-                      {c.edited_at ? " · edited" : ""}
-                    </time>
-                    {isNew(c) && (
-                      <span className="rounded-full bg-brand-600 px-1.5 py-px text-[10px] font-bold text-white uppercase">
-                        New
-                      </span>
-                    )}
-                    {(mine || p.canDeleteAny) && editing?.id !== c.id && (
-                      <span className="ml-auto flex items-center gap-1">
-                        {mine && (
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+                    <span className="flex items-center gap-2 font-bold text-ink-900">
+                      {mine ? "You" : c.author_name || "Someone"}
+                      {isNew(c) && <span className="text-[11px] font-bold text-brand-700">New</span>}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <time className="text-sm text-ink-500" dateTime={c.created_at}>
+                        {commentTime(c.created_at, p.timezone)}
+                        {c.edited_at ? " · edited" : ""}
+                      </time>
+                      {(mine || p.canDeleteAny) && editing?.id !== c.id && (
+                        <>
+                          {mine && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="size-8 text-ink-500"
+                              aria-label="Edit comment"
+                              onClick={() => setEditing({ id: c.id, body: c.body })}
+                            >
+                              <Pencil />
+                            </Button>
+                          )}
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="size-8"
-                            aria-label="Edit comment"
-                            onClick={() => setEditing({ id: c.id, body: c.body })}
+                            className="size-8 text-ink-500"
+                            aria-label="Delete comment"
+                            onClick={() => p.onDelete(c)}
                           >
-                            <Pencil />
+                            <Trash2 />
                           </Button>
-                        )}
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-8"
-                          aria-label="Delete comment"
-                          onClick={() => p.onDelete(c)}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </span>
-                    )}
+                        </>
+                      )}
+                    </span>
                   </div>
                   {editing?.id === c.id ? (
                     <div className="mt-2 space-y-2">
@@ -162,7 +186,7 @@ export function Conversation(p: Props) {
           );
         })}
       </ol>
-      <div id="reply-box" className="scroll-mt-24 px-1 py-6">
+      <div id="reply-box" className="scroll-mt-24 bg-ink-50/60 px-7 py-6">
         <Composer
           orderId={p.orderId}
           people={p.people}
