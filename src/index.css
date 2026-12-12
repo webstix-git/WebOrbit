@@ -294,3 +294,11 @@
 .ui-gold:hover {
   background: var(--color-amber-300);
 }
+
+/* An unopened conversation: a soft brand tint across the row (with a bar on its left edge and a New tag). */
+.ui-unread-row {
+  background: color-mix(in srgb, var(--color-brand-600) 7%, transparent);
+}
+.ui-unread-row:hover {
+  background: color-mix(in srgb, var(--color-brand-600) 11%, white);
+}

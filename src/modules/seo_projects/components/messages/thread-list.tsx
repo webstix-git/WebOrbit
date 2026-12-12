@@ -36,6 +36,8 @@ export function isUnread(t: Thread, read: string | undefined, me: string) {
 interface Row {
   t: Thread;
   unread: boolean;
+  /** Replies from others since I last opened it (0 when it is new to me or I have not opened it). */
+  fresh: number;
   /** Who spoke last and what they said. */
   last: { name: string; text: string; mine: boolean };
   /** The client spoke last: someone on our side owes them an answer (staff only). */
@@ -88,9 +90,13 @@ export function ThreadList({
         .filter((c) => c.thread_id === t.id)
         .reduce<(typeof comments)[number] | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
       const by = top ?? { author_id: t.author_id, author_name: t.author_name, body: t.body };
+      const read = reads.get(t.id);
       return {
         t,
-        unread: isUnread(t, reads.get(t.id), me.id),
+        unread: isUnread(t, read, me.id),
+        fresh: read
+          ? comments.filter((c) => c.thread_id === t.id && c.created_at > read && c.author_id !== me.id).length
+          : 0,
         last: { name: by.author_name, text: preview(by.body, 160), mine: by.author_id === me.id },
         waiting: staff && clients.has(by.author_id),
       };
@@ -131,11 +137,12 @@ export function ThreadList({
 }
 
 function ThreadRow({ r, to, timezone }: { r: Row; to: string; timezone: string }) {
-  const { t, unread, last, waiting } = r;
+  const { t, unread, fresh, last, waiting } = r;
   const replies = t.comment_count;
   const time = relTime(t.last_activity_at, undefined, timezone);
   return (
-    <li className={cn(t.is_private && "ui-private")}>
+    <li className={cn("relative", t.is_private && "ui-private", unread && "ui-unread-row")}>
+      {unread && <span className="absolute inset-y-0 left-0 w-1 bg-brand-600" aria-hidden />}
       <Link
         to={to}
         className="group grid grid-cols-[0.75rem_1fr] items-center gap-2.5 py-4 pr-4 pl-3.5 transition-colors hover:bg-white/90 focus-visible:bg-white/90 sm:grid-cols-[0.75rem_1fr_auto] sm:gap-3 sm:pr-5"
@@ -149,6 +156,7 @@ function ThreadRow({ r, to, timezone }: { r: Row; to: string; timezone: string }
               {t.title}
             </p>
             <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
+              {unread && <NewChip n={fresh} />}
               {waiting && <WaitingChip />}
               {t.is_private && <PrivateChip />}
             </span>
@@ -163,8 +171,9 @@ function ThreadRow({ r, to, timezone }: { r: Row; to: string; timezone: string }
             <span className="font-semibold text-ink-800">{last.mine ? "You" : last.name}:</span>{" "}
             {last.text || "Shared a file"}
           </p>
-          {(waiting || t.is_private) && (
+          {(unread || waiting || t.is_private) && (
             <p className="mt-2 flex gap-1.5 sm:hidden">
+              {unread && <NewChip n={fresh} />}
               {waiting && <WaitingChip />}
               {t.is_private && <PrivateChip />}
             </p>
@@ -196,6 +205,14 @@ function ThreadRow({ r, to, timezone }: { r: Row; to: string; timezone: string }
         </div>
       </Link>
     </li>
+  );
+}
+
+function NewChip({ n }: { n: number }) {
+  return (
+    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white">
+      {n > 0 ? `${n} new` : "New"}
+    </span>
   );
 }
 
