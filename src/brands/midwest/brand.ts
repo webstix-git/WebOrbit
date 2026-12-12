@@ -10,6 +10,8 @@ const brand: BrandConfig = {
   logo: "/brands/midwest-logo.png",
   mark: "/brands/midwest-mark.svg",
   markOnDark: "/brands/midwest-mark-inverse.svg",
+  sidebarName: "Mid-West Family",
+  sidebarTagline: "Management System",
   logoOnDark: false,
   supportEmail: "support@mail.midwestportal.com",
   accent: "#DBB261",

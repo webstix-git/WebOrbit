@@ -2,11 +2,11 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1.5 block text-xs font-medium text-ink-700", className)} {...props} />;
+  return <label className={cn("ui-label mb-1.5 block text-xs font-medium text-ink-700", className)} {...props} />;
 }
 
 const base =
-  "w-full rounded-(--ui-control-radius) border border-ink-200 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15";
+  "ui-input w-full rounded-(--ui-control-radius) border border-ink-200 bg-white px-3 text-sm text-ink-900 placeholder:text-ink-400 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/15";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(base, "h-(--ui-control-h)", className)} {...props} />;

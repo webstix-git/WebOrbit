@@ -200,5 +200,140 @@ do $$ begin
 end $$;
 reset role;
 
+-- ---------- 6. Conversations: replies (one level), mentions, reactions (migration 202612120002) ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+insert into k select 'top', id from public.seo_thread_comments where body = '<p>M from Midwest</p>';
+insert into k select 'r1', public.seo_post_comment((select id from k where name = 'pub'), '<p>M reply one</p>',
+  (select id from k where name = 'top'), array['00000000-0000-4000-a000-0000000013a2']::uuid[]);
+insert into k select 'r2', public.seo_post_comment((select id from k where name = 'pub'), '<p>M reply two</p>',
+  (select id from k where name = 'r1'));
+do $$
+declare ok boolean := false;
+begin
+  assert (select parent_id from public.seo_thread_comments where id = (select id from k where name = 'r1')) = (select id from k where name = 'top'),
+    'FAIL 6a: a reply hangs under the comment';
+  assert (select parent_id from public.seo_thread_comments where id = (select id from k where name = 'r2')) = (select id from k where name = 'top'),
+    'FAIL 6b: a reply to a reply joins the same conversation (one level)';
+  assert public.seo_toggle_reaction((select id from k where name = 'pub'), null, 'thumbs_up'), 'FAIL 6c: the client reacts to the message';
+  assert public.seo_toggle_reaction((select id from k where name = 'pub'), (select id from k where name = 'top'), 'check'), 'FAIL 6d: and to a comment';
+  assert (select count(*) from public.seo_thread_reactions) = 2, 'FAIL 6e: and sees both reactions';
+  assert not public.seo_toggle_reaction((select id from k where name = 'pub'), null, 'thumbs_up'), 'FAIL 6f: a second click takes it back';
+  assert (select count(*) from public.seo_thread_reactions) = 1, 'FAIL 6g: so one is left';
+  begin perform public.seo_toggle_reaction((select id from k where name = 'pub'), null, 'skull');
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 6h: only the listed reactions'; ok := false;
+  begin perform public.seo_toggle_reaction((select id from k where name = 'prv'), null, 'heart');
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 6i: the client cannot react to a private message'; ok := false;
+  begin
+    insert into public.seo_thread_reactions (thread_id, profile_id, emoji)
+    values ((select id from k where name = 'pub'), '00000000-0000-4000-a000-0000000013a4', 'heart');
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 6j: reactions are written only through seo_toggle_reaction'; ok := false;
+  begin perform public.seo_post_comment((select id from k where name = 'pub'), '<p>M x</p>', gen_random_uuid());
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 6k: no reply to a comment that does not exist';
+end $$;
+reset role;
+
+-- Webstix mentions the client on a private message: the client is neither subscribed nor told.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a1","aal":"aal1"}';
+insert into k select 'pc', public.seo_post_comment((select id from k where name = 'prv'), '<p>M @client</p>', null,
+  array['00000000-0000-4000-a000-0000000013a4']::uuid[]);
+insert into k select 'two', public.seo_post_comment((select id from k where name = 'pub'), '<p>M two args still work</p>');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a5","aal":"aal1"}';
+do $$ begin
+  assert not exists (select 1 from public.seo_thread_reactions), 'FAIL 6l: another client sees no reactions';
+end $$;
+reset role;
+
+do $$ begin
+  assert exists (select 1 from public.seo_thread_subscribers where thread_id = (select id from k where name = 'pub')
+                   and profile_id = '00000000-0000-4000-a000-0000000013a2'), 'FAIL 6m: a mentioned person is subscribed';
+  assert (select kind from public.seo_notifications where comment_id = (select id from k where name = 'r1')
+            and recipient_id = '00000000-0000-4000-a000-0000000013a2') = 'mention', 'FAIL 6n: and told they were mentioned';
+  assert (select kind from public.seo_notifications where comment_id = (select id from k where name = 'r1')
+            and recipient_id = '00000000-0000-4000-a000-0000000013a3') = 'reply', 'FAIL 6o: the comment author is told about the reply';
+  assert not exists (select 1 from public.seo_notifications where comment_id = (select id from k where name = 'pc')
+            and recipient_id = '00000000-0000-4000-a000-0000000013a4'), 'FAIL 6p: a client mentioned on a private message is not told';
+  assert not exists (select 1 from public.seo_thread_subscribers where thread_id = (select id from k where name = 'prv')
+            and profile_id = '00000000-0000-4000-a000-0000000013a4'), 'FAIL 6q: nor subscribed';
+  assert (select parent_id from public.seo_thread_comments where id = (select id from k where name = 'two')) is null,
+    'FAIL 6r: a plain comment has no parent';
+end $$;
+
+-- ---------- 7. Mark done, who shared a report, who opened it ----------
+-- (migration 202612120003)
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+do $$ declare ok boolean := false; begin
+  begin perform public.seo_set_thread_done((select id from k where name = 'pub'), true);
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 7a: a client cannot mark a conversation done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a3","aal":"aal1"}';
+select public.seo_set_thread_done((select id from k where name = 'pub'), true);
+do $$ begin
+  assert (select resolved_at is not null and resolved_by = '00000000-0000-4000-a000-0000000013a3'
+            from public.seo_threads where id = (select id from k where name = 'pub')), 'FAIL 7b: staff on the order mark it done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+select public.seo_post_comment((select id from k where name = 'pub'), '<p>M one more thing</p>');
+do $$ begin
+  assert (select resolved_at is null from public.seo_threads where id = (select id from k where name = 'pub')),
+    'FAIL 7c: a new comment reopens a conversation that was done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a1","aal":"aal1"}';
+insert into public.seo_order_reports (order_id, name, url)
+values ((select id from k where name = 'o'), 'M January report', 'https://r.example/m1');
+insert into k select 'rep', id from public.seo_order_reports where name = 'M January report';
+do $$ begin
+  assert (select shared_by_name from public.seo_order_reports where id = (select id from k where name = 'rep')) = 'M m-w1',
+    'FAIL 7d: a report remembers who shared it';
+end $$;
+select public.seo_report_opened((select id from k where name = 'rep'));  -- staff opening does not count
+do $$ begin
+  assert not exists (select 1 from public.seo_report_views), 'FAIL 7e: staff opening a report is not a client open';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a5","aal":"aal1"}';
+select public.seo_report_opened((select id from k where name = 'rep'));  -- another client's login: not theirs to open
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+select public.seo_report_opened((select id from k where name = 'rep'));
+select public.seo_report_opened((select id from k where name = 'rep'));
+do $$ begin
+  assert (select count(*) from public.seo_report_views) = 0, 'FAIL 7f: a client does not read the open log';
+end $$;
+reset role;
+
+do $$ begin
+  assert (select count(*) from public.seo_report_views) = 1, 'FAIL 7g: one row per client, however often they open it (and not another client)';
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a3","aal":"aal1"}';
+do $$ begin
+  assert (select display_name from public.seo_report_views) = 'M m-c1', 'FAIL 7h: staff on the project see who opened it';
+end $$;
+reset role;
+
 select '013_seo_messages PASSED';
 rollback;

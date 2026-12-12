@@ -1,8 +1,35 @@
-import { Card, CardHeader } from "@/components/ui/card";
+import { Layers, TrendingUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { Item } from "../api";
-import { estimateTotals, lineTotal, money, monthLabel, monthlyBreakdown, toPriced } from "../lib/pricing";
+import { estimateTotals, lineTotal, monthLabel, monthlyBreakdown, price, toPriced } from "../lib/pricing";
 
-/** Investment lines and the month-by-month schedule of an estimate (estimate and order pages). */
+/** Card heading used on the estimate and project pages: icon tile, title, one line under it. */
+export function SectionHead({
+  icon: Icon,
+  title,
+  description,
+  action,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex items-start gap-3">
+      <span className="ui-section-icon grid size-10 shrink-0 place-items-center rounded-xl border border-ink-200 bg-white text-ink-600">
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-xl font-bold text-ink-900">{title}</h2>
+        {description && <p className="text-sm text-ink-500">{description}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** Investment lines and the month-by-month chart of an estimate (estimate and project pages). */
 export function Investment({
   items,
   startMonth,
@@ -17,93 +44,86 @@ export function Investment({
   const schedule = monthlyBreakdown(priced);
   const totals = estimateTotals(priced);
   const showCost = !!costs;
-  const th = "px-4 py-2.5 text-left text-xs font-medium text-ink-500";
-  const td = "px-4 py-2.5 text-sm text-ink-800";
+  const top = Math.max(1, ...schedule.map((m) => m.retail));
   return (
     <div className="space-y-5">
-      <Card>
-        <CardHeader title="Investment" description={`Starts ${monthLabel(startMonth, 0, "long")}`} />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px]">
-            <thead className="border-b border-ink-100">
-              <tr>
-                <th className={th}>Product</th>
-                <th className={th}>Billing</th>
-                <th className={th}>Runs</th>
-                <th className={`${th} text-right`}>Rate</th>
-                {showCost && <th className={`${th} text-right`}>Cost</th>}
-                <th className={`${th} text-right`}>Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100">
-              {items.map((it, i) => {
-                const p = priced[i];
-                const last = p.start_offset + (p.billing_type === "one_time" ? 0 : p.term_months - 1);
-                return (
-                  <tr key={it.id}>
-                    <td className={`${td} font-medium text-ink-900`}>{it.product_name}</td>
-                    <td className={td}>{p.billing_type === "monthly" ? `${p.term_months} months` : "One-time"}</td>
-                    <td className={td}>
-                      {monthLabel(startMonth, p.start_offset)}
-                      {last > p.start_offset ? ` – ${monthLabel(startMonth, last)}` : ""}
-                    </td>
-                    <td className={`${td} text-right tabular-nums`}>
-                      {money(p.retail_price)}
-                      {p.billing_type === "monthly" ? "/mo" : ""}
-                    </td>
-                    {showCost && (
-                      <td className={`${td} text-right text-ink-500 tabular-nums`}>{money(p.wholesale_price)}</td>
-                    )}
-                    <td className={`${td} text-right font-semibold tabular-nums`}>{money(lineTotal(p))}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot className="border-t border-ink-200">
-              <tr>
-                <td className={`${td} font-semibold`} colSpan={showCost ? 5 : 4}>
-                  Contract total
-                </td>
-                <td className={`${td} text-right font-semibold tabular-nums`}>{money(totals.contractTotal)}</td>
-              </tr>
-              {showCost && (
-                <tr>
-                  <td className={`${td} text-ink-500`} colSpan={5}>
-                    Cost · margin
-                  </td>
-                  <td className={`${td} text-right text-ink-500 tabular-nums`}>
-                    {money(totals.wholesaleTotal)} · {money(totals.margin)}
-                  </td>
-                </tr>
-              )}
-            </tfoot>
-          </table>
-        </div>
-      </Card>
-      {schedule.length > 0 && (
-        <Card>
-          <CardHeader title="Monthly schedule" description={`${schedule.length} months`} />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[360px]">
-              <thead className="border-b border-ink-100">
-                <tr>
-                  <th className={th}>Month</th>
-                  <th className={`${th} text-right`}>Amount</th>
-                  {showCost && <th className={`${th} text-right`}>Cost</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-100">
-                {schedule.map((m) => (
-                  <tr key={m.index}>
-                    <td className={td}>{monthLabel(startMonth, m.index, "long")}</td>
-                    <td className={`${td} text-right tabular-nums`}>{money(m.retail)}</td>
-                    {showCost && <td className={`${td} text-right text-ink-500 tabular-nums`}>{money(m.wholesale)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="ui-card p-5">
+        <SectionHead
+          icon={Layers}
+          title="Investment"
+          description={`${items.length} product${items.length === 1 ? "" : "s"}, starting ${monthLabel(startMonth, 0, "long")}`}
+        />
+        <ul className="space-y-2">
+          {items.map((it, i) => {
+            const p = priced[i];
+            const monthly = p.billing_type === "monthly";
+            const last = p.start_offset + (monthly ? p.term_months - 1 : 0);
+            const later = p.start_offset > 0;
+            return (
+              <li
+                key={it.id}
+                className="ui-line flex items-start justify-between gap-3 rounded-xl border border-ink-100 bg-white px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink-900">
+                    {it.product_name}
+                    {p.quantity > 1 && <span className="font-normal text-ink-500"> × {p.quantity}</span>}
+                  </p>
+                  <p className="text-sm text-ink-500">
+                    {monthly ? `${price(p.retail_price)}/mo for ${p.term_months} months` : "One time"}
+                    {later &&
+                      ` · from ${monthLabel(startMonth, p.start_offset)}${last > p.start_offset ? ` to ${monthLabel(startMonth, last)}` : ""}`}
+                  </p>
+                  {showCost && (
+                    <p className="text-xs text-ink-400">
+                      Cost {price(p.wholesale_price)}
+                      {monthly ? "/mo" : ""}
+                    </p>
+                  )}
+                </div>
+                <p className="shrink-0 font-semibold text-ink-900 tabular-nums">{price(lineTotal(p))}</p>
+              </li>
+            );
+          })}
+        </ul>
+        {showCost && (
+          <div className="mt-1 flex items-baseline justify-between gap-3 px-4 text-sm text-ink-500">
+            <span>Cost · margin</span>
+            <span className="tabular-nums">
+              {price(totals.wholesaleTotal)} · {price(totals.margin)}
+            </span>
           </div>
-        </Card>
+        )}
+      </section>
+
+      {schedule.length > 0 && (
+        <section className="ui-card p-5">
+          <SectionHead
+            icon={TrendingUp}
+            title="Month by month"
+            description={`${schedule.length} month${schedule.length === 1 ? "" : "s"}`}
+          />
+          <div className="pb-1">
+            <ol className="flex items-end gap-1 sm:gap-2" aria-label="Amount billed each month">
+              {schedule.map((m) => (
+                <li key={m.index} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-ink-800 tabular-nums sm:text-xs">{price(m.retail)}</span>
+                  <span
+                    className={cn(
+                      "ui-bar w-full max-w-[46px] rounded-t-lg bg-brand-600",
+                      m.retail === 0 && "bg-ink-200",
+                    )}
+                    style={{ height: `${Math.max(4, Math.round((m.retail / top) * 96))}px` }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-center text-[11px] leading-tight text-ink-600 sm:text-xs sm:whitespace-nowrap">
+                    {monthLabel(startMonth, m.index).replace(/ 20(\d\d)$/, " $1")}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
       )}
     </div>
   );

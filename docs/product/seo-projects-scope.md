@@ -102,6 +102,26 @@ The old Estimator's products, features, prices and costs were imported on 2026-1
 ([seo-products-import.md](../migration/seo-products-import.md)). The old "Webstix" market became Webstix's own catalog
 (no markets); from then on the two catalogs are kept separately.
 
+## Sales-rep flow (redesign, 2026-12-11)
+
+Approved by Ram as a clickable prototype; built on the real catalog, nothing in the database changed shape.
+
+- **Estimates list**: "Needs you" card (follow-ups due, an unfinished new estimate on this device with
+  Resume / Discard), four status cards that filter the table, and a "Status · what is next" column.
+- **New estimate** in 3 steps: Client (market and company only when there is a choice) → Products (campaign only
+  when there is more than one; packages in Compare or List view, remembered per browser) → Terms. The step is in
+  the URL, so browser Back works; a link to a later step lands on the first step that still needs something.
+  A new estimate is kept on the device as you go (`lib/saved-draft.ts`).
+- **Duplicate check**: adding a prospect that looks like an existing client (same website, or the same name
+  words) asks "Use this client" or "No, it is a different business" before Next. Clients in another market
+  say to check with the manager.
+- **Estimate page**: one main button for the next step: Draft → "Download proposal to send" (downloads and marks
+  it sent), Sent → "Client approved", Approved → "Open project", Lost → "Reopen as draft". Status changes have
+  Undo on the toast. Editing a sent or lost estimate moves it back to Draft.
+- **Follow-ups**: a sent estimate asks for a follow-up after 3 days (`lib/flow.ts`, from `updated_at`, which
+  sending stamps). "I followed up" marks it sent again, which restarts the clock; the audit log keeps the history.
+- Not yet: sending the proposal by email from the app (still Download + Mark as sent; decision with Ram).
+
 ## Not done yet
 
 - **Import** from the old Estimator (estimates, orders, messages, templates, images): needs a database dump or

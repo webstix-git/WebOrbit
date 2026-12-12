@@ -34,7 +34,7 @@ export function Avatar({
         loading="lazy"
         onError={() => setBroken(src)}
         className={cn(
-          "inline-block shrink-0 rounded-full bg-ink-100 object-cover",
+          "ui-avatar inline-block shrink-0 rounded-full bg-ink-100 object-cover",
           size === "sm" && "h-7 w-7",
           size === "md" && "h-9 w-9",
           size === "lg" && "h-12 w-12",
@@ -46,7 +46,7 @@ export function Avatar({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "ui-avatar inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         size === "sm" && "h-7 w-7 text-[10px]",
         size === "md" && "h-9 w-9 text-xs",
         size === "lg" && "h-12 w-12 text-sm",

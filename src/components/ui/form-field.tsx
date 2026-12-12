@@ -9,7 +9,7 @@ export function FormField({
   className,
   children,
 }: {
-  label: string;
+  label: React.ReactNode;
   htmlFor?: string;
   hint?: React.ReactNode;
   className?: string;
@@ -20,7 +20,7 @@ export function FormField({
       {htmlFor ? (
         <Label htmlFor={htmlFor}>{label}</Label>
       ) : (
-        <p className="mb-1.5 text-xs font-medium text-ink-700">{label}</p>
+        <p className="ui-label mb-1.5 text-xs font-medium text-ink-700">{label}</p>
       )}
       {children}
       {hint && <div className="text-xs text-ink-500">{hint}</div>}

@@ -16,6 +16,7 @@ export function RecordHeader({
   backLabel,
   title,
   subtitle,
+  eyebrow,
   badges,
   mode,
   busy,
@@ -32,6 +33,8 @@ export function RecordHeader({
   backLabel: string;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  /** Small line above the title, e.g. status and record number. */
+  eyebrow?: React.ReactNode;
   badges?: React.ReactNode;
   mode: "view" | "edit" | "create";
   busy?: boolean;
@@ -46,12 +49,13 @@ export function RecordHeader({
 }) {
   return (
     <div className="mb-6">
-      <Link to={backTo} className="mb-2 inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800">
+      <Link to={backTo} className="ui-back mb-2 inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-800">
         <ChevronLeft className="size-3.5" />
         {backLabel}
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
+          {eyebrow && <div className="mb-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-600">{eyebrow}</div>}
           <h1 className="ui-h1 flex flex-wrap items-center gap-2">
             {title}
             {badges}

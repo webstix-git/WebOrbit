@@ -20,16 +20,38 @@ export interface Thread {
   last_activity_at: string;
   comment_count: number;
   edited_at: string | null;
+  /** Set when staff marked the conversation done; a new comment clears it. */
+  resolved_at: string | null;
   created_at: string;
 }
 export interface Comment {
   id: string;
+  /** The comment this one answers (always a top-level comment: replies are one level deep). */
+  parent_id: string | null;
   body: string;
   author_id: string;
   author_name: string;
   author_company: string;
   edited_at: string | null;
   created_at: string;
+}
+/** Reactions people can leave on a message or comment. Keys are stored; the emoji is only for the screen. */
+export const REACTIONS = [
+  { key: "thumbs_up", emoji: "👍", label: "Thumbs up" },
+  { key: "check", emoji: "✅", label: "Done" },
+  { key: "eyes", emoji: "👀", label: "Looking at it" },
+  { key: "heart", emoji: "❤️", label: "Love it" },
+  { key: "party", emoji: "🎉", label: "Celebrate" },
+  { key: "pray", emoji: "🙏", label: "Thank you" },
+] as const;
+export type ReactionKey = (typeof REACTIONS)[number]["key"];
+export interface Reaction {
+  id: string;
+  comment_id: string | null;
+  profile_id: string;
+  display_name: string;
+  company: string;
+  emoji: ReactionKey;
 }
 export interface ThreadFile {
   id: string;
@@ -70,7 +92,7 @@ export interface ActivityItem {
 
 const BUCKET = "seo-messages";
 const THREAD_COLS =
-  "id, order_id, brand_id, title, body, is_private, author_id, author_name, author_company, last_activity_at, comment_count, edited_at, created_at";
+  "id, order_id, brand_id, title, body, is_private, author_id, author_name, author_company, last_activity_at, comment_count, edited_at, resolved_at, created_at";
 const rpc = async <T>(fn: string, args: Record<string, unknown>) => {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
@@ -100,10 +122,21 @@ export const messagesApi = {
     ) as { thread_id: string; last_read_at: string }[];
     return new Map(rows.map((r) => [r.thread_id, r.last_read_at]));
   },
+  /** Every comment's author and time on these messages, newest first: for the list's last reply, people and new counts. */
+  recentComments: async (threadIds: string[]) =>
+    threadIds.length
+      ? ((await supabase
+          .from("seo_thread_comments")
+          .select("id, thread_id, body, author_id, author_name, author_company, created_at")
+          .in("thread_id", threadIds)
+          .order("created_at", { ascending: false })
+          .limit(1000)
+          .then(unwrap)) as (Omit<Comment, "parent_id" | "edited_at"> & { thread_id: string })[])
+      : [],
   comments: (threadId: string) =>
     supabase
       .from("seo_thread_comments")
-      .select("id, body, author_id, author_name, author_company, edited_at, created_at")
+      .select("id, parent_id, body, author_id, author_name, author_company, edited_at, created_at")
       .eq("thread_id", threadId)
       .order("created_at")
       .then(unwrap) as Promise<Comment[]>,
@@ -130,8 +163,24 @@ export const messagesApi = {
       p_private: p.is_private,
       p_notify: p.notify,
     }),
-  postComment: (threadId: string, body: string) =>
-    rpc<string>("seo_post_comment", { p_thread: threadId, p_body: sanitize(body) }),
+  reactions: (threadId: string) =>
+    supabase
+      .from("seo_thread_reactions")
+      .select("id, comment_id, profile_id, display_name, company, emoji")
+      .eq("thread_id", threadId)
+      .order("created_at")
+      .then(unwrap) as Promise<Reaction[]>,
+  /** Add or take back my reaction; true when it is now on. */
+  toggleReaction: (threadId: string, commentId: string | null, emoji: ReactionKey) =>
+    rpc<boolean>("seo_toggle_reaction", { p_thread: threadId, p_comment: commentId, p_emoji: emoji }),
+  /** A comment, or a reply to `parent`. The people in `mentions` are subscribed and told (server checks who may). */
+  postComment: (threadId: string, body: string, parent?: string | null, mentions?: string[]) =>
+    rpc<string>("seo_post_comment", {
+      p_thread: threadId,
+      p_body: sanitize(body),
+      ...(parent ? { p_parent: parent } : {}),
+      ...(mentions?.length ? { p_mentions: mentions } : {}),
+    }),
   editThread: async (id: string, title: string, body: string) =>
     unwrap(
       await supabase
@@ -150,6 +199,7 @@ export const messagesApi = {
     ),
   deleteThread: (id: string) => rpc<null>("seo_delete_thread", { p_thread: id }),
   deleteComment: (id: string) => rpc<null>("seo_delete_comment", { p_comment: id }),
+  setDone: (id: string, done: boolean) => rpc<null>("seo_set_thread_done", { p_thread: id, p_done: done }),
   markRead: (id: string) => {
     const p = rpc<null>("seo_mark_read", { p_thread: id });
     savingReads.add(p);
@@ -316,6 +366,11 @@ export const messagesApi = {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "seo_thread_comments", filter: `order_id=eq.${orderId}` },
+        onChange,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "seo_thread_reactions", filter: `order_id=eq.${orderId}` },
         onChange,
       )
       .subscribe();

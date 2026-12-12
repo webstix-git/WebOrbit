@@ -89,6 +89,13 @@ export default function ProposalPage() {
     setBusy(true);
     try {
       await downloadProposal(e, slides, lookups, client);
+      // Downloaded to send it: offer to record that (the estimate then asks for a follow-up after 3 days).
+      if (e.status === "draft" && canEdit)
+        toast.info(`Proposal downloaded. Sending it to ${client}?`, {
+          label: "Mark as sent",
+          run: () =>
+            void run(() => api.setStatus(e.id, "sent"), `${e.code} marked as sent. We will remind you to follow up.`),
+        });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {

@@ -29,7 +29,7 @@ export function PortalShell() {
       )}
       <header className="border-b border-t-4 border-ink-200/80 border-t-accent bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <BrandLogo className="h-9 text-lg" />
+          <BrandLogo to="/portal" className="h-9 text-lg" />
           <nav className="hidden flex-1 gap-1 md:flex">
             <NavLink to="/portal" end className={link}>
               Home

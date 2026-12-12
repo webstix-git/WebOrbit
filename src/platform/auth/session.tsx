@@ -23,16 +23,28 @@ async function loadMe(): Promise<Me | null> {
   return (data as Me | null) ?? null;
 }
 
+/** whoami, retried once: the first call right after sign-in can race the new token. */
+async function loadMeWithRetry(): Promise<Me | null> {
+  try {
+    return await loadMe();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return loadMe();
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [recovery, setRecovery] = useState(false);
+  /** True while we have a session but are still fetching who it belongs to (so we don't show "no profile" early). */
+  const [loadingMe, setLoadingMe] = useState(false);
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     setSession(data.session);
-    setMe(data.session ? await loadMe().catch(() => null) : null);
+    setMe(data.session ? await loadMeWithRetry().catch(() => null) : null);
   }, []);
 
   useEffect(() => {
@@ -54,11 +66,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ) {
         setSession(s);
         // Run outside the auth callback (Supabase recommends not awaiting inside it).
+        // A failed reload keeps whoever we already knew; only a first load can end with no profile.
+        setLoadingMe(true);
         setTimeout(
           () =>
-            void loadMe()
+            void loadMeWithRetry()
               .then(setMe)
-              .catch(() => setMe(null)),
+              .catch(() => undefined)
+              .finally(() => setLoadingMe(false)),
           0,
         );
       }
@@ -73,8 +88,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ loading, session, me, recovery, refresh, signOut }),
-    [loading, session, me, recovery, refresh, signOut],
+    () => ({ loading: loading || (Boolean(session) && !me && loadingMe), session, me, recovery, refresh, signOut }),
+    [loading, loadingMe, session, me, recovery, refresh, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

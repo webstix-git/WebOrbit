@@ -42,8 +42,8 @@ html[data-brand="midwest"] {
     radial-gradient(900px 600px at 100% 30%, rgba(220, 179, 98, 0.26), transparent 60%),
     radial-gradient(900px 700px at 40% 115%, rgba(127, 166, 209, 0.3), transparent 60%),
     linear-gradient(180deg, #e6ecf4 0%, #dce4ee 100%);
-  --ui-card-bg: rgba(255, 255, 255, 0.72);
-  --ui-card-border: rgba(255, 255, 255, 0.85);
+  --ui-card-bg: rgba(255, 255, 255, 0.66);
+  --ui-card-border: rgba(255, 255, 255, 0.8);
   --ui-card-radius: 22px;
   --ui-card-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 40px -22px rgba(21, 42, 67, 0.35),
@@ -107,11 +107,138 @@ html[data-brand="midwest"] {
   [data-brand="midwest"] .ui-nav-link[aria-current="page"] svg {
     color: #376090;
   }
+  [data-brand="midwest"] .ui-nav-pill {
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  }
+  [data-brand="midwest"] [data-pill] .ui-nav-link[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+  }
+  /* Top bar: a floating glass card beside the sidebar (kit AppShell). */
   [data-brand="midwest"] .ui-topbar {
-    border-bottom-color: transparent;
-    background: rgba(255, 255, 255, 0.55);
+    top: 18px;
+    margin: 18px 18px 0;
+    min-height: 68px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.62);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     backdrop-filter: blur(16px) saturate(160%);
+    box-shadow: 0 12px 32px -18px rgba(21, 42, 67, 0.35);
+  }
+  @media (max-width: 1023px) {
+    [data-brand="midwest"] .ui-topbar {
+      top: 10px;
+      margin: 10px 10px 0;
+      min-height: 60px;
+      border-radius: 18px;
+    }
+  }
+  [data-brand="midwest"] .ui-search {
+    height: 2.75rem;
+    border-color: rgba(21, 42, 67, 0.08);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.85);
+  }
+  [data-brand="midwest"] .ui-user-chip {
+    border: 1px solid rgba(21, 42, 67, 0.06);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  }
+  /* List filters sit on one glass bar (kit "filter bar"). */
+  [data-brand="midwest"] .ui-table-tools {
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    padding: 0.625rem 0.75rem;
+    box-shadow: 0 10px 30px -22px rgba(21, 42, 67, 0.45);
+  }
+  /* Needs your attention: warm gold wash, gold icon chip. */
+  [data-brand="midwest"] .ui-attention {
+    border-color: rgba(219, 178, 97, 0.45);
+    border-radius: 22px;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0.85), rgba(248, 237, 216, 0.85));
+    box-shadow: 0 14px 34px -24px rgba(21, 42, 67, 0.45);
+  }
+  [data-brand="midwest"] .ui-attention-icon {
+    background: #dbb261;
+    color: #152942;
+    box-shadow: 0 6px 14px -6px rgba(219, 178, 97, 0.8);
+  }
+  [data-brand="midwest"] .ui-due {
+    color: #8a6420;
+  }
+  [data-brand="midwest"] .ui-status.bg-amber-50 {
+    background: #f8edd8;
+    color: #8a6420;
+  }
+  [data-brand="midwest"] .ui-strip-due {
+    border-color: rgba(219, 178, 97, 0.55);
+    background: #f8edd8;
+  }
+  [data-brand="midwest"] .ui-strip-due strong {
+    color: #6d4f16;
+  }
+  [data-brand="midwest"] .ui-section-icon {
+    border-color: rgba(21, 42, 67, 0.08);
+    color: #2a4d74;
+  }
+  [data-brand="midwest"] .ui-summary-icon {
+    background: linear-gradient(145deg, #4a77a8, #2a4d74);
+    box-shadow: 0 10px 20px -10px rgba(42, 77, 116, 0.8);
+  }
+  [data-brand="midwest"] .ui-slide-cover {
+    background: linear-gradient(145deg, #152942, #2a4d74);
+  }
+  [data-brand="midwest"] .ui-slide-cover > span:first-child {
+    color: #dbb261;
+  }
+  [data-brand="midwest"] .ui-bar {
+    background: #376090;
+  }
+  [data-brand="midwest"] .ui-line,
+  [data-brand="midwest"] .ui-month-total {
+    border-color: rgba(21, 42, 67, 0.06);
+    background: rgba(255, 255, 255, 0.85);
+  }
+  /* Count on a menu link: gold = needs you; neutral on the current (white) link. */
+  [data-brand="midwest"] .ui-nav-count {
+    background: #dbb261;
+    color: #152942;
+  }
+  [data-brand="midwest"] .ui-nav-link[aria-current="page"] .ui-nav-count {
+    background: #ecf2f8;
+    color: #376090;
+  }
+  /* Back to the parent page: a small glass pill. */
+  [data-brand="midwest"] .ui-back {
+    margin-bottom: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #2a4d74;
+    box-shadow: 0 4px 14px -10px rgba(21, 42, 67, 0.4);
+  }
+  [data-brand="midwest"] .ui-back:hover {
+    background: #fff;
+    color: #152942;
+  }
+  /* Table headings: small capitals (kit DataTable). */
+  [data-brand="midwest"] .ui-thead {
+    background: transparent;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #4f5a69;
   }
   [data-brand="midwest"] .ui-total {
     background: #152942;
@@ -131,4 +258,679 @@ html[data-brand="midwest"] {
     --ui-card-bg: #fff;
     --ui-card-blur: none;
   }
+}
+
+/* Outside the layer on purpose: these replace the shell's utility classes (text size, colour, icon tile). */
+[data-brand="midwest"] [data-app-title] {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.65);
+}
+[data-brand="midwest"] [data-app-title] > span:first-child {
+  display: none;
+}
+[data-brand="midwest"] .ui-thead button {
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+[data-brand="midwest"] .ui-fact-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4f5a69;
+}
+[data-brand="midwest"] .ui-gold {
+  background: #dbb261;
+  color: #152942;
+  box-shadow: 0 10px 22px -12px rgba(184, 142, 60, 0.95);
+}
+[data-brand="midwest"] .ui-gold:hover {
+  background: #e4c27f;
+}
+[data-brand="midwest"] .ui-mode {
+  gap: 4px;
+  border-color: #fff;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.62);
+  padding: 4px;
+}
+[data-brand="midwest"] .ui-mode > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 0 16px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #2f3c4c;
+}
+[data-brand="midwest"] .ui-mode > button:hover {
+  background: #ecf2f8;
+}
+[data-brand="midwest"] .ui-mode > button[aria-checked="true"] {
+  background: #376090;
+  color: #fff;
+  box-shadow: 0 10px 22px -10px rgba(55, 98, 146, 0.85);
+}
+@media (min-width: 640px) {
+  [data-brand="midwest"] .ui-mode > button {
+    white-space: nowrap;
+  }
+}
+[data-brand="midwest"] .ui-org-1 {
+  background: #b8862f;
+}
+[data-brand="midwest"] .ui-org-2 {
+  background: #2f7d5b;
+}
+[data-brand="midwest"] .ui-user-avatar {
+  background: #dbb261;
+  color: #152942;
+  font-weight: 700;
+}
+[data-brand="midwest"] .ui-menu-button {
+  border: 1px solid rgba(21, 42, 67, 0.08);
+  background: #fff;
+  box-shadow: 0 4px 12px -8px rgba(21, 42, 67, 0.5);
+}
+@media (max-width: 639px) {
+  [data-brand="midwest"] .ui-user-chip {
+    border-radius: 999px;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+  }
+}
+
+/* Prototype form labels (.fl): 14px semibold, dark. */
+[data-brand="midwest"] .ui-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0f1a2a;
+}
+[data-brand="midwest"] .ui-label .ui-label-note {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: #4f5a69;
+}
+/* Small segmented (Compare / List). */
+[data-brand="midwest"] .ui-mode.ui-mode-sm {
+  padding: 3px;
+}
+[data-brand="midwest"] .ui-mode.ui-mode-sm > button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+/* All apps cards. */
+[data-brand="midwest"] .ui-app-card:hover {
+  transform: translateY(-2px);
+}
+
+/*
+  Prototype skin (approved SEO estimates artifact). Values copied from the prototype's CSS so every control,
+  card and list matches it. Unlayered so it wins over the kit's utility classes; `:where()` keeps the selectors
+  weak, so one-off classes above (ui-gold, ui-mode, …) still win where they are more specific.
+*/
+html[data-brand="midwest"] {
+  --text-sm: 0.90625rem; /* 14.5px, the prototype's body size */
+  --text-sm--line-height: 1.5;
+}
+:where(html[data-brand="midwest"]) body {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* Focus: navy border on fields, gold 3px ring on everything focused by keyboard (and on fields). */
+:where(html[data-brand="midwest"]) :focus-visible {
+  outline: 3px solid #c8993c;
+  outline-offset: 2px;
+}
+:where(html[data-brand="midwest"]) .ui-input:focus,
+:where(html[data-brand="midwest"]) .ui-combo-open {
+  border-color: #376090;
+  box-shadow: none;
+  outline: 3px solid #c8993c;
+  outline-offset: 2px;
+}
+:where(html[data-brand="midwest"]) .ui-combo input:focus {
+  outline: none;
+}
+
+/* Buttons */
+:where(html[data-brand="midwest"]) .ui-btn {
+  gap: 8px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 1.5;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:where(html[data-brand="midwest"]) .ui-btn:focus-visible {
+  outline: 3px solid #c8993c;
+  outline-offset: 2px;
+}
+:where(html[data-brand="midwest"]) .ui-btn svg {
+  width: 17px;
+  height: 17px;
+}
+:where(html[data-brand="midwest"]) .ui-btn-md {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+}
+:where(html[data-brand="midwest"]) .ui-btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+:where(html[data-brand="midwest"]) .ui-btn-sm svg {
+  width: 16px;
+  height: 16px;
+}
+:where(html[data-brand="midwest"]) .ui-btn-primary {
+  background: #376090;
+  color: #f8fafc;
+  box-shadow: 0 10px 22px -10px rgba(55, 98, 146, 0.85);
+}
+:where(html[data-brand="midwest"]) .ui-btn-primary:hover {
+  background: #2a4d74;
+  transform: translateY(-1px);
+}
+:where(html[data-brand="midwest"]) .ui-btn-primary:active,
+:where(html[data-brand="midwest"]) .ui-btn-outline:active {
+  transform: scale(0.98);
+}
+:where(html[data-brand="midwest"]) .ui-btn-outline {
+  background: rgba(255, 255, 255, 0.66);
+  border-color: rgba(255, 255, 255, 0.8);
+  color: #0f1a2a;
+  box-shadow: none;
+  backdrop-filter: blur(16px);
+}
+:where(html[data-brand="midwest"]) .ui-btn-outline:hover {
+  background: rgba(255, 255, 255, 0.92);
+}
+:where(html[data-brand="midwest"]) .ui-btn-ghost {
+  background: none;
+  color: #376090;
+  box-shadow: none;
+}
+:where(html[data-brand="midwest"]) .ui-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: #376090;
+}
+
+/* Fields */
+:where(html[data-brand="midwest"]) .ui-input,
+:where(html[data-brand="midwest"]) .ui-combo {
+  border-color: #d3dae4;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 14.5px;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) input.ui-input {
+  height: 44px;
+  padding: 0 14px;
+}
+:where(html[data-brand="midwest"]) textarea.ui-input {
+  min-height: 92px;
+  padding: 10px 14px;
+  line-height: 1.5;
+}
+:where(html[data-brand="midwest"]) .ui-combo {
+  min-height: 44px;
+  padding-left: 14px;
+}
+:where(html[data-brand="midwest"]) .ui-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #0f1a2a;
+  margin-bottom: 6px;
+}
+
+/* Status pills and tags */
+:where(html[data-brand="midwest"]) .ui-badge {
+  gap: 6px;
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  box-shadow: none;
+}
+
+/* ⋯ button and its menu */
+:where(html[data-brand="midwest"]) .ui-icon-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border-color: #dde2e9;
+  background: #fff;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-icon-button:hover {
+  background: #ecf2f8;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-icon-button svg {
+  width: 17px;
+  height: 17px;
+}
+:where(html[data-brand="midwest"]) .ui-menu {
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 16px;
+  border-color: #dde2e9;
+  box-shadow: 0 24px 50px -20px rgba(21, 42, 67, 0.5);
+}
+:where(html[data-brand="midwest"]) .ui-menu-item {
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-menu-item:hover {
+  background: #ecf2f8;
+}
+:where(html[data-brand="midwest"]) .ui-menu-item svg {
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-menu-danger,
+:where(html[data-brand="midwest"]) .ui-menu-danger svg {
+  color: #b33d32;
+}
+:where(html[data-brand="midwest"]) .ui-menu-sep {
+  margin: 6px 0;
+  border-color: #dde2e9;
+}
+
+/* Tables */
+:where(html[data-brand="midwest"]) .ui-thead th {
+  padding: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4f5a69;
+  border-bottom: 1px solid #dde2e9;
+}
+:where(html[data-brand="midwest"]) .ui-td {
+  padding: 14px 16px;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-tr {
+  border-color: rgba(221, 226, 233, 0.6);
+  transition: background-color 0.15s;
+}
+:where(html[data-brand="midwest"]) .ui-tr:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* Client and product cards with a round check */
+:where(html[data-brand="midwest"]) .ui-pick {
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: none;
+}
+:where(html[data-brand="midwest"]) .ui-pick:hover {
+  background: #ecf2f8;
+}
+:where(html[data-brand="midwest"]) .ui-pick[aria-checked="true"] {
+  background: #ecf2f8;
+  border-color: #376090;
+  box-shadow: 0 0 0 1px #376090;
+}
+:where(html[data-brand="midwest"]) .ui-pick-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-pick-meta {
+  font-size: 14px;
+  color: #4f5a69;
+}
+:where(html[data-brand="midwest"]) .ui-radio-dot {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #d3dae4;
+  background: #fff;
+}
+:where(html[data-brand="midwest"]) [aria-checked="true"] > .ui-radio-dot {
+  border-color: #376090;
+  background: #376090;
+  color: #fff;
+}
+
+/* Stepper */
+:where(html[data-brand="midwest"]) .ui-step-dot {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 700;
+}
+:where(html[data-brand="midwest"]) .ui-step-todo {
+  background: rgba(255, 255, 255, 0.8);
+  color: #4f5a69;
+  box-shadow: 0 0 0 1px rgba(15, 26, 42, 0.1);
+}
+:where(html[data-brand="midwest"]) .ui-step-current {
+  background: #376090;
+  box-shadow: 0 10px 22px -10px rgba(55, 98, 146, 0.85);
+}
+:where(html[data-brand="midwest"]) .ui-step-done {
+  background: #116e44;
+}
+:where(html[data-brand="midwest"]) .ui-step-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #4f5a69;
+}
+:where(html[data-brand="midwest"]) [aria-current="step"] .ui-step-label {
+  color: #0f1a2a;
+}
+
+/* Headings inside cards */
+:where(html[data-brand="midwest"]) .ui-card h2.ui-step-title.text-xl {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+}
+:where(html[data-brand="midwest"]) .ui-card h2.ui-step-title.text-xl + p {
+  font-size: 14.5px;
+  color: #4f5a69;
+}
+:where(html[data-brand="midwest"]) .ui-card h2.text-xl {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+:where(html[data-brand="midwest"]) .ui-card h2.text-xl + p {
+  font-size: 13.5px;
+}
+:where(html[data-brand="midwest"]) section.ui-card.p-5 {
+  padding: 24px;
+}
+:where(html[data-brand="midwest"]) .ui-summary {
+  padding: 22px;
+}
+:where(html[data-brand="midwest"]) .ui-section-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #ecf2f8;
+  color: #376090;
+  border-color: rgba(55, 96, 144, 0.1);
+}
+:where(html[data-brand="midwest"]) .ui-section-icon svg {
+  width: 20px;
+  height: 20px;
+}
+:where(html[data-brand="midwest"]) .ui-month-total {
+  border-radius: 16px;
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 14px;
+}
+:where(html[data-brand="midwest"]) .ui-month-total > p:first-child {
+  font-size: 14px;
+  font-weight: 600;
+  color: #2f3c4c;
+}
+:where(html[data-brand="midwest"]) .ui-month-total > p + p {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+:where(html[data-brand="midwest"]) .ui-line {
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 12px 14px;
+}
+:where(html[data-brand="midwest"]) .ui-fact-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+:where(html[data-brand="midwest"]) .ui-fact-label + dd {
+  margin-top: 3px;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+/* Next-step strip under the title */
+:where(html[data-brand="midwest"]) .ui-strip {
+  border-radius: 18px;
+  padding: 14px 18px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 18px 40px -22px rgba(21, 42, 67, 0.35),
+    0 3px 10px -6px rgba(21, 42, 67, 0.12);
+}
+:where(html[data-brand="midwest"]) .ui-strip-due {
+  border-color: rgba(219, 178, 97, 0.55);
+  background: #f8edd8;
+  color: #7d5917;
+}
+
+/* Attention box on the list */
+:where(html[data-brand="midwest"]) .ui-attention {
+  border-radius: 22px;
+  padding: 22px 24px;
+  border-color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 250, 238, 0.82);
+  backdrop-filter: blur(16px) saturate(160%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 18px 40px -22px rgba(21, 42, 67, 0.35),
+    0 3px 10px -6px rgba(21, 42, 67, 0.12);
+}
+:where(html[data-brand="midwest"]) .ui-attention h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Stat cards */
+:where(html[data-brand="midwest"]) .ui-stat {
+  padding: 20px 22px;
+}
+:where(html[data-brand="midwest"]) .ui-stat[aria-pressed="true"] {
+  box-shadow: var(--ui-card-shadow);
+  outline: 2px solid #376090;
+  outline-offset: -2px;
+}
+
+/* Sidebar, top bar */
+:where(html[data-brand="midwest"]) .ui-nav-link {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+}
+:where(html[data-brand="midwest"]) .ui-nav-link[aria-current="page"] {
+  font-weight: 600;
+  color: #152942;
+}
+:where(html[data-brand="midwest"]) .ui-all-apps {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+}
+:where(html[data-brand="midwest"]) .ui-search {
+  height: 44px;
+  border-radius: 14px;
+  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 14.5px;
+}
+:where(html[data-brand="midwest"]) .ui-search:focus {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: none;
+}
+:where(html[data-brand="midwest"]) .ui-topbar {
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.66);
+  border-color: rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 18px 40px -22px rgba(21, 42, 67, 0.35),
+    0 3px 10px -6px rgba(21, 42, 67, 0.12);
+}
+:where(html[data-brand="midwest"]) .ui-stat .text-3xl {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+@media (max-width: 559px) {
+  :where(html[data-brand="midwest"]) .ui-stat .text-3xl {
+    font-size: 26px;
+  }
+  :where(html[data-brand="midwest"]) .ui-stat {
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+}
+:where(html[data-brand="midwest"]) .ui-row-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-org-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+:where(html[data-brand="midwest"]) .ui-slide {
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: 0 8px 18px -10px rgba(21, 41, 66, 0.7);
+}
+:where(html[data-brand="midwest"]) .ui-slide:not(.ui-slide-cover) {
+  border: 1px solid #dde2e9;
+  background: #fff;
+}
+:where(html[data-brand="midwest"]) .ui-slide-cover {
+  border: 0;
+}
+:where(html[data-brand="midwest"]) .ui-event-title {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+:where(html[data-brand="midwest"]) .ui-page-desc {
+  font-size: 16px;
+  color: #2f3c4c;
+}
+
+:where(html[data-brand="midwest"]) .ui-search {
+  padding-left: 42px;
+}
+:where(html[data-brand="midwest"]) .ui-user-chip {
+  gap: 10px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: none;
+}
+:where(html[data-brand="midwest"]) .ui-user-chip:hover {
+  background: #fff;
+}
+:where(html[data-brand="midwest"]) .ui-user-chip .ui-user-avatar {
+  width: 38px;
+  height: 38px;
+}
+:where(html[data-brand="midwest"]) .ui-user-chip span.block:first-child {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f1a2a;
+}
+:where(html[data-brand="midwest"]) .ui-user-chip span.block + span.block {
+  font-size: 12px;
+  color: #4f5a69;
+}
+:where(html[data-brand="midwest"]) .ui-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  margin: 0 0 14px;
+  padding: 0 12px 0 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2a4d74;
+}
+:where(html[data-brand="midwest"]) .ui-back:hover {
+  background: #fff;
+}
+:where(html[data-brand="midwest"]) .ui-back svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Hover never adds a blue border: cards lift a little and the shadow deepens (prototype). */
+:where(html[data-brand="midwest"]) .ui-stat {
+  border-color: var(--ui-card-border);
+  transition:
+    transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.15s;
+}
+:where(html[data-brand="midwest"]) .ui-stat:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 26px 50px -24px rgba(21, 42, 67, 0.45),
+    0 4px 12px -6px rgba(21, 42, 67, 0.15);
+}
+:where(html[data-brand="midwest"]) .ui-stat .text-sm.font-semibold {
+  font-size: 14px;
+  color: #4f5a69;
+}
+
+/* SEO projects: the gold "Add {Month} report" action on a late strip. */
+:where(html[data-brand="midwest"]) .ui-btn-primary.ui-gold-button {
+  background: #dbb261;
+  color: #152942;
+  box-shadow: 0 10px 22px -10px rgba(125, 89, 23, 0.75);
+}
+:where(html[data-brand="midwest"]) .ui-btn-primary.ui-gold-button:hover {
+  background: #d1a44c;
+}
+
+/* Rich text box: one ring, on the whole box (toolbar included), like the other fields. */
+html[data-brand="midwest"] .ui-editor:focus-within {
+  border-color: #376090;
+  box-shadow: none;
+  outline: 3px solid #c8993c;
+  outline-offset: 2px;
+}
+html[data-brand="midwest"] .ui-editor .tiptap:focus-visible {
+  outline: none;
 }

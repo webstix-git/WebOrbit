@@ -1,17 +1,15 @@
-import { PersonAvatar } from "@/platform/auth/avatars";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MessageSquare, Plus } from "lucide-react";
+import { ChevronRight, Lock, MessageSquare, MessagesSquare, Plus } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { ErrorNote } from "@/platform/layout/states";
-import { LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { api } from "../../api";
 import { when } from "../../data";
-import { preview } from "../../lib/html";
+import { preview, relTime } from "../../lib/html";
 import { messagesApi, type Thread } from "../../messages-api";
-import { PrivateBadge } from "./parts";
 
 /** Where an order's messages live: the admin order page, or the client's project page in the portal. */
 export function useMessagePaths(orderId: string) {
@@ -35,13 +33,46 @@ export function isUnread(t: Thread, read: string | undefined, me: string) {
   return t.last_activity_at > read;
 }
 
-/** The Messages tab: newest activity first, unread marked, private ones tinted (Webstix only ever gets those). */
-export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n: number) => void }) {
+interface Row {
+  t: Thread;
+  unread: boolean;
+  /** Replies from others since I last opened it (0 when it is new to me or I have not opened it). */
+  fresh: number;
+  /** Who spoke last and what they said. */
+  last: { name: string; text: string; mine: boolean; context: string };
+  /** The client spoke last: someone on our side owes them an answer (staff only). */
+  waiting: boolean;
+}
+
+/**
+ * The project's conversations, one row each: title, who spoke last and what they said, replies and time. Opening a
+ * row goes to the conversation page. Newest activity first; unread rows have a dot and a bold title.
+ */
+export function ThreadList({
+  orderId,
+  onCount,
+  canStart = true,
+}: {
+  orderId: string;
+  onCount?: (n: number) => void;
+  /** Offer "Write the first message" when there are none. */
+  canStart?: boolean;
+  /** @deprecated The page header has New message; kept so callers compile. */
+  hideNew?: boolean;
+}) {
   const me = useMe();
   const paths = useMessagePaths(orderId);
+  const staff = me.kind === "staff";
+
   const q = useQuery(async () => {
     const threads = await messagesApi.threads(orderId);
-    return { threads, reads: await messagesApi.reads(threads.map((t) => t.id)) };
+    const ids = threads.map((t) => t.id);
+    const [reads, comments, members] = await Promise.all([
+      messagesApi.reads(ids),
+      messagesApi.recentComments(ids),
+      api.members(orderId).catch(() => []),
+    ]);
+    return { threads, reads, comments, members };
   }, [orderId]);
   const reload = q.reload;
   useEffect(() => messagesApi.watch(orderId, () => void reload()), [orderId, reload]);
@@ -50,52 +81,161 @@ export function ThreadList({ orderId, onCount }: { orderId: string; onCount?: (n
     if (count !== undefined) onCount?.(count);
   }, [count, onCount]);
 
+  const rows = useMemo<Row[]>(() => {
+    if (!q.data) return [];
+    const { threads, reads, comments, members } = q.data;
+    const clients = new Set(members.filter((m) => m.kind === "client").map((m) => m.profile_id));
+    return threads.map((t) => {
+      const top = comments
+        .filter((c) => c.thread_id === t.id)
+        .reduce<(typeof comments)[number] | null>((a, c) => (!a || c.created_at > a.created_at ? c : a), null);
+      const by = top ?? { author_id: t.author_id, author_name: t.author_name, body: t.body };
+      const read = reads.get(t.id);
+      return {
+        t,
+        unread: isUnread(t, read, me.id),
+        fresh: read
+          ? comments.filter((c) => c.thread_id === t.id && c.created_at > read && c.author_id !== me.id).length
+          : 0,
+        last: {
+          name: by.author_name,
+          text: preview(by.body, 160),
+          mine: by.author_id === me.id,
+          // A very short reply ("noted", "completed") says little: show what it answers.
+          context: top && preview(by.body, 160).length < 30 ? preview(t.body, 60) : "",
+        },
+        waiting: staff && clients.has(by.author_id),
+      };
+    });
+  }, [q.data, me.id, staff]);
+
   if (q.error) return <ErrorNote error={q.error} />;
-  const threads = q.data?.threads ?? [];
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-3">
-        <p className="text-sm text-ink-600">
-          {q.data ? `${threads.length} message${threads.length === 1 ? "" : "s"}` : "Loading…"}
+  if (!q.data) return <Card className="px-5 py-8 text-sm text-ink-500">Loading conversations…</Card>;
+  if (!rows.length)
+    return (
+      <Card className="px-5 py-10 text-center">
+        <MessagesSquare className="mx-auto mb-3 size-7 text-ink-300" />
+        <p className="font-semibold text-ink-900">No conversations yet</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-ink-500">
+          Questions, updates and approvals for this project live here, so nothing gets lost in email.
         </p>
-        <LinkButton to={paths.create} size="sm">
-          <Plus />
-          New message
-        </LinkButton>
-      </div>
-      {q.data && !threads.length && (
-        <div className="px-5 py-10 text-center text-sm text-ink-500">
-          <MessageSquare className="mx-auto mb-2 size-6 text-ink-300" />
-          No messages yet. Start one with <span className="font-medium text-ink-700">New message</span>.
-        </div>
-      )}
+        {canStart && (
+          <Link
+            to={paths.create}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline"
+          >
+            <Plus className="size-4" />
+            Write the first message
+          </Link>
+        )}
+      </Card>
+    );
+
+  return (
+    <Card className="overflow-hidden">
       <ul className="divide-y divide-ink-100">
-        {threads.map((t) => {
-          const unread = isUnread(t, q.data?.reads.get(t.id), me.id);
-          return (
-            <li key={t.id} className={cn(t.is_private && "ui-private")}>
-              <Link to={paths.thread(t.id)} className="flex gap-3 px-5 py-4 hover:bg-ink-50/70">
-                <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="md" className="mt-0.5" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {unread && <span className="size-2 shrink-0 rounded-full bg-brand-600" aria-label="Unread" />}
-                    <p className={cn("min-w-0 truncate text-sm text-ink-900", unread ? "font-bold" : "font-semibold")}>
-                      {t.title}
-                    </p>
-                    {t.is_private && <PrivateBadge />}
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-sm text-ink-600">{preview(t.body) || "No text"}</p>
-                  <p className="mt-1 text-xs text-ink-500">
-                    {t.author_name}
-                    {t.author_company && ` · ${t.author_company}`} · {when(t.last_activity_at, me.timezone, true)}
-                    {t.comment_count > 0 && ` · ${t.comment_count} comment${t.comment_count === 1 ? "" : "s"}`}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
+        {rows.map((r) => (
+          <ThreadRow key={r.t.id} r={r} to={paths.thread(r.t.id)} timezone={me.timezone} />
+        ))}
       </ul>
     </Card>
+  );
+}
+
+function ThreadRow({ r, to, timezone }: { r: Row; to: string; timezone: string }) {
+  const { t, unread, fresh, last, waiting } = r;
+  const replies = t.comment_count;
+  const time = relTime(t.last_activity_at, undefined, timezone);
+  return (
+    <li className={cn("group relative", t.is_private && "ui-private", unread && "ui-unread-row")}>
+      {unread && <span className="absolute inset-y-0 left-0 w-1 bg-brand-600" aria-hidden />}
+      <Link
+        to={to}
+        className="grid grid-cols-[0.75rem_1fr] items-center gap-2.5 py-4 pr-4 pl-3.5 transition-colors group-hover:bg-white/90 focus-visible:bg-white/90 sm:grid-cols-[0.75rem_1fr_auto] sm:gap-3 sm:pr-5"
+      >
+        <span className="self-start pt-2 sm:self-center sm:pt-0">
+          {unread && <span className="block size-2 rounded-full bg-brand-600" aria-label="Unread" />}
+        </span>
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2">
+            <p className={cn("min-w-0 truncate text-[15px] text-ink-900", unread ? "font-bold" : "font-semibold")}>
+              {t.title}
+            </p>
+            <span className="hidden shrink-0 items-center gap-1.5 sm:flex">
+              {unread && <NewChip n={fresh} />}
+              {waiting && <WaitingChip />}
+              {t.is_private && <PrivateChip />}
+            </span>
+            <time
+              dateTime={t.last_activity_at}
+              className={cn("ml-auto shrink-0 text-xs sm:hidden", unread ? "font-bold text-brand-700" : "text-ink-500")}
+            >
+              {time}
+            </time>
+          </div>
+          <p className="mt-1 line-clamp-2 text-sm text-ink-600 sm:truncate">
+            <span className="font-semibold text-ink-800">{last.mine ? "You" : last.name}:</span>{" "}
+            {last.text || "Shared a file"}
+            {last.context && <span className="text-ink-400"> · on “{last.context}”</span>}
+          </p>
+          {(unread || waiting || t.is_private) && (
+            <p className="mt-2 flex gap-1.5 sm:hidden">
+              {unread && <NewChip n={fresh} />}
+              {waiting && <WaitingChip />}
+              {t.is_private && <PrivateChip />}
+            </p>
+          )}
+        </div>
+        <div className="hidden items-center gap-4 text-xs text-ink-500 sm:flex">
+          <span className="inline-flex w-20 items-center justify-end gap-1 tabular-nums">
+            {replies ? (
+              <>
+                <MessageSquare className="size-3.5" aria-hidden />
+                {replies}
+                <span className="sr-only"> repl{replies === 1 ? "y" : "ies"}</span>
+              </>
+            ) : (
+              "No replies"
+            )}
+          </span>
+          <time
+            dateTime={t.last_activity_at}
+            title={when(t.last_activity_at, timezone, true)}
+            className={cn("w-20 text-right transition-opacity", unread ? "font-bold text-brand-700" : "")}
+          >
+            {time}
+          </time>
+          <ChevronRight
+            className="size-4 text-ink-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            aria-hidden
+          />
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function NewChip({ n }: { n: number }) {
+  return (
+    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white">
+      {n > 0 ? `${n} new` : "New"}
+    </span>
+  );
+}
+
+function WaitingChip() {
+  return (
+    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-amber-800">
+      Waiting on us
+    </span>
+  );
+}
+
+function PrivateChip() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-rose-700">
+      <Lock className="size-3" />
+      Webstix only
+    </span>
   );
 }

@@ -69,13 +69,21 @@ export interface Estimate {
   organization_id: string | null;
   name: string;
   domain: string | null;
+  /** Who the proposal is for at the client. */
+  contact_name: string | null;
+  contact_email: string | null;
   campaign_id: string;
   status: EstimateStatus;
+  /** Why it was lost (set when marked lost, cleared on reopen). */
+  lost_reason: string | null;
   start_month: string;
   notes: string | null;
   approved_at: string | null;
   created_at: string;
   created_by: string | null;
+  /** Last change; for a sent estimate, when it was sent or last followed up (flow.ts). */
+  updated_at: string;
+  updated_by: string | null;
   seo_estimate_items: Item[];
   seo_orders: { id: string; code: string } | null;
 }
@@ -124,6 +132,8 @@ export interface Order {
   organization_id: string | null;
   status: OrderStatus;
   created_at: string;
+  /** When it last changed: for a completed project, when it was completed. */
+  updated_at: string;
 }
 export interface Member {
   id: string;
@@ -138,16 +148,25 @@ export interface Report {
   name: string;
   report_date: string;
   url: string;
+  /** When the link was shared, and by whom. */
+  created_at: string;
+  shared_by_name: string;
+}
+/** A client's first open of a report (staff only can read these). */
+export interface ReportView {
+  report_id: string;
+  display_name: string;
+  first_opened_at: string;
 }
 
 const ITEM_COLS =
   "id, product_id, product_name, billing_type, quantity, term_months, start_offset, retail_price, sort_order";
-const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, campaign_id, status, start_month, notes,
-  approved_at, created_at, created_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
+const EST_COLS = `id, code, brand_id, market_id, organization_id, name, domain, contact_name, contact_email, campaign_id, status,
+  lost_reason, start_month, notes, approved_at, created_at, created_by, updated_at, updated_by, seo_estimate_items(${ITEM_COLS}), seo_orders(id, code)`;
 const PRODUCT_COLS = `id, brand_id, campaign_id, name, description, details, billing_type, default_term_months, subcategory,
   is_active, sort_order, deleted_at, seo_product_features(id, label, sort_order),
   seo_product_prices(id, product_id, market_id, is_enabled, retail)`;
-const ORDER_COLS = "id, code, name, estimate_id, brand_id, market_id, organization_id, status, created_at";
+const ORDER_COLS = "id, code, name, estimate_id, brand_id, market_id, organization_id, status, created_at, updated_at";
 const BUCKET = "seo-proposals";
 
 const num = <T extends object>(row: T, keys: (keyof T)[]): T => {
@@ -255,6 +274,8 @@ export const api = {
     organization_id: string | null;
     name: string;
     domain: string;
+    contact_name: string;
+    contact_email: string;
     campaign_id: string;
     start_month: string;
     notes: string;
@@ -278,8 +299,13 @@ export const api = {
     )
       .toSorted((a, b) => Number(b.status === "active") - Number(a.status === "active"))
       .map((d) => d.name),
-  setStatus: async (id: string, status: EstimateStatus) => {
-    const { data, error } = await supabase.rpc("seo_set_estimate_status", { p_id: id, p_status: status });
+  /** reason: why it was lost (kept only with status "lost"). */
+  setStatus: async (id: string, status: EstimateStatus, reason?: string) => {
+    const { data, error } = await supabase.rpc("seo_set_estimate_status", {
+      p_id: id,
+      p_status: status,
+      ...(reason ? { p_reason: reason } : {}),
+    });
     rpcError(error);
     return data as string | null;
   },
@@ -406,10 +432,59 @@ export const api = {
   reports: (orderId: string) =>
     supabase
       .from("seo_order_reports")
-      .select("id, name, report_date, url")
+      .select("id, name, report_date, url, created_at, shared_by_name")
       .eq("order_id", orderId)
       .order("report_date", { ascending: false })
       .then(unwrap) as Promise<Report[]>,
+  /** Who opened which report (staff only; a client gets nothing back). */
+  reportViews: async (orderId: string) =>
+    (await supabase
+      .from("seo_report_views")
+      .select("report_id, display_name, first_opened_at")
+      .eq("order_id", orderId)
+      .order("first_opened_at")
+      .then(unwrap)) as ReportView[],
+  /** A client opened a report. Best effort: never blocks opening it. */
+  reportOpened: (id: string) => {
+    void supabase.rpc("seo_report_opened", { p_report: id }).then(() => undefined);
+  },
+  /** Every report of many projects, newest first (SEO Reports). */
+  reportsFor: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_order_reports")
+          .select("id, order_id, name, report_date, url, created_at, shared_by_name")
+          .in("order_id", orderIds)
+          .order("report_date", { ascending: false })
+          .then(unwrap)) as (Report & { order_id: string })[])
+      : [],
+  /** Who opened which report, for many projects (staff only; a client gets nothing back). */
+  reportViewsFor: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_report_views")
+          .select("report_id, display_name, first_opened_at")
+          .in("order_id", orderIds)
+          .then(unwrap)) as ReportView[])
+      : [],
+  /** Report dates of many projects at once (the Projects list). */
+  reportDates: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_order_reports")
+          .select("order_id, report_date")
+          .in("order_id", orderIds)
+          .then(unwrap)) as { order_id: string; report_date: string }[])
+      : [],
+  /** Last message time of many projects at once (the Projects list). */
+  lastMessages: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_threads")
+          .select("order_id, last_activity_at")
+          .in("order_id", orderIds)
+          .then(unwrap)) as { order_id: string; last_activity_at: string }[])
+      : [],
   addReport: async (orderId: string, r: { name: string; report_date: string; url: string }) =>
     unwrap(
       await supabase

@@ -66,7 +66,7 @@ export function when(iso: string | null, timezone: string, withTime = false) {
   return new Date(iso).toLocaleString("en-US", {
     timeZone: timezone || undefined,
     month: "short",
-    day: "2-digit",
+    day: "numeric",
     year: "numeric",
     ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
   });

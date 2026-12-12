@@ -19,7 +19,9 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4", className)}>
+    <div
+      className={cn("ui-card-head flex items-start justify-between gap-3 border-b border-ink-100 px-5 py-4", className)}
+    >
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && (
           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
