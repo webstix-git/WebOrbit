@@ -148,8 +148,15 @@ export interface Report {
   name: string;
   report_date: string;
   url: string;
-  /** When the link was shared. */
+  /** When the link was shared, and by whom. */
   created_at: string;
+  shared_by_name: string;
+}
+/** A client's first open of a report (staff only can read these). */
+export interface ReportView {
+  report_id: string;
+  display_name: string;
+  first_opened_at: string;
 }
 
 const ITEM_COLS =
@@ -425,10 +432,22 @@ export const api = {
   reports: (orderId: string) =>
     supabase
       .from("seo_order_reports")
-      .select("id, name, report_date, url, created_at")
+      .select("id, name, report_date, url, created_at, shared_by_name")
       .eq("order_id", orderId)
       .order("report_date", { ascending: false })
       .then(unwrap) as Promise<Report[]>,
+  /** Who opened which report (staff only; a client gets nothing back). */
+  reportViews: async (orderId: string) =>
+    (await supabase
+      .from("seo_report_views")
+      .select("report_id, display_name, first_opened_at")
+      .eq("order_id", orderId)
+      .order("first_opened_at")
+      .then(unwrap)) as ReportView[],
+  /** A client opened a report. Best effort: never blocks opening it. */
+  reportOpened: (id: string) => {
+    void supabase.rpc("seo_report_opened", { p_report: id }).then(() => undefined);
+  },
   /** Report dates of many projects at once (the Projects list). */
   reportDates: async (orderIds: string[]) =>
     orderIds.length

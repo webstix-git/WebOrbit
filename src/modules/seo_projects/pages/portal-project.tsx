@@ -58,6 +58,8 @@ export default function PortalProject() {
                   <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-3">
                     <a
                       href={r.url}
+                      onClick={() => api.reportOpened(r.id)}
+                      onAuxClick={() => api.reportOpened(r.id)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"

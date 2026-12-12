@@ -20,6 +20,8 @@ export interface Thread {
   last_activity_at: string;
   comment_count: number;
   edited_at: string | null;
+  /** Set when staff marked the conversation done; a new comment clears it. */
+  resolved_at: string | null;
   created_at: string;
 }
 export interface Comment {
@@ -90,7 +92,7 @@ export interface ActivityItem {
 
 const BUCKET = "seo-messages";
 const THREAD_COLS =
-  "id, order_id, brand_id, title, body, is_private, author_id, author_name, author_company, last_activity_at, comment_count, edited_at, created_at";
+  "id, order_id, brand_id, title, body, is_private, author_id, author_name, author_company, last_activity_at, comment_count, edited_at, resolved_at, created_at";
 const rpc = async <T>(fn: string, args: Record<string, unknown>) => {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
@@ -197,6 +199,7 @@ export const messagesApi = {
     ),
   deleteThread: (id: string) => rpc<null>("seo_delete_thread", { p_thread: id }),
   deleteComment: (id: string) => rpc<null>("seo_delete_comment", { p_comment: id }),
+  setDone: (id: string, done: boolean) => rpc<null>("seo_set_thread_done", { p_thread: id, p_done: done }),
   markRead: (id: string) => {
     const p = rpc<null>("seo_mark_read", { p_thread: id });
     savingReads.add(p);

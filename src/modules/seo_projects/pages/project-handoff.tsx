@@ -16,7 +16,7 @@ import { FormField } from "@/components/ui/form-field";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { api, type Report } from "../api";
+import { api, type Report, type ReportView } from "../api";
 import { Investment } from "../components/investment";
 import { ThreadList } from "../components/messages/thread-list";
 import { RowMenu } from "../components/row-menu";
@@ -42,15 +42,16 @@ export default function ProjectPage() {
   const today = todayIn(me.timezone, now);
   const q = useQuery(async () => {
     const [order, lookups] = await Promise.all([api.order(id), loadLookups()]);
-    const [e, orgs, members, reports, threads] = await Promise.all([
+    const [e, orgs, members, reports, threads, views] = await Promise.all([
       api.estimate(order.estimate_id),
       api.orgsByIds(order.organization_id ? [order.organization_id] : []),
       api.members(id),
       api.reports(id),
       api.lastMessages([id]),
+      api.reportViews(id).catch(() => []),
     ]);
     const costs = canSeeCost(me) ? await api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : null;
-    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads, costs };
+    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads, costs, views };
   }, [id]);
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
@@ -67,7 +68,7 @@ export default function ProjectPage() {
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
-  const { order, lookups, e, org, members, reports, threads, costs } = q.data;
+  const { order, lookups, e, org, members, reports, threads, costs, views } = q.data;
   const canEdit = can(me, "seo_projects.edit");
   const canWork = canEdit || members.some((m) => m.profile_id === me.id);
   const client = org?.name ?? order.name ?? e.name;
@@ -85,6 +86,7 @@ export default function ProjectPage() {
   });
   const late = completed ? [] : s.late;
   const messages = messageCount ?? threads.length;
+  const hasClient = members.some((m) => m.kind === "client");
   const months = s.months.toReversed();
   const inMonth = (m: string) => reports.filter((r) => r.report_date.slice(0, 7) === m.slice(0, 7));
   const otherReports = reports.filter((r) => !s.months.some((m) => m.month.slice(0, 7) === r.report_date.slice(0, 7)));
@@ -341,8 +343,18 @@ export default function ProjectPage() {
                       </p>
                       {shared.length ? (
                         <>
-                          <span className="mr-auto text-xs font-semibold text-emerald-700 sm:mr-0">
-                            Shared {shortDate(todayIn(me.timezone, new Date(shared[0].created_at)), today)}
+                          <span className="mr-auto text-xs sm:mr-0 sm:text-right">
+                            <span className="block font-semibold text-emerald-700">
+                              Shared {shortDate(todayIn(me.timezone, new Date(shared[0].created_at)), today)}
+                              {shared[0].shared_by_name && ` by ${shared[0].shared_by_name}`}
+                            </span>
+                            {hasClient && (
+                              <Opened
+                                views={views.filter((v) => v.report_id === shared[0].id)}
+                                tz={me.timezone}
+                                today={today}
+                              />
+                            )}
                           </span>
                           {shared.map((r) => (
                             <ReportActions key={r.id} r={r} canWork={canWork} onDelete={() => void removeReport(r)} />
@@ -630,5 +642,17 @@ function SideGroup({ title, rows }: { title: string; rows: [string, React.ReactN
         ))}
       </dl>
     </section>
+  );
+}
+
+/** "Opened by Dr. Kim Lee · Dec 4": the evidence that the client saw the report (staff only). */
+function Opened({ views, tz, today }: { views: ReportView[]; tz: string; today: string }) {
+  if (!views.length) return <span className="block text-ink-500">Not opened yet</span>;
+  const first = views[0];
+  return (
+    <span className="block text-ink-600">
+      Opened by {first.display_name || "the client"}
+      {views.length > 1 && ` +${views.length - 1}`} · {shortDate(todayIn(tz, new Date(first.first_opened_at)), today)}
+    </span>
   );
 }

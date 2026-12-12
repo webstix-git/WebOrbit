@@ -267,5 +267,73 @@ do $$ begin
     'FAIL 6r: a plain comment has no parent';
 end $$;
 
+-- ---------- 7. Mark done, who shared a report, who opened it ----------
+-- (migration 202612120003)
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+do $$ declare ok boolean := false; begin
+  begin perform public.seo_set_thread_done((select id from k where name = 'pub'), true);
+  exception when others then ok := true; end;
+  assert ok, 'FAIL 7a: a client cannot mark a conversation done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a3","aal":"aal1"}';
+select public.seo_set_thread_done((select id from k where name = 'pub'), true);
+do $$ begin
+  assert (select resolved_at is not null and resolved_by = '00000000-0000-4000-a000-0000000013a3'
+            from public.seo_threads where id = (select id from k where name = 'pub')), 'FAIL 7b: staff on the order mark it done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+select public.seo_post_comment((select id from k where name = 'pub'), '<p>M one more thing</p>');
+do $$ begin
+  assert (select resolved_at is null from public.seo_threads where id = (select id from k where name = 'pub')),
+    'FAIL 7c: a new comment reopens a conversation that was done';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a1","aal":"aal1"}';
+insert into public.seo_order_reports (order_id, name, url)
+values ((select id from k where name = 'o'), 'M January report', 'https://r.example/m1');
+insert into k select 'rep', id from public.seo_order_reports where name = 'M January report';
+do $$ begin
+  assert (select shared_by_name from public.seo_order_reports where id = (select id from k where name = 'rep')) = 'M m-w1',
+    'FAIL 7d: a report remembers who shared it';
+end $$;
+select public.seo_report_opened((select id from k where name = 'rep'));  -- staff opening does not count
+do $$ begin
+  assert not exists (select 1 from public.seo_report_views), 'FAIL 7e: staff opening a report is not a client open';
+end $$;
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a5","aal":"aal1"}';
+select public.seo_report_opened((select id from k where name = 'rep'));  -- another client's login: not theirs to open
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a4","aal":"aal1"}';
+select public.seo_report_opened((select id from k where name = 'rep'));
+select public.seo_report_opened((select id from k where name = 'rep'));
+do $$ begin
+  assert (select count(*) from public.seo_report_views) = 0, 'FAIL 7f: a client does not read the open log';
+end $$;
+reset role;
+
+do $$ begin
+  assert (select count(*) from public.seo_report_views) = 1, 'FAIL 7g: one row per client, however often they open it (and not another client)';
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-4000-a000-0000000013a3","aal":"aal1"}';
+do $$ begin
+  assert (select display_name from public.seo_report_views) = 'M m-c1', 'FAIL 7h: staff on the project see who opened it';
+end $$;
+reset role;
+
 select '013_seo_messages PASSED';
 rollback;
