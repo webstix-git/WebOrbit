@@ -302,3 +302,31 @@
 .ui-unread-row:hover {
   background: color-mix(in srgb, var(--color-brand-600) 11%, white);
 }
+
+/*
+  Classic reading page (wrap a screen in .ui-classic): a plain white page, flat bordered boxes with a grey title
+  strip, square pictures and thin lines between entries, like a mail or forum thread. Used by the SEO message
+  page. Specific on purpose: it must win over each brand's card skin.
+*/
+.ui-canvas:has(.ui-classic) {
+  --ui-canvas: #fff;
+}
+html[data-brand] .ui-classic .ui-card {
+  border: 1px solid var(--color-ink-200);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-brand] .ui-classic .ui-card-head {
+  border-bottom: 1px solid var(--color-ink-200);
+  background: var(--color-ink-50);
+  padding: 0.75rem 1rem;
+}
+html[data-brand] .ui-classic .ui-avatar {
+  border-radius: 2px;
+}
+html[data-brand] .ui-classic .ui-editor {
+  border-radius: 0;
+}

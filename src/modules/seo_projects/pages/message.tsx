@@ -168,7 +168,7 @@ export default function MessagePage() {
   ].filter((x, i, a) => x.id && a.findIndex((y) => y.id === x.id) === i);
 
   return (
-    <div>
+    <div className="ui-classic">
       <Link
         to={paths.project}
         className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
@@ -176,8 +176,8 @@ export default function MessagePage() {
         ‹ All messages
       </Link>
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
-        <Card className={cn("min-w-0 overflow-hidden", t.is_private && "ui-private")}>
-          <div className="flex items-start justify-between gap-4 px-5 pt-6 pb-5 sm:px-6">
+        <div className={cn("min-w-0", t.is_private && "ui-private")}>
+          <div className="flex items-start justify-between gap-4 pt-2 pb-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink-900">{t.title}</h1>
@@ -210,9 +210,9 @@ export default function MessagePage() {
                 </p>
               )}
             </div>
-            <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="lg" className="shrink-0" />
+            <PersonAvatar id={t.author_id} name={t.author_name || "?"} size="lg" className="size-16 shrink-0 text-lg" />
           </div>
-          <div className="px-5 pb-6 sm:px-6">
+          <div className="pb-2">
             {editing ? (
               <div className="space-y-3">
                 <Input
@@ -266,7 +266,7 @@ export default function MessagePage() {
             onDelete={(c) => void removeComment(c)}
             onDeleteFile={(f) => void removeFile(f)}
           />
-        </Card>
+        </div>
 
         <div className="space-y-5 xl:sticky xl:top-20">
           <Card className="overflow-hidden">

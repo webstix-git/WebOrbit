@@ -62,7 +62,7 @@ export function Conversation(p: Props) {
   return (
     <div>
       {hidden > 0 && (
-        <p className="border-y border-ink-100 bg-ink-50/70 px-5 py-2.5 text-sm text-ink-700 sm:px-6">
+        <p className="mt-6 border-y border-ink-200 bg-ink-100/70 px-4 py-2.5 text-sm text-ink-800">
           These are the last <strong>{limit} comments</strong> out of {p.comments.length} total —{" "}
           <button
             type="button"
@@ -81,10 +81,7 @@ export function Conversation(p: Props) {
             <li
               key={c.id}
               id={`comment-${c.id}`}
-              className={cn(
-                "ui-comment group/c border-t border-ink-100 px-5 py-5 sm:px-6",
-                isNew(c) && "ui-comment-new",
-              )}
+              className={cn("ui-comment group/c border-b border-ink-200 px-1 py-5", isNew(c) && "ui-comment-new")}
             >
               <article className="flex gap-4" aria-label={c.author_name}>
                 <PersonAvatar id={c.author_id} name={c.author_name || "?"} size="md" className="mt-0.5 shrink-0" />
@@ -165,7 +162,7 @@ export function Conversation(p: Props) {
           );
         })}
       </ol>
-      <div id="reply-box" className="scroll-mt-24 border-t border-ink-100 bg-ink-50/50 p-5 sm:p-6">
+      <div id="reply-box" className="scroll-mt-24 px-1 py-6">
         <Composer
           orderId={p.orderId}
           people={p.people}
