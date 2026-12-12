@@ -4,7 +4,7 @@ Status: accepted (2026-12-06)
 
 ## Decision
 
-Two sites (crm.webstix.com, midwestportal.com) are one React codebase built twice with VITE_BRAND. Each has /admin for staff and /portal for customers behind one login that redirects by role. A separate my.webstix.com was dropped (architecture v1.3); it can be added later as an alias with no code change.
+Two sites (crm.webstix.com, app.midwestfamilyportal.com) are one React codebase built twice with VITE_BRAND. Each has /admin for staff and /portal for customers behind one login that redirects by role. A separate my.webstix.com was dropped (architecture v1.3); it can be added later as an alias with no code change.
 
 ## Why
 

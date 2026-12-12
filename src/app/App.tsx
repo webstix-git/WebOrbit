@@ -8,6 +8,7 @@ import {
   MfaPage,
   SetPasswordPage,
   ViewAsPage,
+  SsoPage,
 } from "@/platform/auth/pages";
 import { AreaGate, moduleRoutes } from "@/platform/modules/routes";
 import { FullPageSpinner } from "@/platform/auth/pages";
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="/set-password" element={<SetPasswordPage invite />} />
                 <Route path="/mfa" element={<MfaPage />} />
                 <Route path="/view-as" element={<ViewAsPage />} />
+                <Route path="/sso" element={<SsoPage />} />
                 <Route
                   path="/admin"
                   element={

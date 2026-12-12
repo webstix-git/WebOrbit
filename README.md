@@ -1,7 +1,7 @@
 # WebOrbit
 
 Portal for Webstix and Midwest Family Support: one React + Supabase codebase serving
-**crm.webstix.com** and **midwestportal.com**, each with a staff area (`/admin`) and a customer area (`/portal`).
+**crm.webstix.com** and **app.midwestfamilyportal.com**, each with a staff area (`/admin`) and a customer area (`/portal`).
 
 - **Start here (agents and developers):** [CLAUDE.md](CLAUDE.md) → [docs/engineering/](docs/engineering/README.md)
 - **Architecture (v1.4):** [docs/architecture/weborbit-architecture-v1.html](docs/architecture/weborbit-architecture-v1.html)

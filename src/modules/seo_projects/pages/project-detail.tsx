@@ -43,7 +43,7 @@ function byMonth<T>(rows: T[], dateOf: (r: T) => string, timezone?: string) {
 }
 
 /**
- * An SEO project (table seo_orders). Both companies work here: Midwest staff on midwestportal.com and Webstix staff on
+ * An SEO project (table seo_orders). Both companies work here: Midwest staff on app.midwestfamilyportal.com and Webstix staff on
  * crm.webstix.com see the same messages, live; client people added under People see the public ones in the portal.
  */
 export default function OrderDetail() {

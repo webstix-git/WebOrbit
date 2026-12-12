@@ -4,7 +4,7 @@
 | ----------- | --------------------------------- | -------------------------------------------------------------------------------------- |
 | Local       | the dev project                   | `npm run dev` (Webstix) / `npm run dev:midwest` on localhost:5173                      |
 | Dev         | WebOrbit (`bkfonflnuyfbcndzvctk`) | https://weborbit-nine.vercel.app (Vercel project webstix-projects/weborbit) + previews |
-| Production  | `weborbit-prod` (later)           | crm.webstix.com, midwestportal.com                                                     |
+| Production  | `weborbit-prod` (later)           | crm.webstix.com, app.midwestfamilyportal.com                                           |
 
 ## Supabase
 
@@ -16,19 +16,20 @@
   (`SUPABASE_ACCESS_TOKEN`), so it works from any machine, cloud agent session or CI:
   `npm run db:status | db:push | db:test | db:seed`, `npm run db:sql -- "select 1"`.
 - Auth settings: email + password on, **sign-ups off** (invite only), Site URL = the site, redirect URLs
-  include `/set-password` and `/reset-password` for every site and `http://localhost:5173`.
-- Edge Functions (`invite-user`, `view-as`, `set-user-password`, `seo-invite-client`): `npx supabase functions deploy <name> --project-ref <ref> --use-api`
-  (Supabase CLI, no Docker needed). The CLI wants a token shaped like `sbp_…` (with the proxy, any `sbp_` + 40 hex
+  include `/set-password`, `/reset-password` and `/sso` for every site and `http://localhost:5173`.
+- Edge Functions (`invite-user`, `view-as`, `set-user-password`, `seo-invite-client`, `sso-lovable`): `npx supabase functions deploy <name> --project-ref <ref> --use-api`
+  (Supabase CLI, no Docker needed). `sso-lovable` is called before anyone is signed in: deploy it with
+  `--no-verify-jwt` and set the secret `WEBORBIT_SSO_SECRET` ([lovable-sso.md](../integrations/lovable-sso.md)). The CLI wants a token shaped like `sbp_…` (with the proxy, any `sbp_` + 40 hex
   placeholder) and asks for confirmation; add `--yes` once the deploy is agreed.
 - Built-in Supabase email is used in dev. It only delivers to members of the Supabase project team and is
   rate-limited, so inviting other people needs custom SMTP (Resend/Postmark, P3) or adding them to the team. Branded email (Resend/Postmark) arrives in P3.
 
 ## Vercel: two projects, one repo
 
-| Project            | Env vars                                                            | Domain            |
-| ------------------ | ------------------------------------------------------------------- | ----------------- |
-| `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com   |
-| `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars                            | midwestportal.com |
+| Project            | Env vars                                                            | Domain                      |
+| ------------------ | ------------------------------------------------------------------- | --------------------------- |
+| `weborbit-webstix` | `VITE_BRAND=webstix`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | crm.webstix.com             |
+| `weborbit-midwest` | `VITE_BRAND=midwest`, same Supabase vars                            | app.midwestfamilyportal.com |
 
 Both projects also set `VITE_SITE_URL_WEBSTIX` and `VITE_SITE_URL_MIDWEST` (the two sites' addresses in that
 environment), so a Super Admin's View as opens the other brand's site. Unset means "view on this site"; there is no

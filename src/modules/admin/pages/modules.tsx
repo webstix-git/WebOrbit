@@ -48,7 +48,7 @@ export default function ModulesPage() {
               <th className="px-4 py-2.5 font-medium">Module</th>
               <th className="px-4 py-2.5 font-medium">Layer</th>
               <th className="px-4 py-2.5 text-center font-medium">crm.webstix.com</th>
-              <th className="px-4 py-2.5 text-center font-medium">midwestportal.com</th>
+              <th className="px-4 py-2.5 text-center font-medium">app.midwestfamilyportal.com</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-ink-100">

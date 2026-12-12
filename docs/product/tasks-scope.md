@@ -20,7 +20,7 @@ An internal Webstix tool. Every staff member plans their day as a list of tasks 
 - Time beyond that is **Overrun**.
 - The totals feed the Weekly Team Report (P4), with the columns Name | Total time logged | Billable | Internal billable | Overrun.
 
-It is **never shown to clients** and **never enabled on midwestportal.com**. Midwest clients' work can still be a task: a Webstix task can point at a Midwest client.
+It is **never shown to clients** and **never enabled on app.midwestfamilyportal.com**. Midwest clients' work can still be a task: a Webstix task can point at a Midwest client.
 
 ## 2. What the old app tells us
 
@@ -54,12 +54,12 @@ New module `tasks`, with permissions `view`, `create`, `edit`, `delete`, `set_bi
 - **Billable:** any Manager (or Super Admin) can set or change it on a task they can see. Employees see it locked.
   Every change is recorded (who and when).
 
-| Role (Webstix)         | view / edit                                     | create      | set billable | delete | settings |
-| ---------------------- | ----------------------------------------------- | ----------- | ------------ | ------ | -------- |
-| Employee               | tasks they created, own or are on               | yes, anyone | –            | –      | –        |
-| Manager                | the same, plus their team's tasks               | yes, anyone | yes          | team   | –        |
-| Super Admin            | everything                                      | yes         | yes          | all    | yes      |
-| Midwest staff, clients | **no access** (module off on midwestportal.com) |             |              |        |          |
+| Role (Webstix)         | view / edit                                               | create      | set billable | delete | settings |
+| ---------------------- | --------------------------------------------------------- | ----------- | ------------ | ------ | -------- |
+| Employee               | tasks they created, own or are on                         | yes, anyone | –            | –      | –        |
+| Manager                | the same, plus their team's tasks                         | yes, anyone | yes          | team   | –        |
+| Super Admin            | everything                                                | yes         | yes          | all    | yes      |
+| Midwest staff, clients | **no access** (module off on app.midwestfamilyportal.com) |             |              |        |          |
 
 Rules the database enforces (RLS plus triggers, each with a test):
 

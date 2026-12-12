@@ -1,7 +1,7 @@
 # WebOrbit: instructions for agents and developers
 
 WebOrbit is the internal + customer portal for Webstix and Midwest Family Support.
-One React codebase, two sites (crm.webstix.com, midwestportal.com), each with `/admin`
+One React codebase, two sites (crm.webstix.com, app.midwestfamilyportal.com), each with `/admin`
 (staff) and `/portal` (customers), on one Supabase project per environment.
 
 **Read before changing anything:** [docs/engineering/README.md](docs/engineering/README.md).

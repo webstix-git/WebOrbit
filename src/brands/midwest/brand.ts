@@ -6,7 +6,7 @@ const brand: BrandConfig = {
   id: "midwest",
   name: "Midwest Family Support",
   productName: "Midwest Portal",
-  siteHost: "midwestportal.com",
+  siteHost: "app.midwestfamilyportal.com",
   logo: "/brands/midwest-logo.png",
   mark: "/brands/midwest-mark.svg",
   markOnDark: "/brands/midwest-mark-inverse.svg",

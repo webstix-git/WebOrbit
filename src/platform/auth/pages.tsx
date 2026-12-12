@@ -292,6 +292,10 @@ export function FullPageSpinner() {
 }
 
 let viewAsRun: Promise<string> | null = null;
+// Load the code first, then run it: an error thrown by the sign-in itself must not look like a failed download
+// (Vite's preload wrapper would report it as one, and main.tsx then reloads the page instead of showing it).
+const loadViewAs = () => import("./view-as");
+const loadSso = () => import("./sso");
 
 /** "/view-as": a Super Admin's "View as" from the other brand's site lands here with a one-time token. */
 export function ViewAsPage() {
@@ -300,7 +304,7 @@ export function ViewAsPage() {
     const hash = window.location.hash;
     window.history.replaceState(null, "", "/view-as");
     // Once per page load (React runs effects twice in development; the token works once).
-    viewAsRun ??= import("./view-as").then((m) => m.finishViewAs(hash));
+    viewAsRun ??= loadViewAs().then((m) => m.finishViewAs(hash));
     viewAsRun
       .then((to) => window.location.assign(to))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -312,6 +316,33 @@ export function ViewAsPage() {
         <FormError>{error}</FormError>
         <Button variant="outline" className="w-full" onClick={() => window.location.assign("/")}>
           Go to sign in
+        </Button>
+      </div>
+    </AuthLayout>
+  );
+}
+
+let ssoRun: Promise<string> | null = null;
+
+/** /sso: one-click sign-in from the old portal (src/platform/auth/sso.ts). */
+export function SsoPage() {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const hash = window.location.hash;
+    window.history.replaceState(null, "", "/sso");
+    // Once per page load (React runs effects twice in development; a ticket works once).
+    ssoRun ??= loadSso().then((m) => m.finishSso(hash));
+    ssoRun
+      .then((to) => window.location.assign(to))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  if (!error) return <FullPageSpinner />;
+  return (
+    <AuthLayout title="Couldn't sign you in">
+      <div className="space-y-4">
+        <FormError>{error}</FormError>
+        <Button className="w-full" onClick={() => window.location.assign("/login")}>
+          Sign in with email and password
         </Button>
       </div>
     </AuthLayout>

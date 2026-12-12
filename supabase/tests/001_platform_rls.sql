@@ -100,7 +100,7 @@ do $$ begin
   assert app.has_perm('home', 'view', 'midwest', '00000000-0000-4000-b000-000000000001'), 'FAIL 4c: own market allowed';
   assert not app.has_perm('home', 'view', 'midwest', '00000000-0000-4000-b000-000000000002'), 'FAIL 4d: other market refused';
   assert not app.has_perm('home', 'view', 'webstix'), 'FAIL 4e: Webstix rows refused';
-  assert not app.has_perm('admin', 'view'), 'FAIL 4f: admin is not on midwestportal.com';
+  assert not app.has_perm('admin', 'view'), 'FAIL 4f: admin is not on app.midwestfamilyportal.com';
 end $$;
 reset role;
 

@@ -23,7 +23,7 @@ Permissions are on the existing roles and can be changed in Admin → Roles (`se
 approve, view_cost, manage_catalog, manage_templates`).
 
 **Webstix staff never sign in to the Midwest site.** They see Midwest orders on crm.webstix.com; Midwest staff see the
-same project on midwestportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
+same project on app.midwestfamilyportal.com. Messages appear live on both; clients see public messages in the portal. Each site shows its own theme.
 
 ## Screens
 
