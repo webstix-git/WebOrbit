@@ -262,7 +262,7 @@ export default function ProjectPage() {
           </div>
         </div>
 
-        <aside className="ui-card p-5 xl:sticky xl:top-20" aria-label="People">
+        <aside className={cn("ui-card p-5 xl:sticky xl:top-20", !completed && "xl:mt-9")} aria-label="People">
           <section>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className="font-display text-sm font-bold text-ink-900">People</h2>
