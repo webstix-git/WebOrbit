@@ -17,10 +17,11 @@ import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api, type Report } from "../api";
+import { Investment } from "../components/investment";
 import { ThreadList } from "../components/messages/thread-list";
 import { RowMenu } from "../components/row-menu";
 import { messagesApi } from "../messages-api";
-import { loadLookups, personName, placeOf, totalsOf, when } from "../data";
+import { canSeeCost, loadLookups, personName, placeOf, totalsOf, when } from "../data";
 import { monthLabel, price } from "../lib/pricing";
 import { monthName, reportDue, schedule, shortDate, termOf, todayIn, type ReportMonth } from "../lib/project";
 
@@ -48,7 +49,8 @@ export default function ProjectPage() {
       api.reports(id),
       api.lastMessages([id]),
     ]);
-    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads };
+    const costs = canSeeCost(me) ? await api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : null;
+    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads, costs };
   }, [id]);
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export default function ProjectPage() {
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
-  const { order, lookups, e, org, members, reports, threads } = q.data;
+  const { order, lookups, e, org, members, reports, threads, costs } = q.data;
   const canEdit = can(me, "seo_projects.edit");
   const canWork = canEdit || members.some((m) => m.profile_id === me.id);
   const client = org?.name ?? order.name ?? e.name;
@@ -198,6 +200,20 @@ export default function ProjectPage() {
       </>,
     ],
   ];
+  contract.push([
+    "Breakdown",
+    <a
+      key="b"
+      href="#investment"
+      onClick={(ev) => {
+        ev.preventDefault();
+        document.getElementById("investment")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }}
+      className="font-semibold text-brand-700 hover:underline"
+    >
+      See investment
+    </a>,
+  ]);
   /** Months with a report, the late ones, and the one due next: newest first. */
   const reportMonths = months.filter(
     (m) => inMonth(m.month).length || (!completed && (m.state === "late" || m.month === s.next?.month)),
@@ -362,6 +378,12 @@ export default function ProjectPage() {
               </ul>
             </div>
           </section>
+
+          {showContract && (
+            <section id="investment" aria-label="Investment" className="scroll-mt-24 space-y-5">
+              <Investment items={e.seo_estimate_items} startMonth={e.start_month} costs={costs} />
+            </section>
+          )}
         </div>
 
         <aside className="ui-card p-5 xl:sticky xl:top-20" aria-label="Project details">
