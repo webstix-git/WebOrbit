@@ -54,8 +54,8 @@ interface Props {
  */
 export function Conversation(p: Props) {
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
-  const [all, setAll] = useState(false);
-  const hidden = all ? 0 : Math.max(0, p.comments.length - COMMENTS_SHOWN);
+  const [limit, setLimit] = useState(COMMENTS_SHOWN);
+  const hidden = Math.max(0, p.comments.length - limit);
   const shown = hidden ? p.comments.slice(hidden) : p.comments;
   const isNew = (c: Comment) => !!p.lastRead && c.author_id !== p.me && c.created_at > p.lastRead;
 
@@ -63,9 +63,13 @@ export function Conversation(p: Props) {
     <div>
       {hidden > 0 && (
         <p className="border-y border-ink-100 bg-ink-50/70 px-5 py-2.5 text-sm text-ink-700 sm:px-6">
-          These are the last <strong>{COMMENTS_SHOWN} comments</strong> out of {p.comments.length} total —{" "}
-          <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setAll(true)}>
-            Show remaining {hidden} comments
+          These are the last <strong>{limit} comments</strong> out of {p.comments.length} total —{" "}
+          <button
+            type="button"
+            className="font-semibold text-brand-700 hover:underline"
+            onClick={() => setLimit(limit + COMMENTS_SHOWN)}
+          >
+            Show {Math.min(hidden, COMMENTS_SHOWN)} more
           </button>
         </p>
       )}

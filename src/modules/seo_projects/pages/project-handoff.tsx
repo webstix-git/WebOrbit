@@ -50,7 +50,7 @@ export default function ProjectPage() {
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [person, setPerson] = useState("");
+  const [person, setPerson] = useState<string[]>([]);
   const people = useQuery(
     async () =>
       adding
@@ -108,13 +108,24 @@ export default function ProjectPage() {
 
   /** "staff:<profile>", "client:<profile>" or "invite:<contact>" (a client contact without a login yet). */
   async function addPerson() {
-    const [kind, value] = person.split(":");
+    const picked = person;
+    const invites = picked.filter((v) => v.startsWith("invite:")).length;
     const ok = await run(
-      () => (kind === "invite" ? messagesApi.inviteClient(id, value) : api.addMember(id, value)),
-      kind === "invite" ? "Invited to the portal and added. They get an email to set a password." : "Added.",
+      async () => {
+        for (const v of picked) {
+          const [kind, value] = v.split(":");
+          if (kind === "invite") await messagesApi.inviteClient(id, value);
+          else await api.addMember(id, value);
+        }
+      },
+      invites
+        ? `Added. ${invites === 1 ? "The new contact gets" : `${invites} new contacts get`} an email to set a password.`
+        : picked.length === 1
+          ? "Added."
+          : `${picked.length} people added.`,
     );
     if (ok) {
-      setPerson("");
+      setPerson([]);
       setAdding(false);
     }
   }
@@ -308,30 +319,31 @@ export default function ProjectPage() {
 
       {adding && (
         <Dialog
-          title="Add a person"
+          title="Add people"
           onClose={() => setAdding(false)}
           footer={
             <>
               <Button variant="ghost" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
-              <Button disabled={!person || busy} onClick={() => void addPerson()}>
-                {person.startsWith("invite:") ? "Invite and add" : "Add to project"}
+              <Button disabled={!person.length || busy} onClick={() => void addPerson()}>
+                {person.length > 1 ? `Add ${person.length} people` : "Add to project"}
               </Button>
             </>
           }
         >
           <FormField
-            label="Person"
+            label="People"
             htmlFor="add-person"
-            hint="Staff of either company, or one of the client's contacts."
+            hint="Pick as many as you like: staff of either company, or the client's contacts."
           >
             <Combobox
+              multiple
               id="add-person"
-              aria-label="Person"
+              aria-label="People"
               value={person}
               onChange={setPerson}
-              placeholder={people.loading ? "Loading…" : "Choose a person"}
+              placeholder={people.loading ? "Loading…" : "Choose people"}
               options={[
                 ...(people.data?.staff ?? [])
                   .filter((p) => !members.some((m) => m.profile_id === p.id))

@@ -6,7 +6,7 @@ import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/field";
 import { useConfirm } from "@/components/ui/confirm";
@@ -45,7 +45,7 @@ export default function MessagePage() {
   const reload = q.reload;
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ title: string; body: string } | null>(null);
-  const [adding, setAdding] = useState("");
+  const [adding, setAdding] = useState<string[]>([]);
   const marked = useRef("");
   // When I last had it open before this visit: comments after that are New (kept while I stay on the page).
   const [lastRead, setLastRead] = useState<string | null | undefined>(undefined);
@@ -270,9 +270,7 @@ export default function MessagePage() {
 
         <div className="space-y-5 xl:sticky xl:top-20">
           <Card className="overflow-hidden">
-            <h2 className="border-b border-ink-100 bg-ink-50/70 px-5 py-3 font-display text-sm font-bold text-ink-900">
-              Comment notification
-            </h2>
+            <CardHeader title="Comment notification" />
             <div className="space-y-4 p-5">
               <p className="text-sm text-ink-600">
                 These people are subscribed to receive notifications when new comments are posted.
@@ -322,11 +320,12 @@ export default function MessagePage() {
               {notSubscribed.length > 0 && (
                 <div className="flex gap-2 border-t border-ink-100 pt-4">
                   <Combobox
+                    multiple
                     aria-label="Notify someone else"
                     className="min-w-0 flex-1"
                     value={adding}
                     onChange={setAdding}
-                    placeholder="Notify someone else"
+                    placeholder="Notify people"
                     options={notSubscribed.map((m) => ({
                       value: m.profile_id,
                       label: m.display_name,
@@ -336,10 +335,10 @@ export default function MessagePage() {
                   <Button
                     size="icon"
                     aria-label="Add to subscribers"
-                    disabled={!adding || busy}
+                    disabled={!adding.length || busy}
                     onClick={() =>
-                      void run(() => messagesApi.subscribe(t.id, [adding]), "Subscribed.").then(
-                        (ok) => ok && setAdding(""),
+                      void run(() => messagesApi.subscribe(t.id, adding), "Subscribed.").then(
+                        (ok) => ok && setAdding([]),
                       )
                     }
                   >
@@ -350,9 +349,7 @@ export default function MessagePage() {
             </div>
           </Card>
           <Card className="overflow-hidden">
-            <h2 className="border-b border-ink-100 bg-ink-50/70 px-5 py-3 font-display text-sm font-bold text-ink-900">
-              Who’s talking about this message?
-            </h2>
+            <CardHeader title="Who’s talking about this message?" />
             <ul className="space-y-3 p-5">
               {talking.map((x) => (
                 <li key={x.id} className="flex items-center gap-3">
