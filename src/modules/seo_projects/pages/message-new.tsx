@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { api } from "../api";
 import { RichTextEditor } from "../components/messages/editor";
+import { reportHtml, ReportPicker, saveReport, type NewReport } from "../components/report-dialog";
 import { byCompany, FilePicker, PersonRow } from "../components/messages/parts";
 import { isWebstixStaff, useMessagePaths } from "../components/messages/thread-list";
 import { isBlank } from "../lib/html";
@@ -39,6 +40,7 @@ export default function MessageNew() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [reports, setReports] = useState<NewReport[]>([]);
   const [isPrivate, setPrivate] = useState(false);
   const [notify, setNotify] = useState<Set<string> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,13 +63,19 @@ export default function MessageNew() {
 
   async function post() {
     if (!title.trim()) return toast.error("Give the message a title.");
-    if (isBlank(body) && !files.length) return toast.error("Write something or attach a file.");
+    if (isBlank(body) && !files.length && !reports.length)
+      return toast.error("Write something, add a report or attach a file.");
     setBusy(true);
     try {
+      // Reports are saved first (the client sees them in the portal too); the message links to each.
+      if (reports.length) {
+        await Promise.all(reports.map((r) => saveReport(id, r)));
+        setReports([]);
+      }
       const threadId = await messagesApi.postThread({
         order_id: id,
         title: title.trim(),
-        body,
+        body: (isBlank(body) ? "" : body) + reports.map(reportHtml).join(""),
         is_private: webstix && isPrivate,
         notify: [...chosen],
       });
@@ -124,7 +132,10 @@ export default function MessageNew() {
           <FormField label="Message">
             <RichTextEditor label="Message" value={body} onChange={setBody} placeholder="Write your message…" />
           </FormField>
-          <FilePicker id="msg-files" files={files} onChange={setFiles} />
+          <div className="flex flex-wrap items-start gap-2">
+            {me.kind === "staff" && !isPrivate && <ReportPicker orderId={id} reports={reports} onChange={setReports} />}
+            <FilePicker id="msg-files" files={files} onChange={setFiles} />
+          </div>
           <div className="flex justify-end border-t border-ink-100 pt-4">
             <Button disabled={busy} onClick={() => void post()}>
               Post message

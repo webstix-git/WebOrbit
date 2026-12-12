@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { BellOff, BellRing, Check, MessagesSquare, Pencil, Reply, Trash2, Undo2, UserPlus } from "lucide-react";
+import { BellOff, BellRing, MessagesSquare, Pencil, Reply, Trash2, UserPlus } from "lucide-react";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
 import { RecordHeader } from "@/platform/layout/detail-page";
 import { ErrorNote, PageSpinner } from "@/platform/layout/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
@@ -180,30 +179,10 @@ export default function MessagePage() {
         backLabel={order.name || order.code}
         title={t.title}
         subtitle={`${order.name || "Project"} · ${order.code}`}
-        badges={
-          <>
-            {t.is_private && <PrivateBadge />}
-            {t.resolved_at && <Badge tone="green">Done</Badge>}
-          </>
-        }
+        badges={t.is_private ? <PrivateBadge /> : undefined}
         mode="view"
         extra={
           <div className="flex flex-wrap gap-2">
-            {me.kind === "staff" && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void run(
-                    () => messagesApi.setDone(t.id, !t.resolved_at),
-                    t.resolved_at ? "Reopened." : "Marked done. It comes back if someone replies.",
-                  )
-                }
-              >
-                {t.resolved_at ? <Undo2 /> : <Check />}
-                {t.resolved_at ? "Reopen" : "Mark done"}
-              </Button>
-            )}
             {isAuthor && !editing && (
               <Button variant="outline" onClick={() => setEditing({ title: t.title, body: t.body })}>
                 <Pencil />
@@ -314,6 +293,7 @@ export default function MessagePage() {
               })()}
             </div>
             <Conversation
+              orderId={t.order_id}
               comments={comments}
               reactions={reactions}
               files={files}

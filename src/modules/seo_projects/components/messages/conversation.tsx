@@ -7,6 +7,8 @@ import { RowMenu } from "../row-menu";
 import { isBlank, mentionHtml, mentionsIn, relTime } from "../../lib/html";
 import { sanitize } from "../../lib/sanitize";
 import { REACTIONS, type Comment, type Reaction, type ReactionKey, type ThreadFile } from "../../messages-api";
+import { useMe } from "@/platform/auth/session";
+import { reportHtml, ReportPicker, saveReport, type NewReport } from "../report-dialog";
 import { RichTextEditor, type MentionPerson } from "./editor";
 import { FileList, FilePicker } from "./parts";
 
@@ -96,6 +98,8 @@ export function ReactionBar({
 }
 
 interface Props {
+  /** The project: where a report added from the comment box is saved. */
+  orderId: string;
   comments: Comment[];
   reactions: Reaction[];
   files: ThreadFile[];
@@ -308,6 +312,7 @@ export function Conversation(p: Props) {
       </ol>
       <div id="reply-box" className="scroll-mt-24 border-t border-ink-100 p-4 sm:p-5">
         <Composer
+          orderId={p.orderId}
           people={p.people}
           audience={p.audience}
           isPrivate={p.isPrivate}
@@ -322,6 +327,7 @@ export function Conversation(p: Props) {
 /** The comment box: rich text with @mentions, files, and who will see it. Ctrl/Cmd + Enter sends. */
 function Composer({
   reply,
+  orderId,
   seed = "",
   people,
   audience,
@@ -331,6 +337,7 @@ function Composer({
   onCancel,
 }: {
   reply?: boolean;
+  orderId?: string;
   seed?: string;
   people: MentionPerson[];
   audience: string;
@@ -341,11 +348,23 @@ function Composer({
 }) {
   const [body, setBody] = useState(seed);
   const [files, setFiles] = useState<File[]>([]);
+  const [reports, setReports] = useState<NewReport[]>([]);
+  const me = useMe();
   const [key, setKey] = useState(0);
   const mentioned = people.filter((x) => mentionsIn(body).includes(x.id));
   async function send() {
     if (busy) return;
-    if (await onPost(body, files)) {
+    let text = body;
+    if (reports.length && orderId) {
+      try {
+        await Promise.all(reports.map((r) => saveReport(orderId, r)));
+      } catch {
+        return;
+      }
+      text = (isBlank(body) ? "" : body) + reports.map(reportHtml).join("");
+      setReports([]);
+    }
+    if (await onPost(text, files)) {
       setBody("");
       setFiles([]);
       setKey((k) => k + 1);
@@ -377,6 +396,9 @@ function Composer({
           <span className="hidden sm:inline"> Ctrl + Enter to send.</span>
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {!reply && orderId && me.kind === "staff" && !isPrivate && (
+            <ReportPicker orderId={orderId} reports={reports} onChange={setReports} />
+          )}
           {!reply && <FilePicker id="comment-files" files={files} onChange={setFiles} />}
           {onCancel && (
             <Button size="sm" variant="ghost" onClick={onCancel}>

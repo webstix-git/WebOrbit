@@ -18,6 +18,7 @@ const MessagePage = lazy(() => import("./pages/message"));
 const SoldProjects = lazy(() => import("./pages/sold-projects"));
 const ProjectHandoff = lazy(() => import("./pages/project-handoff"));
 const EstimateActivity = lazy(() => import("./pages/estimate-activity"));
+const ProjectInvestment = lazy(() => import("./pages/project-investment"));
 const PortalProjects = lazy(() => import("./pages/portal-projects"));
 const PortalProject = lazy(() => import("./pages/portal-project"));
 
@@ -47,6 +48,7 @@ export default defineModule({
         { path: "new", component: EstimateForm, permission: "seo_projects.create" },
         { path: "projects", component: SoldProjects, nav: { label: "Projects", icon: Rocket } },
         { path: "projects/:id", component: ProjectHandoff },
+        { path: "projects/:id/investment", component: ProjectInvestment },
         { path: "projects/:id/messages/new", component: MessageNew },
         { path: "projects/:id/messages/:thread", component: MessagePage },
         // Links from before the rename (/orders/...) still work.

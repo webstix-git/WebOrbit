@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, ExternalLink, FileSpreadsheet, Plus, RotateCcw, Trash2, UserPlus, X } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileSpreadsheet, Plus, RotateCcw, UserPlus, X } from "lucide-react";
 import { PersonAvatar } from "@/platform/auth/avatars";
 import { useMe } from "@/platform/auth/session";
 import { useQuery } from "@/platform/data/use-query";
@@ -11,25 +11,21 @@ import { ErrorNote, PageSpinner } from "@/platform/layout/states";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/field";
 import { FormField } from "@/components/ui/form-field";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { api, type Report, type ReportView } from "../api";
-import { Investment } from "../components/investment";
+import { api } from "../api";
 import { ThreadList } from "../components/messages/thread-list";
 import { RowMenu } from "../components/row-menu";
 import { messagesApi } from "../messages-api";
-import { canSeeCost, loadLookups, personName, placeOf, totalsOf, when } from "../data";
+import { loadLookups, personName, placeOf, totalsOf } from "../data";
 import { monthLabel, price } from "../lib/pricing";
-import { monthName, reportDue, schedule, shortDate, termOf, todayIn, type ReportMonth } from "../lib/project";
-
-const isLink = (s: string) => /^https:\/\/[^\s.]+\.[^\s]+$/i.test(s.trim());
+import { schedule, shortDate, termOf, todayIn } from "../lib/project";
 
 /**
- * One SEO project (table seo_orders): messages, monthly reports and what was sold, with the people on it. Both
- * companies work here; the client's people see messages that are not private, and the reports, in the portal.
+ * One SEO project (table seo_orders): its messages, the project and investment cards, and the people on it. Both
+ * companies work here; the client's people see messages that are not private. Reports are added from a message.
  */
 export default function ProjectPage() {
   const { id = "" } = useParams();
@@ -42,22 +38,19 @@ export default function ProjectPage() {
   const today = todayIn(me.timezone, now);
   const q = useQuery(async () => {
     const [order, lookups] = await Promise.all([api.order(id), loadLookups()]);
-    const [e, orgs, members, reports, threads, views] = await Promise.all([
+    const [e, orgs, members, reports, threads] = await Promise.all([
       api.estimate(order.estimate_id),
       api.orgsByIds(order.organization_id ? [order.organization_id] : []),
       api.members(id),
-      api.reports(id),
+      api.reportDates([id]),
       api.lastMessages([id]),
-      api.reportViews(id).catch(() => []),
     ]);
-    const costs = canSeeCost(me) ? await api.itemCosts(e.seo_estimate_items.map((i) => i.id)) : null;
-    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads, costs, views };
+    return { order, lookups, e, org: orgs[0] ?? null, members, reports, threads };
   }, [id]);
   const [messageCount, setMessageCount] = useState<number | undefined>();
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [person, setPerson] = useState("");
-  const [report, setReport] = useState<{ month: string; name: string; url: string; tried: boolean } | null>(null);
   const people = useQuery(
     async () =>
       adding
@@ -68,7 +61,7 @@ export default function ProjectPage() {
 
   if (q.error) return <ErrorNote error={q.error} />;
   if (!q.data) return <PageSpinner />;
-  const { order, lookups, e, org, members, reports, threads, costs, views } = q.data;
+  const { order, lookups, e, org, members, reports, threads } = q.data;
   const canEdit = can(me, "seo_projects.edit");
   const canWork = canEdit || members.some((m) => m.profile_id === me.id);
   const client = org?.name ?? order.name ?? e.name;
@@ -84,12 +77,7 @@ export default function ProjectPage() {
     reportDates: reports.map((r) => r.report_date),
     completedOn: completed ? completedOn : null,
   });
-  const late = completed ? [] : s.late;
   const messages = messageCount ?? threads.length;
-  const hasClient = members.some((m) => m.kind === "client");
-  const months = s.months.toReversed();
-  const inMonth = (m: string) => reports.filter((r) => r.report_date.slice(0, 7) === m.slice(0, 7));
-  const otherReports = reports.filter((r) => !s.months.some((m) => m.month.slice(0, 7) === r.report_date.slice(0, 7)));
 
   async function run(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -104,34 +92,6 @@ export default function ProjectPage() {
     } finally {
       setBusy(false);
     }
-  }
-
-  const openReport = (m?: ReportMonth) => {
-    const month = m?.month ?? s.next?.month ?? s.months.at(-1)?.month ?? e.start_month;
-    setReport({ month, name: `${monthLabel(month, 0, "long")} SEO report`, url: "", tried: false });
-  };
-
-  async function saveReport() {
-    if (!report) return;
-    if (!report.name.trim() || !isLink(report.url)) return setReport({ ...report, tried: true });
-    const ok = await run(
-      () =>
-        api.addReport(id, { name: report.name.trim(), report_date: report.month.slice(0, 10), url: report.url.trim() }),
-      `${monthName(report.month)} report added. ${client} can open it in the portal.`,
-    );
-    if (ok) setReport(null);
-  }
-
-  async function removeReport(r: Report) {
-    if (
-      await confirm({
-        title: `Delete "${r.name}"?`,
-        message: `${client} will no longer see it. The report itself is not touched.`,
-        confirmLabel: "Delete",
-        tone: "danger",
-      })
-    )
-      void run(() => api.deleteReport(r.id), "Report link deleted.");
   }
 
   async function complete() {
@@ -189,38 +149,6 @@ export default function ProjectPage() {
     ...(place ? [["Market", place] as [string, React.ReactNode]] : []),
     ["Code", order.code],
   ];
-  const contract: [string, React.ReactNode][] = [
-    ["Monthly", price(totals.monthly)],
-    ...(totals.oneTime ? [["One time", price(totals.oneTime)] as [string, React.ReactNode]] : []),
-    [
-      "Sold by",
-      <>
-        {personName(lookups, e.created_by)} ·{" "}
-        <Link to={`/admin/seo_projects/${e.id}`} className="font-semibold text-brand-700 hover:underline">
-          {e.code}
-        </Link>
-      </>,
-    ],
-  ];
-  contract.push([
-    "Breakdown",
-    <a
-      key="b"
-      href="#investment"
-      onClick={(ev) => {
-        ev.preventDefault();
-        document.getElementById("investment")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }}
-      className="font-semibold text-brand-700 hover:underline"
-    >
-      See investment
-    </a>,
-  ]);
-  /** Months with a report, the late ones, and the one due next: newest first. */
-  const reportMonths = months.filter(
-    (m) => inMonth(m.month).length || (!completed && (m.state === "late" || m.month === s.next?.month)),
-  );
-
   return (
     <div>
       <RecordHeader
@@ -257,150 +185,73 @@ export default function ProjectPage() {
         }
       />
 
+      <div className="mb-6 border-b border-ink-200">
+        <span className="-mb-px inline-block border-b-[3px] border-brand-600 px-4 py-2.5 text-sm font-bold text-ink-900">
+          Messages
+        </span>
+      </div>
+
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_320px] xl:gap-8">
         <div className="min-w-0 space-y-8">
-          {(late.length > 0 || completed) && (
+          {completed && (
             <div
               role="status"
-              className={cn(
-                "flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border px-4 py-3 text-sm",
-                completed
-                  ? "ui-strip-ok border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "ui-strip-due border-amber-300 bg-amber-50 text-amber-900",
-              )}
+              className="ui-strip-ok flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
             >
-              {completed ? <CheckCircle2 className="size-4 shrink-0" /> : <Clock className="size-4 shrink-0" />}
-              <p className="min-w-0 flex-1 basis-56">
-                {completed ? (
-                  <>
-                    <strong className="font-semibold">Completed {shortDate(completedOn, today)}.</strong> Messages and
-                    reports stay here. Reopen it if the client renews.
-                  </>
-                ) : (
-                  <>
-                    <strong className="font-semibold">The {monthName(late[0].month)} report is late.</strong> It was due{" "}
-                    {shortDate(late[0].due, today)}.
-                  </>
-                )}
+              <CheckCircle2 className="size-4 shrink-0" />
+              <p className="min-w-0 flex-1">
+                <strong className="font-semibold">Completed {shortDate(completedOn, today)}.</strong> Messages stay
+                here. Reopen it if the client renews.
               </p>
-              {!completed && canWork && (
-                <Button className="ui-gold-button" disabled={busy} onClick={() => openReport(late[0])}>
-                  <Plus />
-                  Add {monthName(late[0].month)} report
-                </Button>
-              )}
             </div>
           )}
 
           <section aria-labelledby="conv-h">
-            <SectionHead id="conv-h" title="Conversations" count={messages} />
+            <SectionHead id="conv-h" title="Messages" count={messages} />
             <ThreadList orderId={id} onCount={setMessageCount} canStart={!completed} />
           </section>
 
-          <section aria-labelledby="rep-h">
-            <SectionHead
-              id="rep-h"
-              title="Monthly reports"
-              count={`${s.months.filter((m) => inMonth(m.month).length).length} of ${term}`}
-              action={
-                canWork &&
-                !completed && (
-                  <button
-                    type="button"
-                    onClick={() => openReport()}
-                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
-                  >
-                    <Plus className="size-4" />
-                    Add report
-                  </button>
-                )
-              }
-            />
-            <div className="ui-card overflow-hidden">
-              {!reportMonths.length && !otherReports.length && (
-                <p className="px-5 py-8 text-center text-sm text-ink-500">
-                  The first report is for {monthLabel(e.start_month, 0, "long")}, due by{" "}
-                  {shortDate(reportDue(e.start_month), today)}.
-                </p>
-              )}
-              <ul className="divide-y divide-ink-100">
-                {reportMonths.map((m) => {
-                  const shared = inMonth(m.month);
-                  const isLate = !shared.length && m.state === "late" && !completed;
-                  return (
-                    <li
-                      key={m.month}
-                      className={cn(
-                        "flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5",
-                        isLate && "bg-amber-50/70",
-                      )}
-                    >
-                      <p className="min-w-0 flex-1 basis-full font-semibold text-ink-900 sm:basis-0">
-                        {monthLabel(m.month, 0, "long")} report
-                        {shared.length > 1 && (
-                          <span className="ml-2 text-xs font-normal text-ink-500">{shared.length} links</span>
-                        )}
-                      </p>
-                      {shared.length ? (
-                        <>
-                          <span className="mr-auto text-xs sm:mr-0 sm:text-right">
-                            <span className="block font-semibold text-emerald-700">
-                              Shared {shortDate(todayIn(me.timezone, new Date(shared[0].created_at)), today)}
-                              {shared[0].shared_by_name && ` by ${shared[0].shared_by_name}`}
-                            </span>
-                            {hasClient && (
-                              <Opened
-                                views={views.filter((v) => v.report_id === shared[0].id)}
-                                tz={me.timezone}
-                                today={today}
-                              />
-                            )}
-                          </span>
-                          {shared.map((r) => (
-                            <ReportActions key={r.id} r={r} canWork={canWork} onDelete={() => void removeReport(r)} />
-                          ))}
-                        </>
-                      ) : (
-                        <>
-                          <span
-                            className={cn(
-                              "mr-auto text-xs font-semibold sm:mr-0",
-                              isLate ? "text-amber-800" : "text-ink-500",
-                            )}
-                          >
-                            {isLate ? `Late · was due ${shortDate(m.due, today)}` : `Due by ${shortDate(m.due, today)}`}
-                          </span>
-                          {canWork && (
-                            <Button size="sm" variant={isLate ? "primary" : "outline"} onClick={() => openReport(m)}>
-                              Add link
-                            </Button>
-                          )}
-                        </>
-                      )}
-                    </li>
-                  );
-                })}
-                {otherReports.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                    <p className="min-w-0 flex-1 basis-full truncate font-semibold text-ink-900 sm:basis-0">{r.name}</p>
-                    <span className="mr-auto text-xs text-ink-500 sm:mr-0">{when(r.report_date, "UTC")}</span>
-                    <ReportActions r={r} canWork={canWork} onDelete={() => void removeReport(r)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-
-          {showContract && (
-            <section id="investment" aria-label="Investment" className="scroll-mt-24 space-y-5">
-              <Investment items={e.seo_estimate_items} startMonth={e.start_month} costs={costs} />
+          <div className={cn("grid items-stretch gap-5", showContract && "md:grid-cols-2")}>
+            <section className="ui-card p-5" aria-label="Project">
+              <SideGroup title="Project" rows={facts} last />
             </section>
-          )}
+            {showContract && (
+              <section className="ui-card flex flex-col p-5" aria-label="Investment">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h2 className="font-display text-sm font-bold text-ink-900">Investment</h2>
+                  <Link
+                    to="investment"
+                    className="inline-flex items-center gap-0.5 text-sm font-semibold text-brand-700 hover:underline"
+                  >
+                    See details
+                    <ChevronRight className="size-4" />
+                  </Link>
+                </div>
+                <p className="mt-1 text-xs text-ink-500">Monthly</p>
+                <p className="font-display text-3xl font-extrabold tracking-tight text-ink-900 tabular-nums">
+                  {price(totals.monthly)}
+                </p>
+                <p className="mt-1 text-sm text-ink-600">
+                  {totals.oneTime ? `+ ${price(totals.oneTime)} one time · ` : ""}
+                  {e.seo_estimate_items.length} product{e.seo_estimate_items.length === 1 ? "" : "s"} · {term} months
+                </p>
+                <dl className="mt-auto pt-4 text-sm">
+                  <div className="grid grid-cols-[6.5rem_1fr] gap-3 border-t border-ink-100 py-2">
+                    <dt className="text-ink-500">Sold by</dt>
+                    <dd className="font-semibold text-ink-900">
+                      {personName(lookups, e.created_by)} ·{" "}
+                      <Link to={`/admin/seo_projects/${e.id}`} className="text-brand-700 hover:underline">
+                        {e.code}
+                      </Link>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+          </div>
         </div>
 
-        <aside className="ui-card p-5 xl:sticky xl:top-20" aria-label="Project details">
-          <SideGroup title="Project" rows={facts} />
-          {showContract && <SideGroup title="Contract" rows={contract} />}
+        <aside className="ui-card p-5 xl:sticky xl:top-20" aria-label="People">
           <section>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className="font-display text-sm font-bold text-ink-900">People</h2>
@@ -449,82 +300,11 @@ export default function ProjectPage() {
               {!members.length && <li className="py-1.5 text-sm text-ink-500">Nobody added yet.</li>}
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-ink-500">
-              {client} sees conversations and reports, never prices or Webstix-only messages.
+              {client} sees messages and reports, never prices or Webstix-only messages.
             </p>
           </section>
         </aside>
       </div>
-
-      {report && (
-        <Dialog
-          title="Add monthly report"
-          onClose={() => setReport(null)}
-          footer={
-            <>
-              <Button variant="ghost" onClick={() => setReport(null)}>
-                Cancel
-              </Button>
-              <Button disabled={busy} onClick={() => void saveReport()}>
-                Add report
-              </Button>
-            </>
-          }
-        >
-          <FormField label="Month" htmlFor="rep-month">
-            <Combobox
-              id="rep-month"
-              aria-label="Month"
-              value={report.month}
-              onChange={(v) =>
-                v &&
-                setReport({
-                  ...report,
-                  month: v,
-                  name:
-                    report.name === `${monthLabel(report.month, 0, "long")} SEO report`
-                      ? `${monthLabel(v, 0, "long")} SEO report`
-                      : report.name,
-                })
-              }
-              options={(s.months.length ? s.months : [{ month: e.start_month, n: 1 }]).toReversed().map((m) => ({
-                value: m.month,
-                label: monthLabel(m.month, 0, "long"),
-                hint: `Month ${m.n}${inMonth(m.month).length ? " · shared" : ""}`,
-              }))}
-            />
-          </FormField>
-          <FormField
-            label="Name"
-            htmlFor="rep-name"
-            hint={report.tried && !report.name.trim() ? <FieldError>Give the report a name.</FieldError> : undefined}
-          >
-            <Input
-              id="rep-name"
-              value={report.name}
-              onChange={(ev) => setReport({ ...report, name: ev.target.value })}
-            />
-          </FormField>
-          <FormField
-            label="Link"
-            htmlFor="rep-url"
-            hint={
-              report.tried && !isLink(report.url) ? (
-                <FieldError>Paste a link that starts with https://</FieldError>
-              ) : (
-                "The report in Looker Studio, Google Drive or similar. Check that the client can open it."
-              )
-            }
-          >
-            <Input
-              id="rep-url"
-              inputMode="url"
-              placeholder="https://"
-              value={report.url}
-              onChange={(ev) => setReport({ ...report, url: ev.target.value })}
-            />
-          </FormField>
-        </Dialog>
-      )}
 
       {adding && (
         <Dialog
@@ -575,37 +355,6 @@ export default function ProjectPage() {
   );
 }
 
-/** Open a shared report, or delete its link. */
-function ReportActions({ r, canWork, onDelete }: { r: Report; canWork: boolean; onDelete: () => void }) {
-  return (
-    <span className="flex items-center gap-1">
-      <a
-        href={r.url}
-        target="_blank"
-        rel="noreferrer"
-        className="ui-open-report inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-sm font-semibold text-ink-800 hover:bg-ink-50"
-      >
-        Open report
-        <ExternalLink className="size-3.5" />
-      </a>
-      {canWork && (
-        <RowMenu
-          label={`More for ${r.name}`}
-          actions={[{ label: "Delete link", icon: Trash2, danger: true, run: onDelete }]}
-        />
-      )}
-    </span>
-  );
-}
-
-function FieldError({ children }: { children: React.ReactNode }) {
-  return (
-    <span role="alert" className="font-medium text-red-700">
-      {children}
-    </span>
-  );
-}
-
 function SectionHead({
   id,
   title,
@@ -629,9 +378,9 @@ function SectionHead({
 }
 
 /** A titled block of label/value rows in the side card, with a line under it. */
-function SideGroup({ title, rows }: { title: string; rows: [string, React.ReactNode][] }) {
+function SideGroup({ title, rows, last }: { title: string; rows: [string, React.ReactNode][]; last?: boolean }) {
   return (
-    <section className="mb-5 border-b border-ink-100 pb-5">
+    <section className={last ? undefined : "mb-5 border-b border-ink-100 pb-5"}>
       <h2 className="mb-2 font-display text-sm font-bold text-ink-900">{title}</h2>
       <dl className="space-y-1 text-sm">
         {rows.map(([k, v]) => (
@@ -642,17 +391,5 @@ function SideGroup({ title, rows }: { title: string; rows: [string, React.ReactN
         ))}
       </dl>
     </section>
-  );
-}
-
-/** "Opened by Dr. Kim Lee · Dec 4": the evidence that the client saw the report (staff only). */
-function Opened({ views, tz, today }: { views: ReportView[]; tz: string; today: string }) {
-  if (!views.length) return <span className="block text-ink-500">Not opened yet</span>;
-  const first = views[0];
-  return (
-    <span className="block text-ink-600">
-      Opened by {first.display_name || "the client"}
-      {views.length > 1 && ` +${views.length - 1}`} · {shortDate(todayIn(tz, new Date(first.first_opened_at)), today)}
-    </span>
   );
 }

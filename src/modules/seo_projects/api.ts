@@ -448,6 +448,25 @@ export const api = {
   reportOpened: (id: string) => {
     void supabase.rpc("seo_report_opened", { p_report: id }).then(() => undefined);
   },
+  /** Every report of many projects, newest first (SEO Reports). */
+  reportsFor: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_order_reports")
+          .select("id, order_id, name, report_date, url, created_at, shared_by_name")
+          .in("order_id", orderIds)
+          .order("report_date", { ascending: false })
+          .then(unwrap)) as (Report & { order_id: string })[])
+      : [],
+  /** Who opened which report, for many projects (staff only; a client gets nothing back). */
+  reportViewsFor: async (orderIds: string[]) =>
+    orderIds.length
+      ? ((await supabase
+          .from("seo_report_views")
+          .select("report_id, display_name, first_opened_at")
+          .in("order_id", orderIds)
+          .then(unwrap)) as ReportView[])
+      : [],
   /** Report dates of many projects at once (the Projects list). */
   reportDates: async (orderIds: string[]) =>
     orderIds.length
